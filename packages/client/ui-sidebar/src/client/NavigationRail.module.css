@@ -77,9 +77,19 @@
   margin: 0 calc(var(--dsh-sidebar-paint-inset) + 1px) 8px;
 }
 .browser:not([data-floating]) {
+  position: relative;
   padding-block: 12px 8px;
-  border-inline-end: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
+  padding-inline-end: calc(var(--dsh-sidebar-inline-padding) + 1px);
   overflow: clip;
+}
+.browser:not([data-floating])::after {
+  content: '';
+  position: absolute;
+  inset-block: 12px;
+  inset-inline-end: 0;
+  width: 1px;
+  background: var(--dsw-alias-border-l1);
+  pointer-events: none;
 }
 .browser :global([data-dsh-sidebar-new-session]) { background: var(--dsw-specific-sidebar-fill); }
 @media (hover: hover) {
@@ -103,26 +113,6 @@
   padding-block: 8px 4px;
   background: var(--dsw-alias-bg-layer-2); --dsw-elevation-stroke-color: var(--dsw-alias-border-l2);
   border-radius: var(--dsw-radius-md); box-shadow: var(--dsw-elevation-prominent);
-}
-/* Keep the path from the 36px Home button to the preview inside the hover target. */
-.browser[data-preview='hover']::before {
-  content: '';
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 100%;
-  width: 12px;
-  height: 36px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .browser[data-floating] { animation: preview-in var(--ds-transition-duration-fast) ease-out; }
-  .browser:not([data-floating]) { animation: pane-in var(--ds-transition-duration) ease-out; }
-  .entries button, .browser :global([data-dsh-sidebar-new-session]) {
-    transition: background-color var(--ds-transition-duration-fast), color var(--ds-transition-duration-fast),
-      transform var(--ds-transition-duration-fast);
-  }
-  .entries button:active { transform: scale(.94); }
-  @keyframes pane-in { from { opacity: 0; transform: translateX(-6px); } }
-  @keyframes preview-in { from { opacity: 0; transform: translateX(-4px); } }
 }
 .chrome [data-navigation-toolbar] { flex: auto; }
 

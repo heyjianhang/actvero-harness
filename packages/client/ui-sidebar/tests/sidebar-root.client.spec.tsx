@@ -51,10 +51,11 @@ function makeHeaderProps(): HeaderLeadingControlsProps {
   }
 }
 
-function mountShell({ collapsed = false, width = 300, drawer = false, shortcuts = [], panels = [], content }: {
+function mountShell({ collapsed = false, width = 300, drawer = false, navigationPane, shortcuts = [], panels = [], content }: {
   collapsed?: boolean
   width?: number
   drawer?: boolean
+  navigationPane?: SidebarRootComponentProps['navigationPane']
   shortcuts?: readonly ShortcutCatalogEntry[]
   panels?: readonly SidebarPanelMetadata[]
   content?: ReactNode
@@ -74,6 +75,7 @@ function mountShell({ collapsed = false, width = 300, drawer = false, shortcuts 
   const root = () => (
     <SidebarRoot
       drawer={current.drawer}
+      {...(navigationPane && { navigationPane })}
       collapsed={current.collapsed} width={current.width}
       useSessions={neverHook} useSessionStatus={useSessionStatus} useSessionRetainInfo={neverHook}
       usePanelInfo={usePanelInfo} selectPanel={() => {}} usePanels={selector => selector(panels)} useEntryPins={selector => selector([])}
@@ -88,6 +90,7 @@ function mountShell({ collapsed = false, width = 300, drawer = false, shortcuts 
         owner: SidebarFooterActionOwnerProps | SidebarSectionOwnerProps | SidebarSessionActionOwnerProps | SidebarSettingsOwnerProps,
         opts?: { fallback?: ReactNode; hookContext?: SidebarSectionHookContext; children?: ReactNode },
       ) => {
+        if (key === 'sidebar.home' || key === 'sidebar.history') return null
         if (key === 'sidebar.brand.mark') return brandMark
         if (key === 'sidebar.brand.name') return brandName
         if (key === 'sidebar.toggle.badge') return null
@@ -147,6 +150,25 @@ function mountShell({ collapsed = false, width = 300, drawer = false, shortcuts 
 }
 
 describe('SidebarRoot shell', () => {
+  it('keeps conversations closed on Home hover and opens them on Right Arrow', () => {
+    vi.useFakeTimers()
+    mountShell({ collapsed: true, width: 52, navigationPane: 'closed' })
+    const home = screen.getByRole('button', { name: 'Home' })
+    const browser = document.getElementById('sidebar-conversations')!
+    fireEvent(home, Object.assign(new MouseEvent('pointerover', { bubbles: true }), { pointerType: 'mouse' }))
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(browser.hidden).toBe(true)
+    fireEvent.keyDown(home, { key: 'ArrowRight' })
+    act(() => { vi.advanceTimersByTime(20) })
+    expect(browser.contains(document.activeElement)).toBe(true)
+    fireEvent.pointerLeave(browser)
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(browser.hidden).toBe(false)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(browser.hidden).toBe(true)
+    expect(document.activeElement).toBe(home)
+  })
+
   it('puts navigation and workspaces in one viewport without scrolling primary controls or the footer', () => {
     mountShell({ panels: [{ id: 'notes' as SidebarPanelMetadata['id'], order: 1, label: 'Notes' }] })
     const viewport = document.querySelector('[data-sidebar-scrollport]')!

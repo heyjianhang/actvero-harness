@@ -316,15 +316,13 @@
   pointer-events: auto;
 }
 
-/* The module and its optional pane share one outline. Its origin never follows the resize handle. */
+/* The pane and page share one background anchored to the fixed rail. */
 .frame[data-navigation-rail] {
   --dsh-navigation-toolbar-height: 40px;
   --dsh-navigation-radius: var(--dsw-radius-md);
-  --dsh-navigation-edge: 4px;
+  --left-corner: 0px;
   --dsh-navigation-frame: var(--dsw-specific-sidebar-fill);
   background: var(--dsh-navigation-frame);
-  padding-inline-end: var(--dsh-navigation-edge);
-  padding-block-end: var(--dsh-navigation-edge);
 }
 :global([data-platform='darwin']) .frame[data-navigation-rail] { --dsh-navigation-toolbar-height: 50px; }
 :global([data-windows-titlebar]:not([data-fullscreen])) .frame[data-navigation-rail] {
@@ -332,11 +330,10 @@
 }
 .navigationSurface {
   position: absolute;
-  inset: var(--dsh-navigation-toolbar-height) var(--dsh-navigation-edge) var(--dsh-navigation-edge) 52px;
-  border-radius: var(--dsh-navigation-radius);
+  inset: var(--dsh-navigation-toolbar-height) 0 0 52px;
+  border-top-left-radius: var(--dsh-navigation-radius);
   corner-shape: round;
   background: var(--dsw-alias-bg-base);
-  box-shadow: 0 0 0 1px var(--dsw-alias-border-l2-darkmode-thin);
   pointer-events: none;
 }
 .frame[data-navigation-rail] .sidebarCol {
@@ -361,16 +358,11 @@
 }
 .moduleTitlebar { flex: none; height: var(--dsh-navigation-toolbar-height); }
 .centerCol:has(:global([data-shell-panel-body])) .moduleTitlebar { display: none; }
-.frame[data-navigation-rail] {
-  --left-corner: 0px;
-  --right-corner: 0px;
-}
 .frame[data-navigation-rail][data-sidebar-collapsed] { --left-corner: var(--dsh-navigation-radius); }
-.frame[data-navigation-rail][data-rightbar-collapsed] { --right-corner: var(--dsh-navigation-radius); }
 :global([data-platform='darwin']) .moduleSurface:not(:has(:global([data-shell-panel-body]))),
 :global([data-platform='darwin']) .frame[data-navigation-rail] :global([data-shell-panel-body]),
 :global(html:not([data-platform='darwin'])) .frame[data-navigation-rail] .centerCol {
-  border-radius: var(--left-corner) var(--right-corner) var(--right-corner) var(--left-corner);
+  border-radius: var(--left-corner) 0 0 0;
   corner-shape: round;
   background: var(--dsw-alias-bg-base);
   overflow: clip;
@@ -392,11 +384,3 @@
 :global([data-platform='darwin'][data-fullscreen]) .frame[data-navigation-secondary][data-sidebar-collapsed] { --dsh-frame-leading-clearance: 72px; }
 :global([data-platform='darwin']) .frame[data-navigation-home][data-sidebar-collapsed] { --dsh-frame-leading-clearance: 184px; }
 :global([data-platform='darwin'][data-fullscreen]) .frame[data-navigation-home][data-sidebar-collapsed] { --dsh-frame-leading-clearance: 108px; }
-@media (prefers-reduced-motion: no-preference) {
-  .frame[data-navigation-rail][data-animating]:not([data-dragging], [data-rightbar-fullscreen], [data-rightbar-instant]) {
-    transition: grid-template-columns var(--ds-transition-duration) var(--ds-ease-in-out);
-  }
-  .frame[data-navigation-rail][data-animating] .handle { transition: none; pointer-events: none; }
-  .frame[data-navigation-rail] .mainPanel > :global([data-slot='main']) > * { animation: page-in var(--ds-transition-duration-fast) ease-out; }
-  @keyframes page-in { from { opacity: .68; } }
-}

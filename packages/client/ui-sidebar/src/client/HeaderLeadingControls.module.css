@@ -78,11 +78,3 @@
   gap: 2px;
   align-items: center;
 }
-
-@media (prefers-reduced-motion: no-preference) {
-  .controls[data-rail-controls] button {
-    transition: background-color var(--ds-transition-duration-fast), color var(--ds-transition-duration-fast),
-      opacity var(--ds-transition-duration-fast), transform var(--ds-transition-duration-fast);
-  }
-  .controls[data-rail-controls] button:enabled:active { transform: scale(.94); }
-}

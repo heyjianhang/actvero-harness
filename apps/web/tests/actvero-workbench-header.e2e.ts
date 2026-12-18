@@ -158,13 +158,13 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
     const forward = toolbar.getByRole('button', { name: 'Forward', exact: true })
     const surface = page.locator('[data-navigation-surface]')
     const edges = () => surface.evaluate((el) => {
-      const { left, top } = el.getBoundingClientRect()
+      const { left, top, right, bottom } = el.getBoundingClientRect()
       const style = getComputedStyle(el)
-      return [left, top, style.borderTopLeftRadius, style.borderBottomLeftRadius]
+      return [left, top, innerWidth - right, innerHeight - bottom, style.borderRadius, style.boxShadow]
     })
     await back.waitFor()
     expect(await forward.isDisabled()).toBe(true)
-    const frameEdges = [52, platform === 'darwin' ? 50 : 40, '12px', '12px']
+    const frameEdges = [52, platform === 'darwin' ? 50 : 40, 0, 0, '12px 0px 0px', 'none']
     expect(await edges()).toEqual(frameEdges)
     await page.screenshot({ path: join(process.cwd(), `.artifacts/navigation-${platform}-home.png`), animations: 'disabled' })
     const wideBack = (await back.boundingBox())!.x
@@ -215,6 +215,7 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
         await rail.evaluate(async (el) => {
           await Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished))
         })
+        if (colorScheme === 'dark') await page.screenshot({ path: join(process.cwd(), '.artifacts/navigation-darwin-dark.png') })
         const idleColor = await glyphColor(conversations.getByRole('button', { name: 'Add workspace', exact: true }))
         const selectedColor = await glyphColor(home)
         expect(idleColor).not.toBe(selectedColor)
@@ -257,7 +258,7 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
       expect(await newChat.evaluate((el) => {
         const style = getComputedStyle(el)
         return [style.borderTopLeftRadius, style.borderBottomLeftRadius, style.borderTopStyle, style.borderLeftStyle]
-      })).toEqual(['12px', '12px', 'none', 'none'])
+      })).toEqual(['12px', '0px', 'none', 'none'])
       expect((await newChat.boundingBox())!.y).toBe((await divider.boundingBox())!.y)
       await expect.poll(async () => (await newChat.boundingBox())!.x).toBe(52)
       await page.screenshot({ path: join(process.cwd(), '.artifacts/new-session-collapsed-corner.png'), clip: { x: 0, y: 0, width: 390, height: 138 } })
@@ -311,21 +312,17 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
     await forward.click()
     expect(await filter.getAttribute('aria-pressed')).toBe('true')
     await home.hover()
+    expect(await conversations.isVisible()).toBe(false)
+    await home.press('ArrowRight')
     await conversations.waitFor()
     await expect.poll(async () => (await conversations.boundingBox())?.x).toBe(56)
     const preview = (await conversations.boundingBox())!
     expect(preview.width).toBe(240)
-    expect(preview.y + preview.height).toBe(888)
-    const homeRow = (await home.boundingBox())!
-    await page.mouse.move(preview.x - 2, homeRow.y + homeRow.height / 2)
-    expect(await conversations.evaluate((el) => {
-      const rect = el.getBoundingClientRect()
-      return el.contains(document.elementFromPoint(rect.left - 2, rect.top + 16))
-    })).toBe(true)
+    expect(preview.y + preview.height).toBe(892)
     await page.setViewportSize({ width: 1440, height: 180 })
     const scroller = conversations.locator('[data-sidebar-list-area]')
     await expect.poll(() => scroller.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
-    expect(await conversations.evaluate(el => el.getBoundingClientRect().bottom)).toBe(168)
+    expect(await conversations.evaluate(el => el.getBoundingClientRect().bottom)).toBe(172)
     await page.setViewportSize({ width: 1440, height: 900 })
     expect(await rail.getByRole('button', { name: 'Automation tasks' }).getAttribute('aria-current')).toBe('page')
     await conversations.getByRole('button', { name: 'New session', exact: true }).hover()
@@ -343,7 +340,7 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
     expect(await toolbarButton.getAttribute('aria-expanded')).toBe('false')
     await rail.getByRole('button', { name: 'Workbenches', exact: true }).click()
     await home.hover()
-    await conversations.waitFor()
+    expect(await conversations.isVisible()).toBe(false)
     await home.click()
     await conversations.waitFor({ state: 'hidden' })
     expect(await toolbarButton.getAttribute('aria-expanded')).toBe('false')
@@ -457,7 +454,7 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
       await page.evaluate(() => document.documentElement.removeAttribute('data-fullscreen'))
       await page.setViewportSize({ width: 1280, height: 844 })
       const input = await header.getByRole('textbox', { name: 'Find in drawing' }).elementHandle()
-      await home.hover()
+      await home.press('ArrowRight')
       await conversations.waitFor()
       await page.keyboard.press('Escape')
       await conversations.waitFor({ state: 'hidden' })
@@ -559,7 +556,7 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
     }
     await page.setViewportSize({ width: 1440, height: 900 })
     if (platform === 'darwin') {
-      await home.hover()
+      await home.press('ArrowRight')
       await conversations.waitFor()
       await checkDefaultAlignment()
       await page.keyboard.press('Escape')
@@ -600,14 +597,16 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
       await page.keyboard.press(platform === 'darwin' ? 'Meta+BracketRight' : 'Alt+ArrowRight')
       await onPage('Task 42')
     }
-    await page.emulateMedia({ reducedMotion: 'reduce' })
+    expect(await side.locator('..').evaluate(el => getComputedStyle(el).animationName)).toBe('none')
     await togglePages.click()
+    expect(await frame.evaluate(el => getComputedStyle(el).transitionDuration)).toBe('0s')
     await side.waitFor({ state: 'hidden' })
     if (platform === 'darwin') {
       const left = page.locator('[data-workbench-navigation]')
       await expect.poll(async () => (await left.boundingBox())!.x).toBeGreaterThan((await togglePages.boundingBox())!.x + 32)
     }
     expect((await back.boundingBox())!.x).toBe(wideBack)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await togglePages.press('Enter')
     await side.waitFor()
     expect(await frame.evaluate(el => getComputedStyle(el).transitionDuration)).toBe('0s')
@@ -703,7 +702,7 @@ it.each(['browser', 'darwin', 'windows'])('%s returns to earlier conversations o
       }
     })).toEqual({
       meetsHeader: true, top: 'none', left: 'none', frameLeft: 52,
-      ...(platform === 'darwin' ? { corner: '12px', bottomCorner: '12px', headerRule: '0px' }
+      ...(platform === 'darwin' ? { corner: '12px', bottomCorner: '0px', headerRule: '0px' }
         : { corner: '0px', bottomCorner: '0px', headerRule: '1px' }),
     })
     await toggle.click()

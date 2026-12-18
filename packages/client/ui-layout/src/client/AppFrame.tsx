@@ -187,9 +187,10 @@ export function AppFrame({
   const centeredSidebar = foldedLandscape && viewport >= SIDEBAR_DRAWER_BREAKPOINT
   const drawerOpen = drawer && !sidebarCollapsed
   // Entering drawer mode from a collapsed rail hides the backing immediately.
-  const [sidebarTransition, setSidebarTransition] = useState({ drawer, collapsed: sidebarCollapsed, instant: true })
-  if (sidebarTransition.drawer !== drawer || sidebarTransition.collapsed !== sidebarCollapsed) {
-    setSidebarTransition({ drawer, collapsed: sidebarCollapsed, instant: drawer && sidebarCollapsed && sidebarTransition.collapsed })
+  const standardCollapsed = !rail && sidebarCollapsed
+  const [sidebarTransition, setSidebarTransition] = useState({ drawer, collapsed: standardCollapsed, instant: true })
+  if (sidebarTransition.drawer !== drawer || sidebarTransition.collapsed !== standardCollapsed) {
+    setSidebarTransition({ drawer, collapsed: standardCollapsed, instant: drawer && standardCollapsed && sidebarTransition.collapsed })
   }
   const range = sidebarRange(rail)
   const sidebarPreference = sidebarCollapsed
@@ -229,27 +230,24 @@ export function AppFrame({
   // chase the live window edge. The counter restarts the settle window when a
   // re-toggle interrupts a running transition.
   const [animating, setAnimating] = useState(0)
-  const trackToggle = `${sidebarCollapsed}:${layoutInfo.rightbarTrack}:${centeredSidebar}`
+  // A fixed rail updates the pane and content together without easing either track.
+  const trackToggle = rail ? null : `${sidebarCollapsed}:${layoutInfo.rightbarTrack}:${centeredSidebar}`
   const previousToggle = useRef(trackToggle)
-  const previousPanel = useRef(panel)
   const previousViewport = useRef(viewport)
   // Arm the transition before child layout effects measure the new column widths.
-  const animateTracks = previousPanel.current === panel && previousViewport.current === viewport
+  const animateTracks = trackToggle !== null && previousToggle.current !== null && previousViewport.current === viewport
     && (animating > 0 || previousToggle.current !== trackToggle)
   useLayoutEffect(() => {
     const viewportChanged = previousViewport.current !== viewport
     previousViewport.current = viewport
-    const panelChanged = previousPanel.current !== panel
-    previousPanel.current = panel
-    if (viewportChanged || panelChanged) {
-      previousToggle.current = trackToggle
-      setAnimating(0)
-      return
-    }
-    if (previousToggle.current === trackToggle) return
+    const before = previousToggle.current
     previousToggle.current = trackToggle
-    setAnimating(token => token + 1)
-  }, [panel, trackToggle, viewport])
+    if (viewportChanged || trackToggle === null || before === null) {
+      setAnimating(0)
+    } else if (before !== trackToggle) {
+      setAnimating(token => token + 1)
+    }
+  }, [trackToggle, viewport])
   useEffect(() => {
     if (animating === 0) return
     const frame = frameRef.current

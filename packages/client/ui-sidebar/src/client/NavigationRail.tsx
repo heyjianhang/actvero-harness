@@ -9,7 +9,7 @@ import { createScrollHandoff } from './scroll-handoff.ts'
 import { PanelRow } from './PanelRow.tsx'
 import css from './NavigationRail.module.css'
 
-/** Fixed module launchers and the conversation browser shared by Home and its hover preview.
+/** Fixed module launchers and the conversation browser shared by Home and its keyboard preview.
  * @param props Frame presentation, registered sidebar slots and navigation actions.
  * @returns The permanent rail, optional module pane and Home conversation browser.
  */
@@ -27,21 +27,14 @@ export function NavigationRail({ pane, secondaryPanel, usePanels, usePanelInfo, 
   const home = useRef<HTMLButtonElement>(null)
   const browser = useRef<HTMLElement | null>(null)
   const { quiet: quietBars, onPointerEnter: onBrowserPointerEnter, onPointerLeave: onBrowserPointerLeave } = useQuietScrollbars(browser)
-  const timer = useRef<number>()
   const floating = pane === 'overlay' || preview
   const visible = (!secondaryPanel && pane !== 'closed') || preview
   const secondary = useRef<HTMLElement>(null)
-  const cancel = () => window.clearTimeout(timer.current)
-  const close = () => { cancel(); setPreview(false) }
-  useEffect(() => {
-    cancel()
-    setPreview(false)
-    return cancel
-  }, [panel, pane, secondaryPanel])
+  useEffect(() => { setPreview(false) }, [panel, pane, secondaryPanel])
   useEffect(() => {
     if (!floating) return
     const dismiss = () => {
-      close()
+      setPreview(false)
       if (!preview && pane === 'overlay') toggleSidebar()
     }
     const outside = (event: PointerEvent) => {
@@ -63,19 +56,12 @@ export function NavigationRail({ pane, secondaryPanel, usePanels, usePanelInfo, 
       document.removeEventListener('keydown', escape)
     }
   }, [floating, pane, preview, secondaryPanel, toggleSidebar])
-  const leave = () => {
-    cancel()
-    if (!preview) return
-    timer.current = window.setTimeout(() => {
-      if (!browser.current?.contains(document.activeElement) && !document.querySelector('[role="menu"],[role="dialog"]')) setPreview(false)
-    }, 180)
-  }
   const toggle = () => {
-    close()
+    setPreview(false)
     toggleSidebar()
   }
   const newSession = () => {
-    close()
+    setPreview(false)
     if (pane === 'overlay') toggleSidebar()
     trackEntryClick({ menu_name: 'new_session', position: 'sidebar' })
     startSession()
@@ -94,19 +80,14 @@ export function NavigationRail({ pane, secondaryPanel, usePanels, usePanelInfo, 
       <nav className={css.entries} aria-label={t('panels.label')}>
         <button ref={home} className={css.icon} type="button" aria-label={t('home')}
           aria-current={panel === null ? 'page' : undefined} aria-controls="sidebar-conversations" data-preview={preview || undefined}
-          onPointerEnter={(event) => {
-            cancel()
-            if (event.pointerType === 'mouse' && !visible) timer.current = window.setTimeout(() => setPreview(true), 220)
-          }} onPointerLeave={leave}
           onKeyDown={(event) => {
             if (event.key === 'ArrowRight') {
               event.preventDefault()
-              cancel()
               if (!visible) setPreview(true)
               requestAnimationFrame(() => browser.current?.querySelector('button')?.focus())
             }
           }}
-          onClick={() => { close(); if (panel !== null) selectPanel(null) }}>
+          onClick={() => { setPreview(false); if (panel !== null) selectPanel(null) }}>
           {renderSlot('sidebar.home', {})}
         </button>
         {panels.map(({ id, label }) => <PanelRow key={id} id={id} label={label} wide={false}
@@ -123,11 +104,13 @@ export function NavigationRail({ pane, secondaryPanel, usePanels, usePanelInfo, 
       aria-label={panels.find(entry => entry.id === secondaryPanel)?.label ?? t('navigation.label')}>
       {renderSlot('sidebar.secondary', {}, { entryKey: secondaryPanel })}
     </aside>}
-    <aside ref={(node) => { browser.current = node; scrollHandoff.bindViewportRef(node) }} id="sidebar-conversations" className={css.browser} hidden={!visible} data-preview={floating && preview ? 'hover' : undefined}
-      aria-label={t('home')} data-floating={floating || undefined}
-      onPointerEnter={() => { cancel(); onBrowserPointerEnter() }}
-      onPointerLeave={() => { leave(); onBrowserPointerLeave() }}
-      onBlur={(event) => { if (preview && !event.currentTarget.contains(event.relatedTarget)) leave() }}>
+    <aside ref={(node) => { browser.current = node; scrollHandoff.bindViewportRef(node) }}
+      id="sidebar-conversations" className={css.browser} hidden={!visible} aria-label={t('home')} data-floating={floating || undefined}
+      onPointerEnter={onBrowserPointerEnter} onPointerLeave={onBrowserPointerLeave}
+      onBlur={(event) => {
+        const next = event.relatedTarget
+        if (preview && next && !event.currentTarget.contains(next) && !next.closest('[role="menu"],[role="dialog"]')) setPreview(false)
+      }}>
       {canStartSession && (
         <div className={css.newSessionRow}>
           <NewSessionButton wide t={t} shortcut={shortcut} onClick={newSession} />
@@ -135,7 +118,7 @@ export function NavigationRail({ pane, secondaryPanel, usePanels, usePanelInfo, 
       )}
       {renderSlot('sidebar.quickSwitcher', { wide: true, startSession })}
       <div className={css.workspaceSection}>
-        {renderSlot('sidebar.workspaces', { wide: visible, expandSidebar: () => { cancel(); setPreview(true) } }, { hookContext: scrollHandoff })}
+        {renderSlot('sidebar.workspaces', { wide: visible, expandSidebar: () => setPreview(true) }, { hookContext: scrollHandoff })}
       </div>
     </aside>
   </div>
