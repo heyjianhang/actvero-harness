@@ -42,7 +42,7 @@
   position: absolute;
   inset: 0 0 auto;
   height: var(--dsh-windows-titlebar-height);
-  background: var(--dsw-specific-sidebar-fill);
+  background: inherit;
   -webkit-app-region: drag;
 }
 
@@ -316,12 +316,12 @@
   pointer-events: auto;
 }
 
-/* The pane and page share one background anchored to the fixed rail. */
+/* The content corner stays anchored to the rail when the pane opens or closes. */
 .frame[data-navigation-rail] {
   --dsh-navigation-toolbar-height: 40px;
   --dsh-navigation-radius: var(--dsw-radius-md);
   --left-corner: 0px;
-  --dsh-navigation-frame: var(--dsw-specific-sidebar-fill);
+  --dsh-navigation-frame: var(--dsw-alias-bg-navigation-frame);
   background: var(--dsh-navigation-frame);
 }
 :global([data-platform='darwin']) .frame[data-navigation-rail] { --dsh-navigation-toolbar-height: 50px; }

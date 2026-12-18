@@ -206,34 +206,54 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
       const button = el.getBoundingClientRect()
       return Math.abs((icon.left + label.right - button.left - button.right) / 2)
     })).toBeLessThan(1)
-    if (platform === 'darwin') expect(wideBack).toBe(88)
-    if (platform === 'darwin') {
-      expect(chrome[2]).toBe(50)
-      for (const colorScheme of ['light', 'dark'] as const) {
-        await page.emulateMedia({ colorScheme })
-        await page.waitForFunction(dark => document.body.hasAttribute('data-ds-dark-theme') === dark, colorScheme === 'dark')
-        await rail.evaluate(async (el) => {
-          await Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished))
-        })
-        if (colorScheme === 'dark') await page.screenshot({ path: join(process.cwd(), '.artifacts/navigation-darwin-dark.png') })
-        const idleColor = await glyphColor(conversations.getByRole('button', { name: 'Add workspace', exact: true }))
-        const selectedColor = await glyphColor(home)
-        expect(idleColor).not.toBe(selectedColor)
-        for (const entry of [workbenches, capabilities]) {
-          await expect.poll(() => glyphColor(entry)).toBe(idleColor)
-          await entry.hover()
-          await expect.poll(() => glyphColor(entry)).toBe(selectedColor)
-          await page.mouse.move(650, 200)
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme })
+      await page.waitForFunction(dark => document.body.hasAttribute('data-ds-dark-theme') === dark, colorScheme === 'dark')
+      await rail.evaluate(async (el) => {
+        await Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished))
+      })
+      const colors = await conversations.evaluate((el) => {
+        const frame = el.closest('[data-navigation-rail]')!
+        const divider = getComputedStyle(el, '::after')
+        const rail = getComputedStyle(frame).backgroundColor
+        return {
+          rail, pane: getComputedStyle(el).backgroundColor,
+          page: getComputedStyle(frame.querySelector('[data-navigation-surface]')!).backgroundColor,
+          divider: divider.borderInlineEndColor, rule: divider.borderInlineEndStyle,
+          captionMatches: !document.documentElement.hasAttribute('data-windows-titlebar')
+            || getComputedStyle(frame, '::before').backgroundColor === rail,
         }
-        const fill = () => newSession.evaluate(el => getComputedStyle(el).backgroundColor)
-        const rest = await fill()
-        expect(rest).not.toBe('rgba(0, 0, 0, 0)')
-        expect(rest).toMatch(/^rgb\(/u)
-        await newSession.hover()
-        await expect.poll(fill).not.toBe(rest)
+      })
+      expect(colors).toEqual({
+        rule: 'solid', captionMatches: true,
+        ...(colorScheme === 'light'
+          ? { rail: 'rgb(235, 238, 242)', pane: 'rgb(247, 248, 250)', page: 'rgb(255, 255, 255)', divider: 'rgba(0, 0, 0, 0.08)' }
+          : { rail: 'rgb(35, 35, 36)', pane: 'rgb(27, 27, 28)', page: 'rgb(21, 21, 23)', divider: 'rgba(255, 255, 255, 0.08)' }),
+      })
+      if (colorScheme === 'dark') await page.screenshot({ path: join(process.cwd(), `.artifacts/navigation-${platform}-dark.png`) })
+      const idleColor = await glyphColor(conversations.getByRole('button', { name: 'Add workspace', exact: true }))
+      const selectedColor = await glyphColor(home)
+      const selectedFill = await home.evaluate(el => getComputedStyle(el).backgroundColor)
+      expect(idleColor).not.toBe(selectedColor)
+      for (const entry of [workbenches, capabilities]) {
+        await expect.poll(() => glyphColor(entry)).toBe(idleColor)
+        await entry.hover()
+        expect(await entry.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(selectedFill)
+        await expect.poll(() => glyphColor(entry)).toBe(selectedColor)
         await page.mouse.move(650, 200)
       }
-      await page.emulateMedia({ colorScheme: 'light' })
+      const fill = () => newSession.evaluate(el => getComputedStyle(el).backgroundColor)
+      const rest = await fill()
+      expect(rest).not.toBe('rgba(0, 0, 0, 0)')
+      expect(rest).toMatch(/^rgb\(/u)
+      await newSession.hover()
+      await expect.poll(fill).not.toBe(rest)
+      await page.mouse.move(650, 200)
+    }
+    await page.emulateMedia({ colorScheme: 'light' })
+    if (platform === 'darwin') {
+      expect(wideBack).toBe(88)
+      expect(chrome[2]).toBe(50)
       await newSession.press('Enter')
       await page.locator('[data-conversation-content][data-content-phase="hero"]').waitFor()
       await page.screenshot({ path: join(process.cwd(), '.artifacts/new-session-docked-toolbar.png'), clip: { x: 0, y: 0, width: 390, height: 138 } })

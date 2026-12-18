@@ -25,7 +25,7 @@ kind: "package-reference"
 <a id="use-this-package"></a>
 ## 使用本包
 
-注册 `sidebar.home` 后，52px 的一级导航栏和窗口工具栏保持固定，二级栏与正文共用底色，右侧和底部贴齐窗口边缘，仅左上角保留圆角。首页和以主面板 ID 注册 `sidebar.secondary` 的模块各自记住宽度和展开状态，刷新后重置。两栏总宽默认 292px，可在 272～472px 之间调整。窄窗口通过浮层显示二级栏。macOS 预留 50px 标题行，提供自定义标题行时须用 `data-shell-panel-body` 标记下方的正文。Windows 保留原生标题栏。拖动、收展侧栏和切换模块均立即生效。
+注册 `sidebar.home` 后，52px 的一级导航栏和窗口工具栏保持固定，工具栏与一级栏同色。停靠的二级栏与正文用不同底色区分，右侧和底部贴齐窗口边缘，仅在紧邻一级栏和工具栏的左上角保留圆角。首页和以主面板 ID 注册 `sidebar.secondary` 的模块各自记住宽度和展开状态，刷新后重置。两栏总宽默认 292px，可在 272～472px 之间调整。窄窗口通过浮层显示二级栏。macOS 预留 50px 标题行，提供自定义标题行时须用 `data-shell-panel-body` 标记下方的正文。Windows 保留原生标题栏。拖动、收展侧栏和切换模块均立即生效。
 
 通过 `ctx.inject(['panelHistory'], ...)` 获取窗口服务，在 effect 中调用 `ctx.panelHistory.register(ids, routes)` 并返回注销函数。同次注册的主面板共享最多 100 条访问记录，窗口只监听当前模块。异步 `open` 应响应取消信号，在选中目标后完成。返回和前进仅在快照匹配目标后移动历史位置。选择新页面会清空前进记录，切换账号时清空全部历史。macOS 使用 Command+[ 和 Command+]，Windows 使用 Alt+左方向键和 Alt+右方向键，两端都支持鼠标侧键 3 和 4。
 

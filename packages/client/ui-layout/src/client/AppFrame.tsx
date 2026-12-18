@@ -183,6 +183,13 @@ export function AppFrame({
   const navigationPane = !rail ? undefined : !expanded ? 'closed' : overlay ? 'overlay' : 'docked'
   const sidebarCollapsed = rail ? navigationPane !== 'docked' : !expanded
   const windowsTitlebar = document.documentElement.hasAttribute('data-windows-titlebar')
+  // The native caption samples the document palette outside the React frame.
+  useLayoutEffect(() => {
+    if (!windowsTitlebar || !rail) return
+    const { style } = document.body
+    style.setProperty('--dsh-windows-caption-fill', 'var(--dsw-alias-bg-navigation-frame)')
+    return () => { style.removeProperty('--dsh-windows-caption-fill') }
+  }, [windowsTitlebar, rail])
   const drawer = !rail && viewport < SIDEBAR_DRAWER_BREAKPOINT && !windowsTitlebar
   const centeredSidebar = foldedLandscape && viewport >= SIDEBAR_DRAWER_BREAKPOINT
   const drawerOpen = drawer && !sidebarCollapsed

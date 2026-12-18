@@ -13,6 +13,7 @@ afterEach(() => {
   document.documentElement.style.removeProperty('--dsh-windows-titlebar-height')
   document.documentElement.lang = 'en'
   document.body.removeAttribute('data-ds-dark-theme')
+  document.body.style.removeProperty('--dsh-windows-caption-fill')
   vi.restoreAllMocks()
   send.mockClear()
 })
@@ -27,14 +28,17 @@ it.each(['darwin', 'linux'] as const)('does not install Windows controls on %s',
 it('synchronizes live language and palette changes and stops observing a closed document', async () => {
   vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
   vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading')
-  vi.spyOn(globalThis, 'getComputedStyle').mockImplementation(() => ({
-    backgroundColor: document.body.hasAttribute('data-ds-dark-theme') ? 'oklch(0.2 0 0)' : 'hsl(0 0% 100%)',
-    color: 'black',
-  }) as CSSStyleDeclaration)
+  vi.spyOn(globalThis, 'getComputedStyle').mockImplementation((element) => {
+    const fill = element instanceof HTMLElement && element.style.backgroundColor.includes('--dsh-windows-caption-fill')
+      && document.body.style.getPropertyValue('--dsh-windows-caption-fill')
+    const fallback = document.body.hasAttribute('data-ds-dark-theme') ? 'oklch(0.2 0 0)' : 'hsl(0 0% 100%)'
+    return { backgroundColor: fill || fallback, color: 'black' } as CSSStyleDeclaration
+  })
   const context = {
     fillStyle: '', clearRect: vi.fn(), fillRect: vi.fn(),
     getImageData: () => ({ data: new Uint8ClampedArray(context.fillStyle === 'black'
-      ? [0, 0, 0, 255] : context.fillStyle.startsWith('oklch') ? [27, 27, 28, 255] : [255, 255, 255, 255]) }),
+      ? [0, 0, 0, 255] : context.fillStyle.startsWith('oklch') ? [27, 27, 28, 255]
+        : context.fillStyle === '#ebeef2' ? [235, 238, 242, 255] : [255, 255, 255, 255]) }),
   }
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D)
   document.documentElement.lang = 'en'
@@ -44,6 +48,9 @@ it('synchronizes live language and palette changes and stops observing a closed 
   window.dispatchEvent(new Event('DOMContentLoaded'))
   expect(document.documentElement.style.getPropertyValue('--dsh-windows-titlebar-height')).toBe('40px')
   expect(send).toHaveBeenLastCalledWith(DESKTOP_IPC.windowsAppearance, 'en', 'rgba(255, 255, 255, 1)', 'rgba(0, 0, 0, 1)')
+  document.body.style.setProperty('--dsh-windows-caption-fill', '#ebeef2')
+  await vi.waitFor(() => { expect(send).toHaveBeenLastCalledWith(DESKTOP_IPC.windowsAppearance, 'en', 'rgba(235, 238, 242, 1)', 'rgba(0, 0, 0, 1)') })
+  document.body.style.removeProperty('--dsh-windows-caption-fill')
   document.documentElement.lang = 'zh-CN'
   document.body.setAttribute('data-ds-dark-theme', '')
   await vi.waitFor(() => { expect(send).toHaveBeenLastCalledWith(DESKTOP_IPC.windowsAppearance, 'zh-CN', 'rgba(27, 27, 28, 1)', 'rgba(0, 0, 0, 1)') })

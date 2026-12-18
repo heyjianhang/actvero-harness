@@ -233,6 +233,21 @@ describe('AppFrame', () => {
     expect(getByTestId('rightbar-content')).toBeTruthy()
   })
 
+  it('publishes the rail fill to the Windows caption only while fixed navigation is mounted', () => {
+    document.documentElement.setAttribute('data-windows-titlebar', '')
+    try {
+      const { instance } = mountFrame()
+      const fill = () => document.body.style.getPropertyValue('--dsh-windows-caption-fill')
+      expect(fill()).toBe('')
+      act(() => { instance.actions.setNavigationRail(true) })
+      expect(fill()).toBe('var(--dsw-alias-bg-navigation-frame)')
+      act(() => { instance.actions.setNavigationRail(false) })
+      expect(fill()).toBe('')
+    } finally {
+      document.documentElement.removeAttribute('data-windows-titlebar')
+    }
+  })
+
   it.each([1920, 390])('keeps Windows caption controls mounted at %ipx with a zero-width collapsed column', (width) => {
     document.documentElement.setAttribute('data-windows-titlebar', '')
     try {
