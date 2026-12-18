@@ -5927,6 +5927,9 @@ importers:
       katex:
         specifier: ^0.18.7
         version: 0.18.7
+      kineticons:
+        specifier: 0.4.1
+        version: 0.4.1(react@18.3.1)
       mdast-util-from-markdown:
         specifier: ^2.0.3
         version: 2.0.3(supports-color@9.4.0)
@@ -21151,6 +21154,10 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
+  '@kineticons/core@0.4.1':
+    resolution: {integrity: sha512-N3rd+A9b145tm51AeON1B1XpWOmmwmsfr6ysgT3zR0ZgmAYSeiYKmmLzmkw4g1szw0UeU9K1JSK/dQ9SHczkhQ==}
+    engines: {node: '>=18'}
+
   '@koromix/koffi-darwin-arm64@3.1.1':
     resolution: {integrity: sha512-+Dl0zQDh1Wb55AWOn9hp7K30qgkODvrvN+ZNkFOh81Q0oFX/rpJQtocgjAuYk2zFAcajSeVDumkcHMPwnKSXzA==}
     cpu: [arm64]
@@ -25007,6 +25014,12 @@ packages:
   khroma@2.1.0:
     resolution: {integrity: sha512-Ls993zuzfayK269Svk9hzpeGUKob/sIgZzyHYdjQoAdQetRKpOLj+k/QQQ/6Qi0Yz65mlROrfd+Ev+1+7dz9Kw==}
 
+  kineticons@0.4.1:
+    resolution: {integrity: sha512-mvbm41y5viaNlO37KErWnqi7lWD3irDjVkeAJhcAgtYZBEshLPP5wyAn0It8GkND5WOo+CQoHTsE30rV8KkP8Q==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      react: '>=18'
+
   koffi@3.1.1:
     resolution: {integrity: sha512-mRX6AMeeKCxSOeOopqAcLAl5jcNvge7NAG8l7rF/8gGJATI0tdHFYjteIdE0mGOtWdsrJOij+PjnP8Q9c1gwgA==}
 
@@ -28858,6 +28871,8 @@ snapshots:
       jsbi: 4.3.2
 
   '@keyv/serialize@1.1.1': {}
+
+  '@kineticons/core@0.4.1': {}
 
   '@koromix/koffi-darwin-arm64@3.1.1':
     optional: true
@@ -32829,6 +32844,11 @@ snapshots:
       '@keyv/serialize': 1.1.1
 
   khroma@2.1.0: {}
+
+  kineticons@0.4.1(react@18.3.1):
+    dependencies:
+      '@kineticons/core': 0.4.1
+      react: 18.3.1
 
   koffi@3.1.1:
     optionalDependencies:

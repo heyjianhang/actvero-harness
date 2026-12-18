@@ -1,7 +1,7 @@
 /** Anchor-preserving tooltips; an optional body portal escapes clipping containers and stacking contexts that cap the bubble's z-index. */
 
-import { cloneElement, createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
-import type { FocusEventHandler, MouseEventHandler, MutableRefObject, PointerEventHandler, ReactElement, Ref } from 'react'
+import { cloneElement, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import type { FocusEventHandler, MouseEventHandler, MutableRefObject, PointerEventHandler, ReactElement, ReactNode, Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { ShortcutKeys } from './ShortcutKeys.tsx'
 import { placeTooltip, type TooltipSide } from './tooltip-placement.ts'
@@ -31,6 +31,18 @@ interface AnchorProps {
   onBlur?: FocusEventHandler | undefined
 }
 
+const DelayGroup = createContext<{ until: number; current?: (() => void) | undefined } | null>(null)
+
+/**
+ * Share the warm hover interval across opt-in controls in one navigation column.
+ * @param props - Controls that can display adjacent tooltips.
+ * @returns A grouping without a layout wrapper.
+ */
+export function TooltipGroup({ children }: { children: ReactNode }) {
+  const [group] = useState(() => ({ until: 0 }))
+  return <DelayGroup.Provider value={group}>{children}</DelayGroup.Provider>
+}
+
 type TooltipLabel = string | (() => string)
 
 function clipped(anchor: HTMLElement): boolean {
@@ -48,6 +60,7 @@ function clipped(anchor: HTMLElement): boolean {
  * bubble would overlap); default 'center'. Horizontal placements ignore it.
  * @param props.portal - render the bubble under document.body, so an ancestor's clipping or its
  * stacking context (which confines the bubble's z-index to that context) cannot hide it.
+ * @param props.grouped - use the enclosing TooltipGroup for consecutive navigation hints.
  * @param props.delayMs - hover delay in milliseconds (default 0).
  * @param props.focusDelayMs - keyboard focus delay in milliseconds (default 0); blur, click,
  * mouse leave, disabling, and unmount cancel a pending show.
@@ -70,7 +83,9 @@ function clipped(anchor: HTMLElement): boolean {
  * tooltips; tapping still invokes the child's action and can open an openOnClick explanation.
  * When no side fits, the viewport-bounded fallback may overlap the anchor; oversized content is scrollable when pinned.
  */
-export function Tooltip({ label, shortcutKeys, side = 'right', align = 'center', delayMs = 0, focusDelayMs = 0, gap = 8, disabled = false, portal = false, maxWidth, openOnClick = false, onlyWhenClipped = false, children }: { label: TooltipLabel; shortcutKeys?: readonly string[] | undefined; side?: TooltipSide; align?: 'center' | 'end'; delayMs?: number; focusDelayMs?: number; gap?: number; disabled?: boolean; portal?: boolean; maxWidth?: number; openOnClick?: boolean; onlyWhenClipped?: boolean; children: ReactElement<AnchorProps> }) {
+export function Tooltip({ label, shortcutKeys, side = 'right', align = 'center', grouped = false, delayMs = 0, focusDelayMs = 0, gap = 8, disabled = false, portal = false, maxWidth, openOnClick = false, onlyWhenClipped = false, children }: { label: TooltipLabel; shortcutKeys?: readonly string[] | undefined; side?: TooltipSide; align?: 'center' | 'end'; grouped?: boolean | undefined; delayMs?: number; focusDelayMs?: number; gap?: number; disabled?: boolean; portal?: boolean; maxWidth?: number; openOnClick?: boolean; onlyWhenClipped?: boolean; children: ReactElement<AnchorProps> }) {
+  const parentGroup = useContext(DelayGroup)
+  const group = grouped ? parentGroup : null
   const id = useId()
   const [pinned, setPinned] = useState(false)
   const anchor = useRef<HTMLElement | null>(null)
@@ -159,6 +174,22 @@ export function Tooltip({ label, shortcutKeys, side = 'right', align = 'center',
     return cancelShow
   }, [cancelShow, disabled, openOnClick, pinned])
 
+  const withdraw = useCallback(() => {
+    setPinned(false)
+    setPos(null)
+    announce(false)
+  }, [announce])
+  useLayoutEffect(() => {
+    if (!group || !visible) return
+    group.current?.()
+    group.current = withdraw
+    return () => {
+      if (group.current === withdraw) {
+        group.current = undefined
+        group.until = performance.now() + 300
+      }
+    }
+  }, [group, visible, withdraw])
   const show = () => {
     if (disabled) return
     const el = anchor.current
@@ -179,11 +210,6 @@ export function Tooltip({ label, shortcutKeys, side = 'right', align = 'center',
       show()
     }, delay)
   }
-  const withdraw = useCallback(() => {
-    setPinned(false)
-    setPos(null)
-    announce(false)
-  }, [announce])
   const hide = () => {
     cancelShow()
     if (!triggers.current.hover && !triggers.current.focus && !pinned) withdraw()
@@ -212,6 +238,7 @@ export function Tooltip({ label, shortcutKeys, side = 'right', align = 'center',
       className={css.bubble}
       data-side={side}
       data-portal={portal || undefined}
+      data-grouped={group ? true : undefined}
       data-pinned={pinned || undefined}
       data-align={align}
       data-has-shortcut={shortcutKeys?.length ? true : undefined}
@@ -237,7 +264,8 @@ export function Tooltip({ label, shortcutKeys, side = 'right', align = 'center',
           // iOS can emit mouse entry when a tapped control replaces its icon.
           if (e.pointerType === 'mouse' && !window.matchMedia('(any-hover: hover)').matches) return
           triggers.current.hover = true
-          showAfterDelay(delayMs)
+          const immediate = group && (group.current || performance.now() < group.until)
+          showAfterDelay(immediate ? 0 : group ? 120 : delayMs)
         },
         onPointerLeave: (e) => {
           children.props.onPointerLeave?.(e)

@@ -74,7 +74,8 @@ export type {
   CodeFileType, FileType, FileTypeIconProps, FileTypeKind, FileTypeProjectContext,
 } from './FileTypeIcon.tsx'
 export { UserTextRun, ReferenceChip, type UserTextRunProps, type ReferenceChipProps } from './user-text.tsx'
-export { Tooltip } from './Tooltip.tsx'
+export { RailIcon } from './RailIcon.tsx'
+export { Tooltip, TooltipGroup } from './Tooltip.tsx'
 export type { TooltipSide } from './Tooltip.tsx'
 export { pointerModality } from './input-modality.ts'
 export { Toast } from './Toast.tsx'

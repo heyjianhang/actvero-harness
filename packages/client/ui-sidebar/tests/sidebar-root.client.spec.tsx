@@ -28,6 +28,7 @@ afterEach(() => {
   cleanup()
   delete document.documentElement.dataset.platform
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
   vi.useRealTimers()
   Reflect.deleteProperty(navigator, 'clipboard')
 })
@@ -152,12 +153,15 @@ function mountShell({ collapsed = false, width = 300, drawer = false, navigation
 describe('SidebarRoot shell', () => {
   it('keeps conversations closed on Home hover and opens them on Right Arrow', () => {
     vi.useFakeTimers()
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
     mountShell({ collapsed: true, width: 52, navigationPane: 'closed' })
     const home = screen.getByRole('button', { name: 'Home' })
     const browser = document.getElementById('sidebar-conversations')!
     fireEvent(home, Object.assign(new MouseEvent('pointerover', { bubbles: true }), { pointerType: 'mouse' }))
     act(() => { vi.advanceTimersByTime(1000) })
     expect(browser.hidden).toBe(true)
+    expect(screen.getByRole('tooltip').textContent).toBe('Home')
+    fireEvent.pointerLeave(home)
     fireEvent.keyDown(home, { key: 'ArrowRight' })
     act(() => { vi.advanceTimersByTime(20) })
     expect(browser.contains(document.activeElement)).toBe(true)

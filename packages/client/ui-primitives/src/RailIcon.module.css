@@ -1,0 +1,24 @@
+/* Kineticons animates separate SVG parts. Keep their offsets short on a narrow rail. */
+.glyph {
+  pointer-events: none;
+}
+
+.glyph [data-p] {
+  --ki-in: 220ms !important;
+  --ki-out: 120ms;
+  --ki-ease: cubic-bezier(.22, 1, .36, 1) !important;
+  animation-duration: 240ms !important;
+  animation-delay: 0ms !important;
+}
+
+.glyph [data-p]:last-child {
+  animation-delay: 30ms !important;
+}
+
+@media (prefers-reduced-motion: reduce), (hover: none) {
+  .glyph [data-p] {
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}

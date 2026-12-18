@@ -780,6 +780,45 @@ it.each(['browser', 'darwin', 'windows'])('%s returns to earlier conversations o
       await expect.poll(() => row(second).getAttribute('aria-selected')).toBe('true')
       if (colorScheme === 'light') states.push(await homeState())
     }
+    const column = page.locator('[data-navigation-column]')
+    expect(await column.locator('[data-rail-action]').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))))
+      .toMatchInlineSnapshot(`
+        [
+          "Market",
+          "Settings",
+        ]
+      `)
+    const market = column.getByRole('button', { name: 'Market', exact: true })
+    const settings = column.getByRole('button', { name: 'Settings', exact: true })
+    await settings.hover()
+    await page.getByRole('tooltip').filter({ hasText: 'Settings' }).waitFor()
+    await settings.click()
+    const dialog = page.locator('[data-shortcut-modal="settings"]')
+    await dialog.waitFor()
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    const manager = rail.getByRole('button', { name: 'Workbenches', exact: true })
+    await manager.click()
+    const mine = page.getByRole('tab', { name: 'My workbenches', exact: true })
+    await mine.click()
+    await market.click()
+    const sections = page.getByRole('navigation', { name: 'Market', exact: true })
+    await sections.waitFor()
+    await page.getByRole('heading', { name: 'Workbenches', exact: true }).waitFor()
+    expect(await mine.count()).toBe(0)
+    await sections.getByRole('button', { name: 'Skills', exact: true }).click()
+    const skills = page.getByRole('heading', { name: 'Skills', exact: true })
+    await skills.waitFor()
+    await back.click()
+    await page.getByRole('heading', { name: 'Workbenches', exact: true }).waitFor()
+    await forward.click()
+    await skills.waitFor()
+    await manager.click()
+    await expect.poll(() => mine.getAttribute('aria-selected')).toBe('true')
+    await market.click()
+    await skills.waitFor()
+    await rail.getByRole('button', { name: 'Home', exact: true }).click()
+    await expect.poll(homeState).toEqual(states[0])
     expect(states).toMatchInlineSnapshot(`
       [
         {

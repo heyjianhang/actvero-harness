@@ -65,6 +65,8 @@ kind: "package-library"
 | `ActionMenu` | 共用更多操作按钮、本地化提示及支持键盘的 portal 菜单；调用方提供操作和布局位置。 |
 | `ConfirmDialog` | 普通删除操作确认，展示目标名称，初始聚焦取消，提交期间防止重复操作。 |
 | `RiskConfirmation` | 以显式复选框把关的敏感操作确认，采用共用的警告标题布局。 |
+| `RailIcon` | 固定导航栏的 Kineticons 线框图标。悬停或键盘聚焦时触发动效，系统开启减少动态效果时保持静止。 |
+| `TooltipGroup` | 带 `grouped` 的提示首次悬停 120 毫秒后显示。移出后 300 毫秒内移入同组按钮会立即显示其标签。 |
 | `Tooltip` | 锚定在克隆子元素上的悬停与键盘聚焦提示；可选的 `delayMs` 控制悬停延迟，`focusDelayMs` 控制键盘聚焦延迟，均默认为 0 毫秒。可通过 `portal` 渲染到外层，避免被容器裁剪，或受祖先层叠上下文限制其 z-index。 |
 | `HoverCard`、`HoverCardGroup` | 可阅读、可选带复制按钮的悬停预览；物理列表可选择让卡片共享首次显示等待，并互斥显示。 |
 | `DraggableImage` | 通过显式传递与反馈回调提供原图拖放。 |

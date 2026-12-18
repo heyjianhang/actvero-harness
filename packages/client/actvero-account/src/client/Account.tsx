@@ -197,7 +197,7 @@ export function AccountMenu({ useAccount, bridge, wide, openSettings, settingsSh
       className={wide ? css.anchor : css.railAnchor}
       onClose={close}
       anchor={
-        <Tooltip label={t('menu')} side="right" portal delayMs={450} disabled={wide || open}>
+        <Tooltip label={t('menu')} side="right" portal grouped delayMs={450} disabled={wide || open}>
           <button
             className={css.trigger}
             data-collapsed={!wide}

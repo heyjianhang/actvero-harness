@@ -72,6 +72,7 @@ function ConnectorIcon({ item, large = false }: { item: Connector; large?: boole
   )
 }
 function Panel({
+  market,
   t,
   notify,
   useSessions,
@@ -270,7 +271,7 @@ function Panel({
             setPage(1)
           }}
         />
-        <Button
+        {!market && <Button
           variant="primary"
           onClick={() => {
             setCustomItem(undefined)
@@ -278,10 +279,10 @@ function Panel({
           }}
         >
           {t('customMcp')}
-        </Button>
+        </Button>}
       </header>
       <div className={styles.content}>
-        <SourceTabs
+        {!market && <SourceTabs
           value={source}
           platformLabel={t('platformTab')}
           localLabel={t('localTab')}
@@ -291,7 +292,7 @@ function Panel({
             setQ('')
             setPage(1)
           }}
-        />
+        />}
         {source === 'local' && <p className={styles.hint}>{t('localHelp')}</p>}
         {error && !selected && (
           <div role="alert" className={styles.notice}>

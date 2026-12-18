@@ -65,6 +65,8 @@ Check this table before writing a control in a feature package. A plugin cannot 
 | `ActionMenu` | Shared overflow trigger, localized tooltip and portaled keyboard menu. Callers provide actions and placement. |
 | `ConfirmDialog` | Ordinary destructive-action confirmation with a named target, initial Cancel focus and pending submission guard. |
 | `RiskConfirmation` | Sensitive action gated behind an explicit checkbox, using the shared warning-title layout. |
+| `RailIcon` | Kineticons outlines for fixed navigation. Hover and keyboard focus trigger motion unless the user prefers reduced motion. |
+| `TooltipGroup` | Tooltips with `grouped` appear after 120 ms of hover. Entering another group member within 300 ms of leaving a visible hint shows its label immediately. |
 | `Tooltip` | Hover and keyboard-focus text anchored to a cloned child; optional `delayMs` controls hover delay and `focusDelayMs` controls keyboard-focus delay, both defaulting to 0 ms. Optional `portal` rendering escapes clipping containers and ancestor stacking contexts that cap the bubble's z-index. |
 | `HoverCard`, `HoverCardGroup` | Readable, optionally copyable hover preview; a physical list can opt cards into shared first-display dwell and exclusive display. |
 | `DraggableImage` | Original-image gestures with explicit transfer and feedback callbacks. |

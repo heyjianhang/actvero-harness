@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
+import { Tooltip, TooltipGroup } from '@deepseek-ai/dsh-client-ui-primitives'
 import { NewSessionButton } from './NewSessionButton.tsx'
 import type { SidebarRootComponentProps } from './contract/slots.ts'
 import { WindowNavigationControls } from './HeaderLeadingControls.tsx'
@@ -76,29 +77,31 @@ export function NavigationRail({ pane, secondaryPanel, usePanels, usePanelInfo, 
     <div className={css.chrome} data-window-drag>
       {windowControlsHost === undefined ? controls : windowControlsHost && createPortal(controls, windowControlsHost)}
     </div>
-    <div className={css.rail} data-navigation-column>
+    <TooltipGroup><div className={css.rail} data-navigation-column>
       <nav className={css.entries} aria-label={t('panels.label')}>
-        <button ref={home} className={css.icon} type="button" aria-label={t('home')}
-          aria-current={panel === null ? 'page' : undefined} aria-controls="sidebar-conversations" data-preview={preview || undefined}
-          onKeyDown={(event) => {
-            if (event.key === 'ArrowRight') {
-              event.preventDefault()
-              if (!visible) setPreview(true)
-              requestAnimationFrame(() => browser.current?.querySelector('button')?.focus())
-            }
-          }}
-          onClick={() => { setPreview(false); if (panel !== null) selectPanel(null) }}>
-          {renderSlot('sidebar.home', {})}
-        </button>
-        {panels.map(({ id, label }) => <PanelRow key={id} id={id} label={label} wide={false}
+        <Tooltip label={t('home')} portal grouped>
+          <button ref={home} className={css.icon} type="button" aria-label={t('home')}
+            aria-current={panel === null ? 'page' : undefined} aria-controls="sidebar-conversations" data-preview={preview || undefined}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowRight') {
+                event.preventDefault()
+                if (!visible) setPreview(true)
+                requestAnimationFrame(() => browser.current?.querySelector('button')?.focus())
+              }
+            }}
+            onClick={() => { setPreview(false); if (panel !== null) selectPanel(null) }}>
+            {renderSlot('sidebar.home', {})}
+          </button>
+        </Tooltip>
+        {panels.map(({ id, label }) => <PanelRow key={id} id={id} label={label} wide={false} rail
           usePanelInfo={usePanelInfo} selectPanel={selectPanel} renderSlot={renderSlot}
           renderFactorySlot={renderFactorySlot} trackEntryClick={trackEntryClick} />)}
       </nav>
       <div className={css.foot}>
-        {renderSlot('sidebar.footer.action', { wide: false })}
-        {renderSlot('sidebar.settings', { wide: false })}
+        {renderSlot('sidebar.footer.action', { wide: false, rail: true })}
+        {renderSlot('sidebar.settings', { wide: false, rail: true })}
       </div>
-    </div>
+    </div></TooltipGroup>
     {secondaryPanel && <aside ref={secondary} id="sidebar-module" className={css.browser}
       hidden={pane === 'closed'} data-floating={pane === 'overlay' || undefined}
       aria-label={panels.find(entry => entry.id === secondaryPanel)?.label ?? t('navigation.label')}>

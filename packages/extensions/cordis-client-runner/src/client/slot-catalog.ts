@@ -87,8 +87,8 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     key: 'actvero.capability.content',
     kind: 'keyed',
     scope: 'root',
-    summary: 'Register a manager under its capability tab key.',
-    doc: 'Register a manager under its capability tab key. Components receive notification and optional back-navigation callbacks.\nA registration replaces the same key\'s manager; an unoccupied tab shows the localized unavailable-content fallback.',
+    summary: 'Register one catalog.',
+    doc: 'Register one catalog. The market shows platform entries, while the capability center also supports local management.\nA registration replaces the same key\'s manager; an unoccupied tab shows the localized unavailable-content fallback.',
     registerOptions: [
       {
         name: 'key',
@@ -113,18 +113,19 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       'useSessionAccess: (sessionId: SessionId, action: RemoteEndpoint) => boolean',
       'useWorkspaceAccess: (workspaceId: WorkspaceId, action: RemoteEndpoint) => boolean',
     ],
-    keyDomain: 'open: any string the owner dispatches (no compile-time key set), already taken: connectors, experts, skills',
+    keyDomain: 'open: any string the owner dispatches (no compile-time key set), already taken: connectors, experts, skills, workbenches',
     hookContext: '',
     slotInject: '',
-    declaredBy: 'an entry in \'main\' (@actvero/dsh-capability-ui), so it exists while that entry is mounted',
+    declaredBy: 'factory \'actvero.catalog.page\' (@actvero/dsh-capability-ui), so it exists while that definition is registered',
     occupants: [
+      '@actvero/dsh-capability-ui Manager key \'workbenches\'',
       '@actvero/dsh-connectors Panel key \'connectors\'',
       '@actvero/dsh-experts Panel key \'experts\'',
       '@actvero/dsh-skills Panel key \'skills\'',
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'actvero.capability.content\', () => ctx.slots.register(\n      { name: \'actvero.capability.content\', key: \'<one key the owner dispatches>\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/actvero/capability-ui/src/contracts.ts:227',
+    source: 'packages/actvero/capability-ui/src/contracts.ts:244',
   },
   {
     key: 'actvero.connector.brand.mark',
@@ -154,14 +155,14 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     occupants: [],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'actvero.connector.brand.mark\', () => ctx.slots.register(\n      { name: \'actvero.connector.brand.mark\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/actvero/capability-ui/src/contracts.ts:222',
+    source: 'packages/actvero/capability-ui/src/contracts.ts:239',
   },
   {
     key: 'actvero.workbench.body',
     kind: 'keyed',
     scope: 'root',
-    summary: 'Provider business view shared by the full page and floating preview.',
-    doc: 'Provider business view shared by the full page and floating preview.',
+    summary: 'Register the view by workbench id.',
+    doc: 'Register the view by workbench id. It receives the current workbench in both full-page and floating previews.',
     registerOptions: [
       {
         name: 'key',
@@ -176,6 +177,8 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ownerPropsReferences: [
       'SessionId',
       'WorkbenchAccount',
+      'WorkbenchBackendRequest',
+      'WorkbenchBackendResponse',
       'WorkbenchConversationOptions',
       'WorkbenchDisplayRequest',
       'WorkbenchDisplayState',
@@ -210,7 +213,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'actvero.workbench.body\', () => ctx.slots.register(\n      { name: \'actvero.workbench.body\', key: \'<one key the owner dispatches>\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/actvero/capability-ui/src/contracts.ts:220',
+    source: 'packages/actvero/capability-ui/src/contracts.ts:237',
   },
   {
     key: 'actvero.workbench.chat',
@@ -273,6 +276,8 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ownerPropsReferences: [
       'SessionId',
       'WorkbenchAccount',
+      'WorkbenchBackendRequest',
+      'WorkbenchBackendResponse',
       'WorkbenchConversationOptions',
       'WorkbenchDisplayRequest',
       'WorkbenchDisplayState',
@@ -306,7 +311,64 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'actvero.workbench.header\', () => ctx.slots.register(\n      { name: \'actvero.workbench.header\', key: \'<one key the owner dispatches>\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/actvero/capability-ui/src/contracts.ts:218',
+    source: 'packages/actvero/capability-ui/src/contracts.ts:233',
+  },
+  {
+    key: 'actvero.workbench.sidebar',
+    kind: 'keyed',
+    scope: 'root',
+    summary: 'Register a secondary navigation pane by workbench id.',
+    doc: 'Register a secondary navigation pane by workbench id. Workbenches without a pane keep the full content width.',
+    registerOptions: [
+      {
+        name: 'key',
+        requirement: 'required',
+        type: 'string',
+        doc: 'Your cell key: the entry renders where the owner dispatches this exact key. Registering an already-occupied key replaces that occupant.',
+      },
+    ],
+    ownerProps: [
+      '/** Host capabilities for one rendered workbench instance. */\nexport interface WorkbenchClientContext {\n  /** Explicit business object navigation; a saved reference also supplies its historical revision. */\n  readonly location: WorkbenchObjectLocation | null\n  instanceId: WorkbenchInstanceId | null\n  sessionId: SessionId | null\n  /** Object recorded for this conversation; navigation alone does not change it. */\n  readonly object: WorkbenchObject | null\n  resourceAddress: string | null\n  /** Read the current signed-in identity, or null when unavailable. */\n  account(): Promise<WorkbenchAccount | null>\n  /** Read the current account\'s model directory after the Host provider declares models:read.\n   * @returns Public model metadata; failures reject with workbench/platform and a stable code.\n   */\n  models(): Promise<WorkbenchModelCatalog>\n  /** Resolve managed runtime paths without starting AI; null for UI-only workbenches. Paths grant no filesystem permissions. */\n  environment(): Promise<WorkbenchEnvironment | null>\n  /** Open or create the associated native conversation without sending a message.\n   * @param options Explicit object choice; omitted to preserve the associated convers /* …truncated — full shape in source */',
+    ],
+    ownerPropsReferences: [
+      'SessionId',
+      'WorkbenchAccount',
+      'WorkbenchBackendRequest',
+      'WorkbenchBackendResponse',
+      'WorkbenchConversationOptions',
+      'WorkbenchDisplayRequest',
+      'WorkbenchDisplayState',
+      'WorkbenchDocument',
+      'WorkbenchEnvironment',
+      'WorkbenchInstanceId',
+      'WorkbenchModelCatalog',
+      'WorkbenchObject',
+      'WorkbenchObjectId',
+      'WorkbenchObjectLocation',
+      'WorkbenchReferenceInput',
+    ],
+    standardProps: [
+      'useRemoteAccess: (action: RemoteEndpoint) => boolean',
+      'useResource: UseResource',
+      'useContextMenu: UseContextMenu',
+      'useWorkspaces: SnapshotSelectorHook<WorkspaceSnapshot>',
+      'usePanelInfo: UsePanelInfo',
+      'useSessions: UseSessions',
+      'useSessionStatus: UseSessionStatus',
+      'useSessionRetainInfo: UseSessionRetainInfo',
+      'useSessionAccess: (sessionId: SessionId, action: RemoteEndpoint) => boolean',
+      'useWorkspaceAccess: (workspaceId: WorkspaceId, action: RemoteEndpoint) => boolean',
+    ],
+    keyDomain: 'open: any string the owner dispatches (no compile-time key set), none are taken yet',
+    hookContext: '',
+    slotInject: '',
+    declaredBy: 'an entry in \'sidebar.secondary\' (@actvero/dsh-capability-ui), so it exists while that entry is mounted',
+    occupants: [
+      '@actvero/dsh-capability-ui sidebar',
+    ],
+    replaceRisk: 'none',
+    example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'actvero.workbench.sidebar\', () => ctx.slots.register(\n      { name: \'actvero.workbench.sidebar\', key: \'<one key the owner dispatches>\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
+    source: 'packages/actvero/capability-ui/src/contracts.ts:235',
   },
   {
     key: 'contextMenu.content',
@@ -3104,6 +3166,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     declaredBy: 'an entry in \'root\' (client-ui-layout), so it exists while that entry is mounted',
     occupants: [
       '@actvero/dsh-capability-ui Panel',
+      '@actvero/dsh-capability-ui MarketPanel',
       '@actvero/dsh-capability-ui Manager',
       '@actvero/dsh-capability-ui OpenWorkbench',
       'client-ui-conversation ConversationPanel key \'conversation\'',
@@ -3112,7 +3175,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'main\', () => ctx.slots.register(\n      { name: \'main\', key: \'<one key the owner dispatches>\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-layout/src/client/index.ts:80',
+    source: 'packages/client/ui-layout/src/client/index.ts:82',
   },
   {
     key: 'main.conversation',
@@ -3673,7 +3736,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'rightbar\', () => ctx.slots.register(\n      { name: \'rightbar\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-layout/src/client/index.ts:94',
+    source: 'packages/client/ui-layout/src/client/index.ts:96',
   },
   {
     key: 'rightbar.session',
@@ -4416,7 +4479,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'shell.bottom\', () => ctx.slots.register(\n      { name: \'shell.bottom\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-layout/src/client/index.ts:101',
+    source: 'packages/client/ui-layout/src/client/index.ts:103',
   },
   {
     key: 'shell.leading',
@@ -4448,7 +4511,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'shell.leading\', () => ctx.slots.register(\n      { name: \'shell.leading\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-layout/src/client/index.ts:126',
+    source: 'packages/client/ui-layout/src/client/index.ts:128',
   },
   {
     key: 'shell.overlay',
@@ -4522,7 +4585,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'shell.overlay\', () => ctx.slots.register(\n      { name: \'shell.overlay\', id: \'my-entry\', order: 100, label: \'My entry\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-layout/src/client/index.ts:112',
+    source: 'packages/client/ui-layout/src/client/index.ts:114',
   },
   {
     key: 'shell.quota-notice',
@@ -4575,9 +4638,11 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     doc: 'The whole left column. OCCUPIED by ui-sidebar\'s SidebarRoot, which\ndeclares the workspace and settings seats inside it — registering here\nreplaces the navigation column outright rather than adding to it, and\nthe seats it declares disappear with it. To add something to the\nsidebar, register into one of those inner seats instead.\n\nThe occupant receives the frame\'s collapsed state, width and drawer mode.\nDrawer content stays mounted while hidden; other browser columns retain\na compact control rail while collapsed.',
     registerOptions: [],
     ownerProps: [
-      '/** Sidebar owner share: live column state from the frame\'s concession solve. */\nexport interface SidebarOwnerProps {\n  /** True when closed; a drawer is hidden, while other browser columns retain a rail. */\n  collapsed: boolean\n  /** A permanent rail with a docked, floating or closed conversation browser. */\n  navigationPane?: \'docked\' | \'overlay\' | \'closed\'\n  /** Window-level mount beside the macOS traffic lights, available after the frame mounts. */\n  windowControlsHost?: HTMLDivElement | null\n  /** Rendered sidebar width in px; a hidden drawer retains its expanded width. */\n  width: number\n  /** Present the retained sidebar content as an overlay drawer. */\n  drawer: boolean\n}',
+      '/** Sidebar owner share: live column state from the frame\'s concession solve. */\nexport interface SidebarOwnerProps {\n  /** True when closed; a drawer is hidden, while other browser columns retain a rail. */\n  collapsed: boolean\n  /** Registered main panel that supplies the secondary pane instead of Home. */\n  secondaryPanel?: MainPanelId\n  /** Visibility of the active secondary pane in the fixed rail. */\n  navigationPane?: \'docked\' | \'overlay\' | \'closed\'\n  /** Window-level mount beside the macOS traffic lights, available after the frame mounts. */\n  windowControlsHost?: HTMLDivElement | null\n  /** Rendered sidebar width in px; a hidden drawer retains its expanded width. */\n  width: number\n  /** Present the retained sidebar content as an overlay drawer. */\n  drawer: boolean\n}',
     ],
-    ownerPropsReferences: [],
+    ownerPropsReferences: [
+      'MainPanelId',
+    ],
     standardProps: [
       'useRemoteAccess: (action: RemoteEndpoint) => boolean',
       'useResource: UseResource',
@@ -4599,7 +4664,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'sidebar\', () => ctx.slots.register(\n      { name: \'sidebar\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-layout/src/client/index.ts:75',
+    source: 'packages/client/ui-layout/src/client/index.ts:77',
   },
   {
     key: 'sidebar.brand.mark',
@@ -4635,7 +4700,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'sidebar.brand.mark\', () => ctx.slots.register(\n      { name: \'sidebar.brand.mark\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:39',
+    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:46',
   },
   {
     key: 'sidebar.brand.name',
@@ -4671,7 +4736,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'sidebar.brand.name\', () => ctx.slots.register(\n      { name: \'sidebar.brand.name\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:44',
+    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:51',
   },
   {
     key: 'sidebar.chat.conversation',
@@ -4741,7 +4806,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       },
     ],
     ownerProps: [
-      '/** Owner share of an action rendered beside Settings at the sidebar foot. */\nexport interface SidebarFooterActionOwnerProps {\n  /** Whether the sidebar renders wide content (false = 56px rail). */\n  wide: boolean\n}',
+      '/** Owner share of an action rendered beside Settings at the sidebar foot. */\nexport interface SidebarFooterActionOwnerProps {\n  /** True only in the fixed module column, independent of the conversation pane. */\n  rail?: boolean | undefined\n  /** Whether the sidebar renders wide content (false = 56px rail). */\n  wide: boolean\n}',
     ],
     ownerPropsReferences: [],
     standardProps: [
@@ -4761,11 +4826,12 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     slotInject: '',
     declaredBy: 'an entry in \'sidebar\' (client-ui-sidebar), so it exists while that entry is mounted',
     occupants: [
+      '@actvero/dsh-capability-ui MarketButton',
       'client-ui-cordis CordisPanel id \'cordis-panel\'',
     ],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'sidebar.footer.action\', () => ctx.slots.register(\n      { name: \'sidebar.footer.action\', id: \'my-entry\', order: 100, label: \'My entry\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:81',
+    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:88',
   },
   {
     key: 'sidebar.history',
@@ -4774,8 +4840,14 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     summary: 'Product navigation history controls in the fixed rail\'s window toolbar.',
     doc: 'Product navigation history controls in the fixed rail\'s window toolbar.',
     registerOptions: [],
-    ownerProps: [],
-    ownerPropsReferences: [],
+    ownerProps: [
+      '/** JSON-compatible catalog row, shared by reference, tooltips, and controls. */\nexport interface ShortcutCatalogEntry {\n  readonly id: ShortcutCommandId\n  readonly label: string\n  readonly aliases: readonly string[]\n  readonly keys: readonly string[]\n  readonly aria: string | undefined\n  readonly binding: NormalizedBinding | null\n  readonly modified: boolean\n  readonly conflicts: readonly ShortcutCommandId[]\n  readonly issue: BindingIssue | null\n}',
+    ],
+    ownerPropsReferences: [
+      'BindingIssue',
+      'NormalizedBinding',
+      'ShortcutCommandId',
+    ],
     standardProps: [
       'useRemoteAccess: (action: RemoteEndpoint) => boolean',
       'useResource: UseResource',
@@ -4829,7 +4901,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'sidebar.home\', () => ctx.slots.register(\n      { name: \'sidebar.home\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-layout/src/client/index.ts:59',
+    source: 'packages/client/ui-layout/src/client/index.ts:61',
   },
   {
     key: 'sidebar.panellist',
@@ -4858,7 +4930,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       },
     ],
     ownerProps: [
-      '/** Icon presentation supplied by the global panel row. */\nexport interface SidebarPanelIconOwnerProps {\n  /** Requested square edge in pixels. */\n  size: number\n  /** Whether this panel is selected in the main column. */\n  active: boolean\n}',
+      '/** Icon presentation supplied by the global panel row. */\nexport interface SidebarPanelIconOwnerProps {\n  /** True only in the fixed module column, independent of the conversation pane. */\n  rail?: boolean | undefined\n  /** Requested square edge in pixels. */\n  size: number\n  /** Whether this panel is selected in the main column. */\n  active: boolean\n}',
     ],
     ownerPropsReferences: [],
     standardProps: [
@@ -4878,14 +4950,14 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     slotInject: '',
     declaredBy: 'factory \'sidebar.panel.icon\' (client-ui-sidebar), so it exists while that definition is registered',
     occupants: [
-      '@actvero/dsh-capability-ui IconSkillOutlineRegular',
+      '@actvero/dsh-capability-ui CapabilityIcon',
       '@actvero/dsh-capability-ui WorkbenchIcon',
       'client-ui-plugin-manager PluginsPanelIcon',
       'client-ui-schedule TaskManagerIcon',
     ],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'sidebar.panellist\', () => ctx.slots.register(\n      { name: \'sidebar.panellist\', id: \'my-entry\', order: 100, label: \'My entry\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:49',
+    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:56',
   },
   {
     key: 'sidebar.panellist.actions',
@@ -4940,7 +5012,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'sidebar.panellist.actions\', () => ctx.slots.register(\n      { name: \'sidebar.panellist.actions\', id: \'my-entry\', order: 100, label: \'My entry\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:53',
+    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:60',
   },
   {
     key: 'sidebar.panellist.row',
@@ -4957,7 +5029,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       },
     ],
     ownerProps: [
-      '/** Presentation and navigation supplied to a replacement panel row. */\nexport interface SidebarPanelRowOwnerProps {\n  /** Existing panel-list id; ordering and pinning remain owned by the sidebar. */\n  id: MainPanelId\n  /** Resolved panel label. */\n  label: string\n  /** Whether the sidebar shows expanded navigation. */\n  wide: boolean\n  /** Whether this panel is selected. */\n  active: boolean\n  /** Open this row\'s main panel through the sidebar navigation action. */\n  onOpen: () => void\n}',
+      '/** Presentation and navigation supplied to a replacement panel row. */\nexport interface SidebarPanelRowOwnerProps {\n  /** True only in the fixed module column, independent of the conversation pane. */\n  rail?: boolean | undefined\n  /** Existing panel-list id; ordering and pinning remain owned by the sidebar. */\n  id: MainPanelId\n  /** Resolved panel label. */\n  label: string\n  /** Whether the sidebar shows expanded navigation. */\n  wide: boolean\n  /** Whether this panel is selected. */\n  active: boolean\n  /** Open this row\'s main panel through the sidebar navigation action. */\n  onOpen: () => void\n}',
     ],
     ownerPropsReferences: [
       'MainPanelId',
@@ -4983,7 +5055,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'sidebar.panellist.row\', () => ctx.slots.register(\n      { name: \'sidebar.panellist.row\', key: \'<one key the owner dispatches>\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:51',
+    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:58',
   },
   {
     key: 'sidebar.quickSwitcher',
@@ -5023,7 +5095,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     occupants: [],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'sidebar.quickSwitcher\', () => ctx.slots.register(\n      { name: \'sidebar.quickSwitcher\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:55',
+    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:62',
   },
   {
     key: 'sidebar.right.pane.tab',
@@ -5698,6 +5770,46 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     source: 'packages/client/ui-sidebar-right/src/client/contract/slots.ts:105',
   },
   {
+    key: 'sidebar.secondary',
+    kind: 'keyed',
+    scope: 'root',
+    summary: 'Optional module pane.',
+    doc: 'Optional module pane. A registration uses its main panel key.',
+    registerOptions: [
+      {
+        name: 'key',
+        requirement: 'required',
+        type: 'string',
+        doc: 'Your cell key: the entry renders where the owner dispatches this exact key. Registering an already-occupied key replaces that occupant.',
+      },
+    ],
+    ownerProps: [],
+    ownerPropsReferences: [],
+    standardProps: [
+      'useRemoteAccess: (action: RemoteEndpoint) => boolean',
+      'useResource: UseResource',
+      'useContextMenu: UseContextMenu',
+      'useWorkspaces: SnapshotSelectorHook<WorkspaceSnapshot>',
+      'usePanelInfo: UsePanelInfo',
+      'useSessions: UseSessions',
+      'useSessionStatus: UseSessionStatus',
+      'useSessionRetainInfo: UseSessionRetainInfo',
+      'useSessionAccess: (sessionId: SessionId, action: RemoteEndpoint) => boolean',
+      'useWorkspaceAccess: (workspaceId: WorkspaceId, action: RemoteEndpoint) => boolean',
+    ],
+    keyDomain: 'open: any string the owner dispatches (no compile-time key set), none are taken yet',
+    hookContext: '',
+    slotInject: '',
+    declaredBy: 'an entry in \'sidebar\' (client-ui-sidebar), so it exists while that entry is mounted',
+    occupants: [
+      '@actvero/dsh-capability-ui MarketSections',
+      '@actvero/dsh-capability-ui WorkbenchSidebar',
+    ],
+    replaceRisk: 'none',
+    example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'sidebar.secondary\', () => ctx.slots.register(\n      { name: \'sidebar.secondary\', key: \'<one key the owner dispatches>\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
+    source: 'packages/client/ui-layout/src/client/index.ts:59',
+  },
+  {
     key: 'sidebar.session.action',
     kind: 'hoc',
     scope: 'root',
@@ -5748,7 +5860,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'wraps-owner-content',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'sidebar.session.action\', () => ctx.slots.register(\n      { name: \'sidebar.session.action\', id: \'my-layer\', order: 100 },\n      ({ children }) => React.createElement(\'div\', null, children),\n    ))\n  },\n}',
-    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:92',
+    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:99',
   },
   {
     key: 'sidebar.session.row.hover',
@@ -5925,7 +6037,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     doc: 'The settings seat at the sidebar foot. Declared by this package\'s\n\'sidebar\' entry; ui-settings registers its trigger row + modal panel.\nThe sidebar passes only its column state — it holds no settings state.',
     registerOptions: [],
     ownerProps: [
-      '/**\n * Owner share of the sidebar settings seat: the column display state the\n * occupant\'s trigger row must render against (wide row vs rail icon).\n */\nexport interface SidebarSettingsOwnerProps {\n  /** Whether the sidebar renders wide content (false = 56px rail). */\n  wide: boolean\n}',
+      '/**\n * Owner share of the sidebar settings seat: the column display state the\n * occupant\'s trigger row must render against (wide row vs rail icon).\n */\nexport interface SidebarSettingsOwnerProps {\n  /** True only in the fixed module column, independent of the conversation pane. */\n  rail?: boolean | undefined\n  /** Whether the sidebar renders wide content (false = 56px rail). */\n  wide: boolean\n}',
     ],
     ownerPropsReferences: [],
     standardProps: [
@@ -5949,7 +6061,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'sidebar.settings\', () => ctx.slots.register(\n      { name: \'sidebar.settings\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:76',
+    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:83',
   },
   {
     key: 'sidebar.toggle.badge',
@@ -5981,7 +6093,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'sidebar.toggle.badge\', () => ctx.slots.register(\n      { name: \'sidebar.toggle.badge\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:33',
+    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:40',
   },
   {
     key: 'sidebar.workspaces',
@@ -6015,7 +6127,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'sidebar.workspaces\', () => ctx.slots.register(\n      { name: \'sidebar.workspaces\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:64',
+    source: 'packages/client/ui-sidebar/src/client/contract/slots.ts:71',
   },
   {
     key: 'sidebar.workspaces.directoryFlow',

@@ -305,8 +305,8 @@ function PlatformCard({ item, activate, openInstalled, showDetails, t }: Locale 
 }
 
 /** Search, import and open workbenches registered in the current profile. */
-export function Manager({ t, useView, useWorkspaces, useSessions, action, resolveText }:
-  Locale & ViewHooks & { action: WorkbenchAction; resolveText: ResolveText }) {
+export function Manager({ t, market, useView, useWorkspaces, useSessions, action, resolveText }:
+  Locale & ViewHooks & { market?: boolean; action: WorkbenchAction; resolveText: ResolveText }) {
   const view = useView(value => value)
   const workspaceReady = useWorkspaces(value => value.phase === 'ready' && value.items.length > 0)
   const sessionsReady = useSessions(value => value.phase === 'ready')
@@ -314,7 +314,7 @@ export function Manager({ t, useView, useWorkspaces, useSessions, action, resolv
   const [developerOpen, setDeveloperOpen] = useState(false)
   const [copying, setCopying] = useState(false)
   const [category, setCategory] = useState<Category>('all')
-  const source = view.catalogSource
+  const source = market ? 'platform' : view.catalogSource
   const [detailSelection, setDetailSelection] = useState<{ source: 'platform' | 'local'; id: string; previewIndex: number }>()
   const fileInput = useRef<HTMLInputElement>(null)
   const updateTarget = useRef<string>()
@@ -381,7 +381,7 @@ export function Manager({ t, useView, useWorkspaces, useSessions, action, resolv
       {source === 'local' && <Button variant="outline" disabled={blocked} onClick={() => { updateTarget.current = undefined; fileInput.current?.click() }}>
         {t(view.busy ? 'busy' : 'import')}
       </Button>}
-      <Button variant="primary" onClick={() => { setDeveloperOpen(true) }}>{t('develop')}</Button>
+      {!market && <Button variant="primary" onClick={() => { setDeveloperOpen(true) }}>{t('develop')}</Button>}
       <input ref={fileInput} type="file" accept=".tgz" hidden onChange={(event) => {
         const file = event.currentTarget.files?.[0]
         event.currentTarget.value = ''
@@ -389,8 +389,8 @@ export function Manager({ t, useView, useWorkspaces, useSessions, action, resolv
       }} />
     </div>
     <div className={styles.content}>
-      <SourceTabs value={source} platformLabel={t('platform')} localLabel={t('mine')}
-        count={source === 'local' ? entries.length : undefined} onChange={action.selectCatalogSource} />
+      {!market && <SourceTabs value={source} platformLabel={t('platform')} localLabel={t('mine')}
+        count={source === 'local' ? entries.length : undefined} onChange={action.selectCatalogSource} />}
       {source === 'platform' && <nav className={catalogStyles.categories} aria-label={t('categories')}>
         {categories.map(value => <Button key={value} variant="ghost" aria-pressed={value === category} onClick={() => { setCategory(value) }}>{t(value)}</Button>)}
       </nav>}

@@ -1,5 +1,5 @@
 /** Decorative occupant for the task-manager sidebar entry. */
-import { IconClockOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconClockOutlineRegular, RailIcon } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 
@@ -11,6 +11,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
  * @param props - the sidebar's icon share: the requested edge and whether the panel is selected.
  * @returns decorative clock icon.
  */
-export function TaskManagerIcon({ size }: PropsRuntime<'sidebar.panellist'>) {
+export function TaskManagerIcon({ size, rail }: PropsRuntime<'sidebar.panellist'>) {
+  if (rail) return <RailIcon name="schedules" />
   return <IconClockOutlineRegular size={size} />
 }

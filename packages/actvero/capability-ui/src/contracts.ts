@@ -231,16 +231,17 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface SlotMap {
     /** Full-page business header beside the optional host return control; keyed by the installed workbench id. */
     'actvero.workbench.header': { kind: 'keyed'; scope: 'root'; entryKey: string; owner: { workbench: WorkbenchClientContext; title: string } }
-    /** Provider business view shared by the full page and floating preview. */
+    /** Register a secondary navigation pane by workbench id. Workbenches without a pane keep the full content width. */
     'actvero.workbench.sidebar': { kind: 'keyed'; scope: 'root'; entryKey: string; owner: { workbench: WorkbenchClientContext } }
+    /** Register the view by workbench id. It receives the current workbench in both full-page and floating previews. */
     'actvero.workbench.body': { kind: 'keyed'; scope: 'root'; entryKey: string; owner: { workbench: WorkbenchClientContext } }
     /** Connector-page brand mark; receives the pixel size and replaces the link icon fallback when occupied. */
     'actvero.connector.brand.mark':{ kind:'single';scope:'root';owner:{ size:number } }
     /**
-     * Register a manager under its capability tab key. Components receive notification and optional back-navigation callbacks.
+     * Register one catalog. The market shows platform entries, while the capability center also supports local management.
      * A registration replaces the same key's manager; an unoccupied tab shows the localized unavailable-content fallback.
      */
-    'actvero.capability.content':{ kind:'keyed';scope:'root';entryKey:CapabilityTab;owner:{ notify(text:string,tone?:'success'):void;setBackNavigation?:(navigation:CapabilityBackNavigation|undefined)=>void } }
+    'actvero.capability.content':{ kind:'keyed';scope:'root';entryKey:CapabilityTab|'workbenches';owner:{ market?:boolean;notify(text:string,tone?:'success'):void;setBackNavigation?:(navigation:CapabilityBackNavigation|undefined)=>void } }
   }
   interface SlotFactoryMap {
     /** Legacy opt-in toolbar helper; the header slot itself accepts author-owned components. */

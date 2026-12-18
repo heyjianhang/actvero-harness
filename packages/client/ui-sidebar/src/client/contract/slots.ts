@@ -116,6 +116,8 @@ export interface SidebarBrandNameOwnerProps {
 
 /** Icon presentation supplied by the global panel row. */
 export interface SidebarPanelIconOwnerProps {
+  /** True only in the fixed module column, independent of the conversation pane. */
+  rail?: boolean | undefined
   /** Requested square edge in pixels. */
   size: number
   /** Whether this panel is selected in the main column. */
@@ -124,6 +126,8 @@ export interface SidebarPanelIconOwnerProps {
 
 /** Presentation and navigation supplied to a replacement panel row. */
 export interface SidebarPanelRowOwnerProps {
+  /** True only in the fixed module column, independent of the conversation pane. */
+  rail?: boolean | undefined
   /** Existing panel-list id; ordering and pinning remain owned by the sidebar. */
   id: MainPanelId
   /** Resolved panel label. */
@@ -219,12 +223,16 @@ export interface SidebarSectionInjected {
  * occupant's trigger row must render against (wide row vs rail icon).
  */
 export interface SidebarSettingsOwnerProps {
+  /** True only in the fixed module column, independent of the conversation pane. */
+  rail?: boolean | undefined
   /** Whether the sidebar renders wide content (false = 56px rail). */
   wide: boolean
 }
 
 /** Owner share of an action rendered beside Settings at the sidebar foot. */
 export interface SidebarFooterActionOwnerProps {
+  /** True only in the fixed module column, independent of the conversation pane. */
+  rail?: boolean | undefined
   /** Whether the sidebar renders wide content (false = 56px rail). */
   wide: boolean
 }

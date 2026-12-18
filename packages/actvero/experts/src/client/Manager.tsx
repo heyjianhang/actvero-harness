@@ -479,7 +479,7 @@ function PackagePreview({
     </Dialog>
   )
 }
-function Panel({ t, useExpert, createWithAI, loadLocalExperts, ctxResources, watchContributed, notify }: Props) {
+function Panel({ market, t, useExpert, createWithAI, loadLocalExperts, ctxResources, watchContributed, notify }: Props) {
   const [items, setItems] = useState<Expert[]>([]),
     [q, setQ] = useState(''),
     [category, setCategory] = useState('all'),
@@ -487,7 +487,7 @@ function Panel({ t, useExpert, createWithAI, loadLocalExperts, ctxResources, wat
     [loading, setLoading] = useState(true),
     [selected, setSelected] = useState<Expert>(),
     [busy, setBusy] = useState(false)
-  const [source, setSource] = useState<'local' | 'platform'>('platform'),
+  const [preferredSource, setSource] = useState<'local' | 'platform'>('platform'),
     [available, setAvailable] = useState<boolean>(),
     [categories, setCategories] = useState<{ id: string; name: string }[]>([]),
     [page, setPage] = useState(1),
@@ -496,6 +496,7 @@ function Panel({ t, useExpert, createWithAI, loadLocalExperts, ctxResources, wat
     [loadedSource, setLoadedSource] = useState<'local' | 'platform'>()
   const initialized = useRef(false)
   const sourceGeneration = useRef<number>()
+  const source = market ? 'platform' : preferredSource
   const [summoningId, setSummoningId] = useState<string>()
   const [updates, setUpdates] = useState<Record<string,{ from:string;to:string }>>({})
   const announcedUpdates = useRef(new Set<string>())
@@ -548,7 +549,7 @@ function Panel({ t, useExpert, createWithAI, loadLocalExperts, ctxResources, wat
     }
   }, [])
   useEffect(() => {
-    if (available === undefined) return
+    if (available === undefined || (market && !available)) return
     let live = true
     setLoading(true)
     setError('')
@@ -605,7 +606,7 @@ function Panel({ t, useExpert, createWithAI, loadLocalExperts, ctxResources, wat
       live = false
       clearTimeout(timer)
     }
-  }, [q, category, page, source, revision, available, t])
+  }, [q, category, page, source, revision, available, market, t])
   useEffect(() => watchContributed(() =>{  setRevision(value => value + 1) }), [watchContributed])
   const action = async (fn: () => Promise<void>) => {
     if (busy) return
@@ -676,6 +677,11 @@ function Panel({ t, useExpert, createWithAI, loadLocalExperts, ctxResources, wat
       setRemoveTarget(expert)
     }
   }
+  if (market && available === false) {
+    return <section className={styles.page}>
+      <div className={styles.content}><p role="status" className={styles.notice}>{t('marketUnavailable')}</p></div>
+    </section>
+  }
   const pending = available === undefined || loadedSource !== source
   const visible =
     source === 'platform'
@@ -699,26 +705,28 @@ function Panel({ t, useExpert, createWithAI, loadLocalExperts, ctxResources, wat
             setPage(1)
           }}
         />
-        <Button
-          variant="outline"
-          disabled={busy}
-          title={t('importHelp')}
-          onClick={() =>
-            void action(async () => {
-              const picked = await req<
-                { kind: 'json'; manifest: unknown } | { kind: 'zip'; plan: ExpertPackagePreview } | null
-              >('package-pick')
-              if (!picked) return
-              if (picked.kind === 'zip') setPackagePlan(picked.plan)
-              else setImporting(parseManifest(picked.manifest))
-            })
-          }
-        >
-          {t('import')}
-        </Button>
-        <Button variant="primary" disabled={busy} onClick={create}>
-          {t('create')}
-        </Button>
+        {!market && <>
+          <Button
+            variant="outline"
+            disabled={busy}
+            title={t('importHelp')}
+            onClick={() =>
+              void action(async () => {
+                const picked = await req<
+                  { kind: 'json'; manifest: unknown } | { kind: 'zip'; plan: ExpertPackagePreview } | null
+                >('package-pick')
+                if (!picked) return
+                if (picked.kind === 'zip') setPackagePlan(picked.plan)
+                else setImporting(parseManifest(picked.manifest))
+              })
+            }
+          >
+            {t('import')}
+          </Button>
+          <Button variant="primary" disabled={busy} onClick={create}>
+            {t('create')}
+          </Button>
+        </>}
       </header>
       <div className={styles.content} aria-busy={pending || loading}>
         {message && (
@@ -731,7 +739,7 @@ function Panel({ t, useExpert, createWithAI, loadLocalExperts, ctxResources, wat
             {error}
           </p>
         )}
-        <SourceTabs
+        {!market && <SourceTabs
           value={source}
           platformLabel={t('platform')}
           localLabel={t('local')}
@@ -741,7 +749,7 @@ function Panel({ t, useExpert, createWithAI, loadLocalExperts, ctxResources, wat
             setCategory('all')
             setPage(1)
           }}
-        />
+        />}
         <nav className={catalogStyles.categories} aria-label={t('category')}>
           {loadedSource !== source && pending ? (
             <div className={styles.skeletonCategories} aria-hidden="true">

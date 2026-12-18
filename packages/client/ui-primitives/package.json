@@ -28,6 +28,7 @@
     "@deepseek-ai/dsh-util-code-language": "workspace:*",
     "react": "^18.2.0",
     "clsx": "^2.0.0",
+    "kineticons": "0.4.1",
     "diff": "^9.0.0",
     "react-dom": "^18.2.0",
     "anser": "^2.3.5",

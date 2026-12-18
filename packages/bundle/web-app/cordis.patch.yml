@@ -170,6 +170,7 @@
 
     - id: ui-account-notifications
       name: '@deepseek-ai/dsh-client-ui-account-notifications'
+      disabled: !!js "process.env.ACTVERO_DESKTOP === '1'"
 
     - id: settings-controller
       name: '@deepseek-ai/dsh-api-settings-controller'

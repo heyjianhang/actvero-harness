@@ -13,6 +13,19 @@
   margin: 8px 0 10px;
 }
 
+.triggerRow.accountRow {
+  margin: 0;
+  flex-direction: column;
+}
+.accountRow:empty { display: none; }
+.accountRow:not(:empty)::before {
+  content: '';
+  width: 22px;
+  height: 1px;
+  margin-top: 2px;
+  background: var(--dsw-alias-border-l2);
+}
+
 .trigger {
   flex: 1;
   min-width: 0;

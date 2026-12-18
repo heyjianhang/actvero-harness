@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tooltip, TooltipGroup } from '@deepseek-ai/dsh-client-ui-primitives'
 
 let bubbleSize: ResizeObserverSize
 let automaticResize: boolean
@@ -41,6 +41,51 @@ afterEach(() => {
 })
 
 describe('Tooltip', () => {
+  describe('grouped navigation hints', () => {
+    beforeEach(() => { vi.useFakeTimers() })
+    afterEach(() => { cleanup(); vi.useRealTimers() })
+
+    it('waits only on first entry, skips brief passes and cools down outside the group', () => {
+      render(<TooltipGroup>
+        <Tooltip label="Home" grouped portal><button>home</button></Tooltip>
+        <Tooltip label="Market" grouped portal><button>shop</button></Tooltip>
+      </TooltipGroup>)
+      const home = screen.getByText('home')
+      const market = screen.getByText('shop')
+      fireEvent.pointerEnter(home)
+      act(() => { vi.advanceTimersByTime(119) })
+      fireEvent.pointerLeave(home)
+      fireEvent.pointerEnter(market)
+      act(() => { vi.advanceTimersByTime(119) })
+      expect(screen.queryByRole('tooltip')).toBeNull()
+      act(() => { vi.advanceTimersByTime(1) })
+      expect(screen.getByRole('tooltip').textContent).toBe('Market')
+      fireEvent.pointerLeave(market)
+      act(() => { vi.advanceTimersByTime(299) })
+      fireEvent.pointerEnter(home)
+      expect(screen.getByRole('tooltip').textContent).toBe('Home')
+      fireEvent.pointerLeave(home)
+      act(() => { vi.advanceTimersByTime(300) })
+      fireEvent.pointerEnter(market)
+      expect(screen.queryByRole('tooltip')).toBeNull()
+      act(() => { vi.advanceTimersByTime(120) })
+      expect(screen.getByRole('tooltip').textContent).toBe('Market')
+    })
+
+    it('moves a single hint from keyboard focus to the hovered button without delay', () => {
+      render(<TooltipGroup>
+        <Tooltip label="Settings" grouped><button>gear</button></Tooltip>
+        <Tooltip label="Market" grouped><button>shop</button></Tooltip>
+      </TooltipGroup>)
+      fireEvent.focus(screen.getByText('gear'))
+      expect(screen.getByRole('tooltip').textContent).toBe('Settings')
+      fireEvent.pointerEnter(screen.getByText('shop'))
+      expect(screen.getByRole('tooltip').textContent).toBe('Market')
+      fireEvent.click(screen.getByText('shop'))
+      expect(screen.queryByRole('tooltip')).toBeNull()
+    })
+  })
+
   describe('touch interaction', () => {
     beforeEach(() => { vi.useFakeTimers() })
     afterEach(() => { cleanup(); vi.useRealTimers() })

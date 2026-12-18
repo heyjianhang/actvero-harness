@@ -286,6 +286,7 @@ function version(path: string): string {
 }
 describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))('ACTVERO capability browser', () => {
   it.each([
+    { name: 'animates the fixed rail and opens platform catalogs and settings directly', scenario: 'rail' },
     { name: 'offers expert creation choices before prefilling a request', scenario: 'create' },
     { name: 'loads managers, retains data on failed refresh and fits official selectors', scenario: 'catalog' },
   ])('$name', async ({ scenario }) => {
@@ -416,7 +417,7 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
       const browser = await chromium.launch({ channel: 'chrome' })
       try {
         const context = await browser.newContext({
-          locale: scenario === 'create' ? 'zh-CN' : 'en-US',
+          locale: scenario === 'catalog' ? 'en-US' : 'zh-CN',
           viewport: { width: 1440, height: 1000 },
         })
         await context.addInitScript(installDisplayFixtures)
@@ -430,6 +431,61 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
           const setup = page.getByRole('dialog', { name: /工作区做什么|workspace for/i })
           await setup.getByRole('button', { name: /跳过设置|Skip setup/i }).click()
           await setup.waitFor({ state: 'hidden' })
+          if (scenario === 'rail') {
+            const column = page.locator('[data-navigation-column]')
+            const settings = column.getByRole('button', { name: '设置', exact: true })
+            const market = column.getByRole('button', { name: '市场', exact: true })
+            const account = column.getByRole('button', { name: '账户菜单', exact: true })
+            await account.waitFor()
+            const icons = column.locator('svg.ki[data-trigger="hover"]')
+            expect(await icons.count()).toBe(7)
+            const teeth = settings.locator('[data-p="teeth"]')
+            const rotation = () => teeth.evaluate(el => getComputedStyle(el).transform)
+            expect(await rotation()).toBe('none')
+            expect((await market.boundingBox())!.y).toBeLessThan((await settings.boundingBox())!.y)
+            expect((await settings.boundingBox())!.y).toBeLessThan((await account.boundingBox())!.y)
+            await market.click()
+            const sections = page.getByRole('navigation', { name: '市场', exact: true })
+            await sections.waitFor()
+            for (const [label, item] of [['专家', 'Fixture expert'], ['技能', 'Fixture skill'], ['连接器', 'Fixture connector']] as const) {
+              await sections.getByRole('button', { name: label, exact: true }).click()
+              await page.getByRole('heading', { name: label, exact: true }).waitFor()
+              await page.getByText(item, { exact: true }).first().waitFor()
+              expect(await page.getByRole('button', { name: /^(创建专家|添加技能|自定义 MCP)$/ }).count()).toBe(0)
+            }
+            await settings.hover()
+            await page.getByRole('tooltip').filter({ hasText: '设置' }).waitFor()
+            await expect.poll(rotation).not.toBe('none')
+            await page.screenshot({ path: join(repository, '.artifacts/market-sidebar.png') })
+            await settings.click()
+            const dialog = page.locator('[data-shortcut-modal="settings"]')
+            await dialog.waitFor()
+            await page.keyboard.press('Escape')
+            await dialog.waitFor({ state: 'hidden' })
+            await sections.waitFor()
+            await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' })
+            await market.hover()
+            await page.getByRole('tooltip').filter({ hasText: '市场' }).waitFor()
+            await settings.hover()
+            await page.getByRole('tooltip').filter({ hasText: '设置' }).waitFor()
+            expect(await rotation()).toBe('none')
+            expect(await settings.locator('svg').evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0)
+            await page.screenshot({ path: join(repository, '.artifacts/market-sidebar-dark.png') })
+            await account.click()
+            const accountMenu = page.getByRole('menu')
+            await accountMenu.waitFor()
+            await page.keyboard.press('Escape')
+            await accountMenu.waitFor({ state: 'hidden' })
+            await page.setViewportSize({ width: 390, height: 844 })
+            await sections.waitFor({ state: 'hidden' })
+            await page.locator('[data-navigation-toolbar] [aria-controls="sidebar-module"]').click()
+            await sections.getByRole('button', { name: '专家', exact: true }).click()
+            await sections.waitFor({ state: 'hidden' })
+            await page.getByRole('heading', { name: '专家', exact: true }).waitFor()
+            expect(errors).toEqual([])
+            expect(messages.filter(message => message.includes('did not activate'))).toEqual([])
+            return
+          }
           if (scenario === 'create') {
             const capabilityCenter = page.getByRole('button', { name: '能力中心', exact: true })
             await capabilityCenter.waitFor()

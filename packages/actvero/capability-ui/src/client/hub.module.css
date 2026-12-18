@@ -13,3 +13,12 @@
 .back:focus-visible { outline:2px solid var(--dsw-alias-label-tertiary); outline-offset:-2px; }
 
 :global([data-platform="darwin"]) .page {padding-top:calc(var(--dsh-frame-top-clearance, 0px) + 28px);}
+
+.heading { margin: 0; font-size: 22px; line-height: 36px; font-weight: 500; }
+.market { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+.market h2 { margin: 4px 12px 12px; font-size: 15px; font-weight: 600; }
+.market button { justify-content: flex-start; gap: 10px; min-height: 34px; padding-inline: 12px; }
+.market button[aria-current='page'] {
+  background: var(--dsw-alias-interactive-bg-active);
+  color: var(--dsw-alias-label-primary);
+}

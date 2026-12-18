@@ -237,4 +237,4 @@ None.
 
 </details>
 
-The Web composition includes the account Remote controller and Account settings section.
+The Web composition includes the account Remote controller and Account settings section. The ACTVERO desktop profile supplies its own account launcher and omits the default account settings and notification plugins that share the default account service.

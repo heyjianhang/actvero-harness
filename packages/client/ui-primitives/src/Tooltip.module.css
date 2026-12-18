@@ -26,6 +26,11 @@
 }
 
 .bubble[data-portal] { z-index: 1100; }
+.bubble[data-grouped] {
+  padding: 5px 9px;
+  animation: none;
+  box-shadow: 0 2px 6px var(--dsw-alias-border-l2);
+}
 :global(:where(html[data-platform='darwin'])) .bubble { -webkit-app-region: no-drag; }
 .bubble[data-pinned] { pointer-events: auto; }
 .label { min-width: 0; }

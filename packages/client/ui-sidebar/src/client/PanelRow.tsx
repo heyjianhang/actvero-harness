@@ -7,6 +7,7 @@ import css from './SidebarRoot.module.css'
 type PanelRowProps =
   Pick<SidebarPanelMetadata, 'id' | 'label'>
   & Pick<SidebarSectionOwnerProps, 'wide'>
+  & { rail?: boolean }
   & Pick<PropsRuntime<'sidebar'>, 'usePanelInfo'>
   & Pick<InjectFace<SidebarRootInjected>, 'selectPanel' | 'trackEntryClick'>
   & PropsRenderSlots<'sidebar.panellist.row'> & PropsRenderFactories
@@ -26,7 +27,7 @@ export function officialEntry(id: string): 'plugin' | 'cron' | undefined {
  * @returns The panel entry subscribed to its own selection state.
  */
 export function PanelRow({
-  id, label, wide, pin, usePanelInfo, selectPanel, trackEntryClick, renderSlot, renderFactorySlot,
+  id, label, wide, rail, pin, usePanelInfo, selectPanel, trackEntryClick, renderSlot, renderFactorySlot,
 }: PanelRowProps) {
   const active = usePanelInfo(info => info.activePanelId === id)
   const onOpen = (): void => {
@@ -35,7 +36,7 @@ export function PanelRow({
     selectPanel(id)
   }
   const button = (
-    <Tooltip label={label} delayMs={500} disabled={wide} side="right" portal={!pin}>
+    <Tooltip label={label} grouped={rail} delayMs={500} disabled={wide} side="right" portal={!pin}>
       <button
         type="button"
         className={clsx(css.panelRow, !pin && active && css.panelActive)}
@@ -44,7 +45,7 @@ export function PanelRow({
         onClick={onOpen}
       >
         <span className={css.panelGlyph} aria-hidden="true">
-          {renderFactorySlot('sidebar.panel.icon', { id, size: wide ? 16 : 18, active })}
+          {renderFactorySlot('sidebar.panel.icon', { id, size: wide ? 16 : 18, active, rail })}
         </span>
         {wide && (
           <span className={clsx(css.panelTitle, css.wide)}>
@@ -68,5 +69,5 @@ export function PanelRow({
       </Tooltip>}
     </div>
   ) : button
-  return renderSlot('sidebar.panellist.row', { id, label, wide, active, onOpen }, { entryKey: id, fallback })
+  return renderSlot('sidebar.panellist.row', { id, label, wide, rail, active, onOpen }, { entryKey: id, fallback })
 }

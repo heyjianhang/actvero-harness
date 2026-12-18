@@ -85,6 +85,7 @@ function Avatar({ item, large = false }: { item: Skill; large?: boolean }) {
   )
 }
 function Panel({
+  market,
   t,
   useSkill,
   useSessions,
@@ -373,12 +374,12 @@ function Panel({
             {t('refresh')}
           </Button>
         )}
-        <Button variant="primary" onClick={() => { setImportOpen(true) }}>
+        {!market && <Button variant="primary" onClick={() => { setImportOpen(true) }}>
           {t('addLocal')}
-        </Button>
+        </Button>}
       </header>
       <div className={styles.content}>
-        <SourceTabs
+        {!market && <SourceTabs
           value={mode === 'catalog' ? 'platform' : 'local'}
           platformLabel={t('platformTab')}
           localLabel={t('localTab')}
@@ -387,7 +388,7 @@ function Panel({
             setMode(source === 'platform' ? 'catalog' : 'installed')
             clear()
           }}
-        />
+        />}
         {mode === 'installed' && <p className={styles.hint}>{t('directoryHelp')}</p>}
         {directoryError && mode === 'installed' && (
           <div className={styles.notice} role="alert">

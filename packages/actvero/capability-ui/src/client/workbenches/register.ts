@@ -1015,11 +1015,14 @@ export async function registerWorkbenches(ctx: Context): Promise<void> {
   ctx.slots.inject('sidebar.panellist.row', () => ctx.slots.register({
     name: 'sidebar.panellist.row', key: managerPanel, locale: namespace,
   }, Navigation))
+  const managerInject = () => ({ ...inject(), hooks: {
+    view: source, workspaces: ctx.uiWorkspace.workspacesView, sessions: ctx.uiWorkspace.sessionsView,
+  } })
   ctx.slots.inject('main', () => ctx.slots.register({
-    name: 'main', key: managerPanel, locale: namespace,
-    inject: () => ({ ...inject(), hooks: {
-      view: source, workspaces: ctx.uiWorkspace.workspacesView, sessions: ctx.uiWorkspace.sessionsView,
-    } }),
+    name: 'main', key: managerPanel, locale: namespace, inject: managerInject,
+  }, Manager))
+  ctx.slots.inject('actvero.capability.content', () => ctx.slots.register({
+    name: 'actvero.capability.content', key: 'workbenches', locale: namespace, inject: managerInject,
   }, Manager))
   ctx.effect(() => ctx.slots.registerFactory({
     name: 'actvero.workbench.content', scope: 'root', locale: namespace,
