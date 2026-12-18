@@ -126,7 +126,7 @@ Agent 先发现当前目标提供的安装工具并读取参数。目标若提�
 | `exports["."]` / `exports["./client"]` | 本工具输出的 `./lib/index.js` 和 `./lib/client.js` |
 | `exports["./locale/*.json"]` | 打包生成名称与介绍元数据，工作台未加载时仍可展示 |
 | `workbench.json` | 源码中的名称、介绍、分类、作者和标签；编译时纳入客户端 |
-| `src/client/assets/` | 源码预览图；通过图片导入编入客户端，不依赖远程图床 |
+| `src/client/assets/` | 从该目录导入的预览图会编译到 `lib/assets/`。在 `package.json` 的 `exports` 中声明 `"./assets/*": "./lib/assets/*"`，并在 `files` 中包含 `lib/assets` |
 | `src/index.ts` | Host 插件入口；模板无 Host 业务服务 |
 | `src/client/index.ts` | 使用 Cordis effect 注册卡片与业务组件，卸载时注销 |
 

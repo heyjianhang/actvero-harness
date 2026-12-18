@@ -126,7 +126,7 @@ The format marker is `dsh.actveroWorkbench: 1`. Deliver an npm-compatible `.tgz`
 | `exports["."]` / `exports["./client"]` | This tool's `./lib/index.js` and `./lib/client.js` outputs |
 | `exports["./locale/*.json"]` | Generated name and description metadata remains available before the workbench loads |
 | `workbench.json` | Source display name, description, category, author, and tags, compiled into the Client |
-| `src/client/assets/` | Source previews, bundled through image imports without remote image hosting |
+| `src/client/assets/` | Imported previews are emitted to `lib/assets/`. In `package.json`, declare `"./assets/*": "./lib/assets/*"` in `exports` and include `lib/assets` in `files` |
 | `src/index.ts` | Host plugin entry; the template has no Host business service |
 | `src/client/index.ts` | Registers the card and component through a Cordis effect, removing them on disposal |
 

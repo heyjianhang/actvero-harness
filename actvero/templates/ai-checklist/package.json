@@ -8,8 +8,10 @@
   },
   "exports": {
     ".": "./lib/index.js",
-    "./client": "./lib/client.js"
+    "./client": "./lib/client.js",
+    "./assets/*": "./lib/assets/*"
   },
+  "files": ["lib", "lib/assets", "locale", "assets", "cordis.patch.yml"],
   "dsh": {
     "actveroWorkbench": 1,
     "bundle": {

@@ -12,6 +12,7 @@ import { build } from 'tsdown'
 import semver from 'semver'
 import { z } from 'zod'
 import { clientBundle } from '../packages/client/tsdown.client.ts'
+import { PACKAGE_ASSET_EXPORT, PACKAGE_ASSET_EXPORT_TARGET, PACKAGE_ASSET_FILES_ENTRY } from '../packages/client/modules/src/assets.ts'
 import { readWorkbenchPackage } from '../packages/actvero/capability-ui/src/workbench-archive.ts'
 import { resolveWorkbenchProtocol } from '../packages/actvero/capability-ui/src/workbench-protocol.ts'
 import { cliCommandName, parseWorkbenchInvocation, workbenchGuide, workbenchCommands, workbenchStatusSchema } from './actvero-workbench-command-guide.ts'
@@ -29,7 +30,11 @@ const manifestSchema = z.object({
   version: z.string().refine(value => semver.valid(value) === value, '版本必须是完整的 SemVer'),
   type: z.literal('module'),
   engines: z.object({ dsh: z.string().refine(value => semver.validRange(value) !== null, 'DSH 版本范围无效') }),
-  exports: z.object({ '.': z.literal('./lib/index.js'), './client': z.literal('./lib/client.js') }),
+  exports: z.object({
+    '.': z.literal('./lib/index.js'),
+    './client': z.literal('./lib/client.js'),
+    [PACKAGE_ASSET_EXPORT]: z.literal(PACKAGE_ASSET_EXPORT_TARGET).optional(),
+  }),
   dsh: z.object({
     actveroWorkbench: z.literal(1),
     actveroWorkbenchIcon: catalogImagePath.optional(),
@@ -175,7 +180,10 @@ export async function packWorkbench(directory: string, output: string, quiet = f
     await writeFile(join(folder, 'package.json'), JSON.stringify({ ...packaged, description: metadata.description,
       dsh: { ...manifest.dsh, actveroWorkbenchProtocol: resolveWorkbenchProtocol(metadata.protocol) },
       exports: { ...manifest.exports, './package.json': './package.json', './locale/*.json': './locale/*.json' },
-      files: ['lib', 'locale', 'assets', 'cordis.patch.yml'],
+      files: [
+        'lib', 'locale', 'assets', 'cordis.patch.yml',
+        ...(manifest.exports[PACKAGE_ASSET_EXPORT] ? [PACKAGE_ASSET_FILES_ENTRY] : []),
+      ],
     }, null, 2) + '\n')
     await writeFile(join(folder, 'cordis.patch.yml'), `- insert:\n    - id: ${JSON.stringify(manifest.name)}\n      name: ${JSON.stringify(manifest.name)}\n`)
     const archiveName = `${manifest.name.replace(/^@/u, '').replaceAll('/', '-')}-${manifest.version}.tgz`

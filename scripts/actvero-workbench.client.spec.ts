@@ -200,7 +200,7 @@ describe('local workbench developer commands', () => {
     runInNewContext(await readFile(join(path, 'package/lib/client.js'), 'utf8'), {
       window: { __ModuleLoader__: { load(value: { id: string; factory(require: (id: string) => object): { apply(ctx: object): void } }) {
         loadedId = value.id
-        const plugin = value.factory(() => ({}))
+        const plugin = value.factory(Object.assign(() => ({}), { asset: (reference: string) => reference }))
         plugin.apply({
           effect(callback: () => () => void) { disposers.push(callback()) },
           locale: { register: () => () => {}, bind: () => () => '' },
@@ -215,7 +215,17 @@ describe('local workbench developer commands', () => {
     expect(entries).toHaveLength(1)
     expect(entries[0]).toMatchObject({ id: '@local/delivery-checklist', name: '项目清单', version: '1.0.0' })
     expect(entries[0]!.previewUrls).toHaveLength(2)
-    expect(entries[0]!.previewUrls.every(url => url.startsWith('data:image/png;base64,'))).toBe(true)
+    const packed: unknown = JSON.parse(await readFile(join(path, 'package/package.json'), 'utf8'))
+    expect(packed).toMatchObject({
+      exports: { './assets/*': './lib/assets/*' }, files: expect.arrayContaining(['lib/assets']),
+    })
+    for (const [index, url] of entries[0]!.previewUrls.entries()) {
+      const image = index === 0 ? 'project-checklist' : 'project-checklist-completed'
+      const base = 'plugins/@local/delivery-checklist/assets/'
+      expect(url.startsWith(base)).toBe(true)
+      const bytes = await readFile(join(path, 'package/lib/assets', url.slice(base.length)))
+      expect(bytes).toEqual(await readFile(join(source, 'src/client/assets', image + '.png')))
+    }
     for (const dispose of disposers.reverse()) dispose()
     expect(entries).toEqual([])
     await writeFile(join(source, 'src/index.ts'), "import missing from 'actvero-definitely-uninstalled-testdependency'; export function apply() { return missing }\n")
