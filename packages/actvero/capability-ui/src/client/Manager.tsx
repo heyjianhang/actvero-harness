@@ -61,7 +61,8 @@ export function apply(ctx:Context){
     const hub=new Hub(scope);scope.effect(()=>scope.reflect.provide('capabilityHub',hub))
     scope.effect(()=>scope.locale.register('actvero.hub',{ zh,en }));const t=scope.locale.bind('actvero.hub')
     scope.inject(['panelHistory'], child => child.effect(() => child.panelHistory.register(['actvero-capabilities' as MainPanelId], {
-      getSnapshot: hub.getSnapshot, subscribe: hub.subscribe, same: Object.is, open: (tab: CapabilityTab) => hub.open(tab),
+      getSnapshot: hub.getSnapshot, subscribe: hub.subscribe, same: Object.is,
+      getTitle: (tab: CapabilityTab) => t(tab), open: (tab: CapabilityTab) => hub.open(tab),
     })))
     scope.slots.inject('sidebar.home', () => scope.slots.register({ name: 'sidebar.home' }, HomeIcon))
     scope.slots.inject('sidebar.panellist',()=>scope.slots.register({ name:'sidebar.panellist',id:'actvero-capabilities' as MainPanelId,order:-10,label:()=>t('hub') },IconSkillOutlineRegular))

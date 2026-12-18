@@ -32,7 +32,7 @@ kind: "package-reference"
 
 「本机技能」也读取原生会话目录中的项目 `.agents/skills`、`.dsh/skills`，全局 `~/.agents/skills`、`$DSH_HOME/skills`，自定义目录及嵌入式提供方。目录技能显示来源路径，可通过原生文件预览打开原始 `SKILL.md`。这类技能无需导入，管理器不复制、上传或卸载原目录文件；安装控制仍仅用于受管理的包。专家固定版本优先于同名发现技能，其他目录技能仍可使用。目录发现与优先级由 [skill-filesystem](../../skill/skill-filesystem/README.zh.md)负责。
 
-客户端在安装或启用状态变化后发出 `actvero/skills-changed`，供能力视图刷新。此通知不带载荷，也不追加 Session 事件。[管理器](src/client/Manager.tsx)负责事件声明。
+客户端在安装或启用状态变化后发出 `actvero/skills-changed`，供能力视图刷新。此通知不带载荷，也不追加 Session 事件。[管理器](src/client/Manager.tsx)负责事件声明。技能开启时，开关使用与连接器开关一致的主题色。
 
 Harness 的 `local_capabilities` 工具与 CLI 共用本机安装、文件编辑和版本更新。使用方法见[本机能力管理](../../../actvero/workbench-npm.zh.md#local-capabilities)。
 

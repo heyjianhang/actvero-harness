@@ -23,6 +23,11 @@ type LayoutState = {
 
 type LayoutInfo = {
   navigationRail: boolean
+  secondaryPanels: string[]
+  /** Each module keeps its own expansion preference while Home retains its saved width. */
+  panePreferences: { panel: MainPanelId; width: number; expanded: boolean }[]
+  /** Last docked Home width, including the fixed rail. */
+  railWidth: number
   sidebar: number
   /** Last positive frame measurement; window width bootstraps the first render. */
   viewportWidth: number
@@ -57,6 +62,7 @@ type LayoutInfo = {
  * return type); drift fails assignability at the defineStore call.
  */
 type LayoutActions = {
+  setSecondaryPanels: (draft: LayoutState, ids: string[]) => void
   setNavigationRail: (draft: LayoutState, enabled: boolean) => void
   selectPanel: (draft: LayoutState, panelId: MainPanelId | null) => void
   retainMainPanels: (draft: LayoutState, panelIds: readonly string[]) => void
@@ -68,10 +74,24 @@ type LayoutActions = {
   closeRightbar: (draft: LayoutState) => void
 }
 
+/** Resolve the active module's pane without changing any saved width.
+ * @param info Frame measurements and module preferences.
+ * @param panel Active main panel or Home.
+ * @returns The active pane owner, presentation and width preference.
+ */
+export function sidebarPresentation(info: LayoutInfo, panel: MainPanelId | null) {
+  const secondaryPanel = info.navigationRail && panel !== null && info.secondaryPanels.includes(panel) ? panel : undefined
+  const overlay = info.viewportWidth < SIDEBAR_AUTO_COLLAPSE
+  const hasPane = !info.navigationRail || panel === null || secondaryPanel !== undefined
+  const preference = info.panePreferences.find(entry => entry.panel === secondaryPanel)
+  const expanded = hasPane && (overlay ? info.narrowExpanded : secondaryPanel ? preference?.expanded ?? true : info.sidebar > 0)
+  return { secondaryPanel, expanded, overlay, width: secondaryPanel ? preference?.width ?? sidebarRange(true).default : info.sidebar }
+}
+
 /**
- * Create the layout panel store handle. For the sidebar the preference IS the
- * width, so closing it forgets its drag width — reopening restores the contract
- * default. The right panel initializes at 45% of the frame on first opening
+ * Create the layout panel store handle. The fixed rail remembers the last
+ * docked width across toggles. The standard sidebar reopens at its default.
+ * The right panel initializes at 45% of the frame on first opening
  * and keeps that px preference across resizes and close. Drag writes clamp to
  * the current frame's range. Narrow sidebar toggles change only the expansion
  * override; opening the right panel clears that override.
@@ -83,6 +103,9 @@ export function createLayoutStore(): EngineStoreHandle<LayoutState, LayoutAction
       panelInfo: { activePanelId: null },
       layoutInfo: {
         navigationRail: false,
+        secondaryPanels: [],
+        panePreferences: [],
+        railWidth: sidebarRange(true).default,
         sidebar: SIDEBAR_DEFAULT,
         viewportWidth: window.innerWidth,
         narrowExpanded: false,
@@ -94,11 +117,17 @@ export function createLayoutStore(): EngineStoreHandle<LayoutState, LayoutAction
       },
     }),
     actions: {
+      setSecondaryPanels: (d, ids: string[]) => {
+        const active = d.panelInfo.activePanelId
+        if (active !== null && ids.includes(active) !== d.layoutInfo.secondaryPanels.includes(active)) d.layoutInfo.narrowExpanded = false
+        d.layoutInfo.secondaryPanels = ids
+      },
       setNavigationRail: (d, enabled: boolean) => {
         if (d.layoutInfo.navigationRail === enabled) return
         const previous = sidebarRange(d.layoutInfo.navigationRail)
         const next = sidebarRange(enabled)
         d.layoutInfo.navigationRail = enabled
+        if (!enabled) d.layoutInfo.railWidth = previous.default
         if (d.layoutInfo.sidebar === previous.default) d.layoutInfo.sidebar = next.default
         else if (d.layoutInfo.sidebar > 0) d.layoutInfo.sidebar = clampWidth(d.layoutInfo.sidebar, next.min, next.max)
       },
@@ -114,17 +143,33 @@ export function createLayoutStore(): EngineStoreHandle<LayoutState, LayoutAction
       setSidebar: (d, px: number) => {
         const range = sidebarRange(d.layoutInfo.navigationRail)
         d.layoutInfo.rightbarInstant = false
-        d.layoutInfo.sidebar = clampWidth(px, range.min, range.max)
+        const width = clampWidth(px, range.min, range.max)
+        const panel = d.panelInfo.activePanelId
+        if (d.layoutInfo.navigationRail && panel !== null) {
+          if (!d.layoutInfo.secondaryPanels.includes(panel)) return
+          const pref = d.layoutInfo.panePreferences.find(entry => entry.panel === panel)
+          if (pref) pref.width = width
+          else d.layoutInfo.panePreferences.push({ panel, width, expanded: true })
+        } else {
+          if (d.layoutInfo.navigationRail) d.layoutInfo.railWidth = width
+          d.layoutInfo.sidebar = width
+        }
       },
       // Narrow toggles flip only the override: the width preference survives
       // untouched, so re-widening restores the pre-squeeze layout.
       toggleSidebar: (d) => {
         d.layoutInfo.rightbarInstant = false
-        const module = d.layoutInfo.navigationRail && d.panelInfo.activePanelId !== null
-        if (module && !document.documentElement.hasAttribute('data-windows-titlebar')) return
-        if (d.layoutInfo.viewportWidth < SIDEBAR_AUTO_COLLAPSE || module) {
+        const module = d.layoutInfo.navigationRail ? d.panelInfo.activePanelId : null
+        const custom = module !== null && d.layoutInfo.secondaryPanels.includes(module)
+        if (module !== null && !custom) return
+        if (d.layoutInfo.viewportWidth < SIDEBAR_AUTO_COLLAPSE) {
           d.layoutInfo.narrowExpanded = !d.layoutInfo.narrowExpanded
-        } else d.layoutInfo.sidebar = d.layoutInfo.sidebar === 0 ? sidebarRange(d.layoutInfo.navigationRail).default : 0
+        } else if (module !== null) {
+          const pref = d.layoutInfo.panePreferences.find(entry => entry.panel === module)
+          if (pref) pref.expanded = !pref.expanded
+          else d.layoutInfo.panePreferences.push({ panel: module, width: sidebarRange(true).default, expanded: false })
+        } else if (d.layoutInfo.sidebar > 0) d.layoutInfo.sidebar = 0
+        else d.layoutInfo.sidebar = d.layoutInfo.navigationRail ? d.layoutInfo.railWidth : SIDEBAR_DEFAULT
       },
       // Crossing the breakpoint in either direction drops the override: the
       // narrow default is auto-collapsed, the wide state is the preference.

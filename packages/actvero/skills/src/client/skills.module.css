@@ -24,7 +24,7 @@
 .cardAction { position:absolute; top:23px; right:19px; min-width:30px; width:auto; height:30px !important; padding:0 !important; display:flex; align-items:center; border-radius:9px !important; }
 button.cardAction { width:30px; color:var(--dsw-alias-label-secondary); background:color-mix(in srgb,var(--dsw-alias-label-primary) 3%,transparent) !important; transition:background-color 120ms ease,color 120ms ease; }
 .count { display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:20px; padding:0 5px; font-size:11px; border-radius:20px; background:var(--dsw-alias-interactive-bg-hover); }
-.switch[aria-checked=true] { background:var(--dsw-alias-state-success-primary,#12b981) !important; }
+.switch[aria-checked=true] { background:var(--dsw-alias-state-success-primary) !important; }
 .update { color:var(--dsw-alias-state-business-primary); }
 .status { color:var(--dsw-alias-label-secondary); }
 .empty { display:flex; flex-direction:column; align-items:center; text-align:center; gap:12px; padding:70px 24px; color:var(--dsw-alias-label-tertiary); }

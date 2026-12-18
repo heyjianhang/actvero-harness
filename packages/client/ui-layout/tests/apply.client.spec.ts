@@ -6,7 +6,7 @@ import { Context, type Fiber } from '@deepseek-ai/cordis'
 import { stubConfigForm } from '@deepseek-ai/dsh-client-test-runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
-import type { HostObservable, SlotRendererHost } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HostObservable, PropsRenderSlots, SlotRendererHost } from '@deepseek-ai/dsh-client-ui-slots'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import { apply as themeApply, inject as themeInject, ThemeRuntime } from '@deepseek-ai/dsh-client-ui-theme/client'
 import { apply, inject, LayoutController } from '@deepseek-ai/dsh-client-ui-layout/client'
@@ -75,6 +75,12 @@ async function bench() {
   return { ctx, slots, rendererHost }
 }
 
+function enableRail(slots: SlotRegistry) {
+  slots.register({ name: 'sidebar', children: { 'sidebar.home': { kind: 'single', scope: 'root' } } },
+    ({ renderSlot }: PropsRenderSlots<'sidebar.home'>) => renderSlot('sidebar.home', {}))
+  return slots.register({ name: 'sidebar.home' }, () => null)
+}
+
 describe('ui-layout client apply', () => {
   it('declares its service dependencies', () => {
     expect(inject).toEqual(['slots', 'theme', 'locale', 'shortcuts'])
@@ -92,6 +98,65 @@ describe('ui-layout client apply', () => {
     expect(slots.spec('shell.bottom')).toEqual({ kind: 'single', scope: 'root' })
     expect(slots.spec('shell.overlay')).toEqual({ kind: 'list', scope: 'root' })
     expect(slots.spec('shell.leading')).toEqual({ kind: 'single', scope: 'root' })
+  })
+
+  it('provides window history for the lifetime of the navigation rail', async () => {
+    const { ctx, slots } = await bench()
+    const fiber = ctx.plugin({ inject: [...inject], apply })
+    await fiber.await()
+    expect(ctx.get('panelHistory')).toBeUndefined()
+    const remove = enableRail(slots)
+    await vi.waitFor(() => expect(ctx.get('panelHistory')).toBeDefined())
+    remove()
+    await vi.waitFor(() => expect(ctx.get('panelHistory')).toBeUndefined())
+  })
+
+  it.each(['macos', 'windows'] as const)('routes %s shortcuts and mouse buttons through the selected panel', async (platform) => {
+    const { ctx, slots } = await bench()
+    const register = vi.spyOn(ctx.get('shortcuts')!, 'register')
+    await ctx.plugin({ inject: [...inject], apply }).await()
+    const remove = enableRail(slots)
+    await vi.waitFor(() => expect(ctx.get('panelHistory')).toBeDefined())
+    const registry = new ShortcutRegistry('desktop', platform)
+    for (const [command] of register.mock.calls) registry.register(command)
+    const history = ctx.get('panelHistory')!
+    const page = createSnapshotStore('first')
+    const release = history.register([null], { ...page, same: Object.is, getTitle: id => id, open: page.set })
+    await Promise.resolve()
+    const mac = platform === 'macos'
+    const key = (side: 'Left' | 'Right') => ({ code: (mac ? 'Bracket' : 'Arrow') + side, meta: mac,
+      control: false, alt: !mac, shift: false, repeat: false, composing: false, defaultPrevented: false })
+    const input = { region: 'page' as const, target: null, modal: null }
+    const dispatch = (side: 'Left' | 'Right') => registry.dispatch(key(side), input, vi.fn()).status
+    expect(dispatch('Left')).toBe('pass')
+    page.set('second')
+    await Promise.resolve()
+    expect(history.availability.getSnapshot().back).toBe('first')
+    for (const focus of [{ modal: 'settings' }, { region: 'editable' as const }, { region: 'terminal' as const },
+      { source: 'iframe' as const }, { source: 'webview' as const }]) {
+      expect(registry.dispatch(key('Left'), { ...input, ...focus }, vi.fn()).status).toBe('pass')
+    }
+    expect(dispatch('Left')).toBe('handled')
+    expect(page.getSnapshot()).toBe('first')
+    expect(dispatch('Right')).toBe('handled')
+    expect(page.getSnapshot()).toBe('second')
+    const mouse = (button: number) => window.dispatchEvent(new MouseEvent('mouseup', { button, cancelable: true }))
+    const dialog = document.createElement('dialog')
+    dialog.open = true
+    document.body.append(dialog)
+    try { expect(mouse(3)).toBe(true) } finally { dialog.remove() }
+    expect(mouse(1)).toBe(true)
+    expect(mouse(3)).toBe(false)
+    expect(page.getSnapshot()).toBe('first')
+    expect(mouse(4)).toBe(false)
+    expect(page.getSnapshot()).toBe('second')
+    history.reset()
+    await Promise.resolve()
+    expect(history.availability.getSnapshot()).toEqual({ back: null, forward: null })
+    release()
+    remove()
+    await vi.waitFor(() => expect(ctx.get('panelHistory')).toBeUndefined())
+    expect(mouse(3)).toBe(true)
   })
 
   it('keeps Desktop sidebar shortcuts behind a foreground modal', async () => {

@@ -37,10 +37,13 @@ export function HeaderLeadingControls(props: HeaderLeadingControlsProps) {
 export function WindowNavigationControls({ toggleSidebar, startSession, trackEntryClick, useShortcuts, t,
   renderHistorySlot, expanded, controls, showNewSession = true, showToggle = true }: WindowNavigationControlsProps) {
   const shortcut = useShortcuts(rows => rows.find(row => row.id === 'sidebar.left.toggle'))
+  const backShortcut = useShortcuts(rows => rows.find(row => row.id === 'navigation.back'))
+  const forwardShortcut = useShortcuts(rows => rows.find(row => row.id === 'navigation.forward'))
   const label = t(expanded ? 'toggle.collapse' : 'toggle.open')
   const newShortcut = useShortcuts(rows => rows.find(row => row.id === 'session.new'))
   return (
     <div className={css.controls} data-rail-controls={renderHistorySlot ? true : undefined}>
+      {renderHistorySlot?.('sidebar.history', { backShortcut, forwardShortcut })}
       {showToggle && <Tooltip label={label} shortcutKeys={shortcut?.keys} delayMs={500}>
         <button
           data-sidebar-opener
@@ -53,7 +56,6 @@ export function WindowNavigationControls({ toggleSidebar, startSession, trackEnt
           <IconPanelLeftOutlineRegular size={16} className={css.panelIcon} />
         </button>
       </Tooltip>}
-      {renderHistorySlot?.('sidebar.history', {})}
       {showNewSession && <Tooltip label={t('session.new.label')} shortcutKeys={newShortcut?.keys} delayMs={500}>
         <button
           type="button"

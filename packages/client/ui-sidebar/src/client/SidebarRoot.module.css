@@ -487,19 +487,6 @@
   }
 }
 
-/* macOS: the themed elevated fill reads as a foreign slab on the vibrancy
-   sidebar; a white wash sits in the glass like native macOS sidebar
-   controls; the glass tokens lower its alpha in dark mode. */
-:global([data-platform='darwin']) :where(.root:not([role='dialog'])) .newSession {
-  background: var(--dsw-specific-sidebar-glass-fill);
-}
-
-@media (hover: hover) {
-  :global([data-platform='darwin']) :where(.root:not([role='dialog'])) .newSession:hover {
-    background: var(--dsw-specific-sidebar-glass-hover);
-  }
-}
-
 /* The rail stacks the occupant's controls under the New session icon. */
 .collapsed .newSessionRow {
   flex-direction: column;
@@ -522,16 +509,6 @@
 @media (hover: hover) {
   .collapsed .newSession:hover {
     background-color: var(--dsw-alias-interactive-bg-hover);
-  }
-}
-
-:global([data-platform='darwin']) :where(.root:not([role='dialog'])).collapsed .newSession {
-  background: var(--dsw-specific-sidebar-glass-collapsed-fill);
-}
-
-@media (hover: hover) {
-  :global([data-platform='darwin']) :where(.root:not([role='dialog'])).collapsed .newSession:hover {
-    background: var(--dsw-specific-sidebar-glass-collapsed-hover);
   }
 }
 

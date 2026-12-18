@@ -106,7 +106,7 @@ Agent 先发现当前目标提供的安装工具并读取参数。目标若提�
 
 ## 包格式
 
-工作台扩展 API 与 DSH 运行时版本分别检查：当前扩展 API 为 `1.9.0`，声明格式为 `schemaVersion: 1`。模板将 `protocol` 放在 workbench.json；新增 Host 提供者时也传入 `protocol: metadata.protocol`，Client 继续读取相同元信息。旧包省略声明时，统一按原始 API `^1.0.0` 解析，不随宿主升级自动接受新 API。格式无效、未知字段、未支持的声明版本或不兼容的 API 范围会在注册前拒绝。doctor、pack、check 和客户端导入预检检查兼容性；实际 Host/Client 注册仍各自校验，归档检查不能替代真实加载。
+工作台扩展 API 与 DSH 运行时版本分别检查：当前扩展 API 为 `1.10.0`，声明格式为 `schemaVersion: 1`。模板将 `protocol` 放在 workbench.json；新增 Host 提供者时也传入 `protocol: metadata.protocol`，Client 继续读取相同元信息。旧包省略声明时，统一按原始 API `^1.0.0` 解析，不随宿主升级自动接受新 API。格式无效、未知字段、未支持的声明版本或不兼容的 API 范围会在注册前拒绝。doctor、pack、check 和客户端导入预检检查兼容性；实际 Host/Client 注册仍各自校验，归档检查不能替代真实加载。
 
 格式标识为 `dsh.actveroWorkbench: 1`。交付物使用 npm 兼容 `.tgz`，内容位于 `package/` 目录；包大小不超过 8 MiB，解压内容不超过 32 MiB。稳定身份由 npm 包名承担，业务名称与版本在运行时注册时分别读取 `workbench.json` 和 `package.json`。
 
@@ -175,11 +175,50 @@ my-workbench/
 
 声明 `hostApi: "^1.6.0"` 后，可在 Client 注册选项传入 `catalogButton: 'hide'`，隐藏公共返回列表按钮及分隔线；省略或传入 `'show'` 时保留。侧栏与窗口控制仍由宿主管理。作者自行安排返回项目、画布或其他业务页面的导航，用户也可从全局侧栏进入工作台管理。
 
-Header 使用 `WorkbenchHeaderProps`，获得作为参考的 title、与正文相同的 workbench 和原生资源读取接口，直接返回作者的 React 内容。开发者自行决定是否显示名称、返回按钮、页签、搜索、状态、业务菜单或面包屑，优先组合原生 Button、Input、ActionMenu 等公开组件；框架不要求统一的导航数据模型。作者负责容器适配、本地化、键盘和错误反馈，不覆盖宿主公共控制。宿主将公共控件与业务 Header 放在同一顶栏，默认最小高度为 50px。macOS 固定导航布局的顶栏高度为 50px，超高的业务 Header 可在栏内滚动。宿主在导航栏旁留出窗口控制按钮的位置，全屏时释放这部分空间。业务 Header 只使用分隔线右侧的实际容器宽度，不自行添加窗口偏移或定位到整个窗口。宽度不足时可将业务操作收进菜单或重排内容，公共控件始终保持可用。侧栏变化不重新挂载 Header 或正文，输入和业务状态保持。AI 模板的 [Header.tsx](templates/ai-checklist/src/client/Header.tsx) 展示独立渲染名称和进度。旧的 actvero.workbench.toolbar Factory 保留给已有包兼容使用，新项目可直接实现 Header。
+Header 使用 `WorkbenchHeaderProps`，获得作为参考的 title、与正文相同的 workbench 和原生资源读取接口，直接返回作者的 React 内容。开发者自行决定是否显示名称、返回按钮、页签、搜索、状态、业务菜单或面包屑，优先组合原生 Button、Input、ActionMenu 等公开组件；框架不要求统一的导航数据模型。作者负责容器适配、本地化、键盘和错误反馈，不覆盖宿主公共控制。宿主将公共控件与业务 Header 放在同一顶栏，默认最小高度为 50px。业务 Header 换行时顶栏随内容增高，超过 `max(50px, 35dvh)` 后在栏内滚动。宿主在导航栏旁留出窗口控制按钮的位置，全屏时释放这部分空间。业务 Header 只使用分隔线右侧的实际容器宽度，不自行添加窗口偏移或定位到整个窗口。宽度不足时可将业务操作收进菜单或重排内容，公共控件始终保持可用。侧栏变化不重新挂载 Header 或正文，输入和业务状态保持。AI 模板的 [Header.tsx](templates/ai-checklist/src/client/Header.tsx) 展示独立渲染名称和进度。旧的 actvero.workbench.toolbar Factory 保留给已有包兼容使用，新项目可直接实现 Header。
 
 正文和顶栏需要同步页面或选区时，在 apply 中调用作者的 `createNavigationStore()` 一次，并将同一个原生 Store handle 传给 store；两个组件通过 `PropsStore<ReturnType<typeof createNavigationStore>>` 获取 useStore 和 actions。状态按所需实例或视图标识组织，只保存导航、筛选等界面状态，业务数据仍由资源或作者的服务读取。不要传 Store 工厂来让两处各建一份状态，也不要把 Store handle 放入组件 props 或模块级变量；正文不通过 effect 向宿主反向写标题。
 
 验收自定义顶栏时，确认宿主没有额外插入业务标识或导航；从正文和顶栏分别操作，检查内容与状态一致。至少检查 390px 窄窗口、明暗主题、菜单的 Escape 与焦点返回、切换工作台及停用释放。统一 AI 浮窗入口已存在，具体业务动作按需要组合，不重复通用 AI 按钮。 API 1.6 的 Client 注册选项 `conversationTarget` 让该入口按当前业务对象打开对话：回调返回稳定的 `WorkbenchObjectId`，返回 `null` 则打开实例级对话，省略时恢复原有关联。异步准备先捕获对象 ID，再等待保存；失败会停止打开并显示错误，期间离开或卸载会丢弃结果。它只在打开 AI 时解析，不因画面切换改写已有对话；浮窗内“新建对话”沿用当前对话对象。Host 仍需通过 `resolveObject` 验证目标。选区使用[原生引用接口](#input-references)，按项目或文档区分对话使用[业务对象关联](#conversation-objects)。
+
+<a id="window-navigation"></a>
+
+### 二级栏与窗口前进后退
+
+为工作台增加项目列表或文档子页时，在 `workbench.json` 的 `protocol.hostApi` 声明 `^1.10.0`。在 Client 的 `apply` 中注册可选的 `sidebar` 和 `navigation`。二者可单独使用。宿主负责固定一级导航、折叠、拖宽、窄窗口浮层与快捷键。`sidebar` 接收与正文相同的 `workbench`、语言字典和共享视图状态，仅在业务页渲染。保留默认的返回工作台目录按钮，用户就能直接跳过多层子页。
+
+示例中的 `pages` 由工作台实现，读写 `navigationStore` 的当前页面。点击列表或正文时，调用同一个 `pages.select`，在页面切换完成后通知订阅者。
+
+```ts
+import type { WorkbenchNavigation } from '@actvero/dsh-capability-ui/client/contracts'
+
+type Page = { projectId: string; documentId: string | null }
+
+const navigation: WorkbenchNavigation<Page> = {
+  getSnapshot: () => pages.current(),
+  subscribe: notify => pages.subscribe(notify),
+  same: (a, b) => a.projectId === b.projectId && a.documentId === b.documentId,
+  available: page => pages.canOpen(page),
+  getTitle: page => pages.title(page),
+  async open(page, signal) {
+    await pages.load(page, signal)
+    signal.throwIfAborted()
+    pages.select(page)
+  },
+}
+
+ctx.effect(() => ctx.actveroWorkbenches.register(descriptor, Body, {
+  store: navigationStore,
+  sidebar: ProjectList,
+  navigation,
+}))
+```
+
+只保存可重访的标识，避免把输入、滚动、保存和发送消息计入历史。返回时，`open` 必须完成选中再返回，取消时停止更新，失败时拒绝 Promise。加载期间可让 `ready()` 返回 `false`，并在就绪后通知订阅者。删除文档或失去权限后更新 `available` 的结果并通知订阅者。卸载时释放订阅。
+
+未注册 `navigation` 的工作台仍可在目录和业务实例之间前进后退。若已启用 `objectNavigation` 和 `observesObject`，宿主会读取业务正文的 `data-workbench-object` 和 `data-workbench-object-label`，返回时先校验对象，再通过 `workbench.location` 打开。提供 `navigation` 后，以工作台报告的页面为准。
+
+验收时，从目录打开项目，再打开一份文档。后退应返回项目，前进应恢复该文档。再次后退并选择另一份文档，原来的前进记录应清空。切到首页再回工作台，两处历史应互相独立。
 
 <a id="settings-commands"></a>
 

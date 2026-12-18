@@ -24,8 +24,18 @@ export interface PanelRoutes<T> extends HostObservable<T> {
   same(previous: T, current: T): boolean
   /** Restore the destination through its normal UI actions.
    * @param destination Recorded selection to restore.
+   * @param signal Cancelled on module change, account reset or disposal.
+   * @returns Completion after the destination is current. A rejected restore leaves the cursor in place.
    */
-  open(destination: T): void
+  open(destination: T, signal: AbortSignal): void | Promise<void>
+  /** @returns Whether the current selection is ready to enter history. */
+  ready?(): boolean
+  /** @param destination Accessible selection.
+   * @returns Localized tooltip title, or undefined for the generic label.
+   */
+  getTitle?(destination: T): string | undefined
+  /** @param error Failure to read or restore this module's route. */
+  reportError?(error: unknown): void
   /** @param destination Recorded selection to check.
    * @returns Whether the destination can still be opened.
    */
@@ -37,8 +47,16 @@ export interface PanelRoutes<T> extends HostObservable<T> {
   replace?(previous: T, current: T): boolean
 }
 
-/** Optional window navigation provided by the product. */
+/** Window navigation available while a product supplies the fixed rail. */
 export interface PanelHistoryRegistry {
+  /** A null target is unavailable. An empty title uses the generic action label. */
+  readonly availability: HostObservable<{ back: string | null; forward: string | null }>
+  /** Navigate within the selected module.
+   * @param direction Previous or next accessible destination.
+   */
+  go(direction: -1 | 1): void
+  /** Discard this window's destinations and cancel restores on an identity change. */
+  reset(): void
   /** Track one module across its main panels.
    * @param panels Main panel ids owned by this module, with null for Home.
    * @param routes The observable page selection and its restore action.

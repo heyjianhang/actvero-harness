@@ -32,7 +32,7 @@ Expert ZIP import stages each embedded single skill through the same package val
 
 The Local skills tab also reads the native Session catalog from project `.agents/skills` and `.dsh/skills`, global `~/.agents/skills`, `$DSH_HOME/skills`, configured roots and embedded providers. It shows directory paths and opens the original `SKILL.md` in the native file preview. These entries need no import and are not copied, uploaded or uninstalled by this manager. Installation controls still apply only to managed packages. Exact expert pins take precedence over a same-name discovered skill; unrelated directory skills remain available. Root discovery and precedence belong to [skill-filesystem](../../skill/skill-filesystem/README.md).
 
-The client emits `actvero/skills-changed` after installation or enablement state changes so capability views can refresh. This notification carries no payload and does not append a Session event. [The manager](src/client/Manager.tsx) owns the event declaration.
+The client emits `actvero/skills-changed` after installation or enablement state changes so capability views can refresh. This notification carries no payload and does not append a Session event. [The manager](src/client/Manager.tsx) owns the event declaration. Enabled skill switches use the same theme color as enabled connectors.
 
 The Harness `local_capabilities` tool and CLI share local installation, file editing, and version updates. See [local capability management](../../../actvero/workbench-npm.md#local-capabilities).
 

@@ -209,7 +209,7 @@ describe('SidebarRoot.module.css', () => {
 })
 
 describe('NavigationRail.module.css', () => {
-  it('supplies the shared sidebar alignment variables, quiet scrollbars, and docked macOS glass button styling', () => {
+  it('supplies the shared sidebar alignment variables, quiet scrollbars, and opaque docked button styling', () => {
     const shell = declarationsIn(railCss, '.shell')
     expect(shell?.get('--dsh-sidebar-inline-padding')).toBe('8px')
     expect(shell?.get('--dsh-sidebar-row-padding')).toBe('12px')
@@ -224,8 +224,8 @@ describe('NavigationRail.module.css', () => {
     expect(declarationsIn(railCss, '.browser')?.get('padding')).toBe('4px var(--dsh-sidebar-inline-padding) 8px')
     expect(declarationsIn(railCss, '.browser[data-floating]')?.get('width')).toBe('min(240px, calc(100vw - var(--rail-width) - 12px))')
     expect(declarationsIn(railCss, '.newSessionRow')?.get('margin')).toBe('0 calc(var(--dsh-sidebar-paint-inset) + 1px) 8px')
-    expect(declarationsIn(railCss, ":global([data-platform='darwin']) .browser:not([data-floating]) [data-dsh-sidebar-new-session]")?.get('background'))
-      .toBe('var(--dsw-specific-sidebar-glass-fill)')
+    expect(declarationsIn(railCss, '.browser :global([data-dsh-sidebar-new-session])')?.get('background'))
+      .toBe('var(--dsw-specific-sidebar-fill)')
     expect(declarationsIn(railCss, '.workspaceSection :global([data-sidebar-workspace-header])')?.get('font-size')).toBe('12px')
     expect(declarationsIn(railCss, '.workspaceSection :global([data-sidebar-workspace-header])')?.get('font-weight')).toBe('500')
   })

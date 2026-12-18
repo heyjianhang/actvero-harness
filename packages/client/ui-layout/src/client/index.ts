@@ -13,11 +13,11 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-theme/client'
 import type { HostObservable, SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots'
-import type { PanelInfo } from './service.ts'
+import type { MainPanelId, PanelInfo } from './service.ts'
 import { AppFrame } from './AppFrame.tsx'
-import { SIDEBAR_AUTO_COLLAPSE } from './columns.ts'
 import type { AppFrameInjected } from './AppFrame.tsx'
-import { createLayoutStore } from './stores.ts'
+import { createLayoutStore, sidebarPresentation } from './stores.ts'
+import { registerWindowNavigation } from './window-navigation.ts'
 import { LayoutController } from './service.ts'
 import type { ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
 import { en, ja, es, fr, de, ru, pt, zh } from './shortcut-locales.ts'
@@ -55,6 +55,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   }
 
   interface SlotMap {
+    /** Optional module pane. A registration uses its main panel key. */
+    'sidebar.secondary': { kind: 'keyed'; scope: 'root'; entryKey: MainPanelId }
     /** Product home glyph. A registered home gives the sidebar a permanent navigation rail. */
     'sidebar.home': { kind: 'single'; scope: 'root' }
     // The 'root' entry itself is the runtime's built-in slot (declared
@@ -136,7 +138,9 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 export interface SidebarOwnerProps {
   /** True when closed; a drawer is hidden, while other browser columns retain a rail. */
   collapsed: boolean
-  /** A permanent rail with a docked, floating or closed conversation browser. */
+  /** Registered main panel that supplies the secondary pane instead of Home. */
+  secondaryPanel?: MainPanelId
+  /** Visibility of the active secondary pane in the fixed rail. */
   navigationPane?: 'docked' | 'overlay' | 'closed'
   /** Window-level mount beside the macOS traffic lights, available after the frame mounts. */
   windowControlsHost?: HTMLDivElement | null
@@ -197,8 +201,7 @@ export function apply(ctx: ClientContext): void {
     const sidebarExpanded: HostObservable<boolean> = {
       getSnapshot: () => {
         const { layoutInfo: info, panelInfo } = instance.getSnapshot()
-        const overlay = info.viewportWidth < SIDEBAR_AUTO_COLLAPSE || (info.navigationRail && panelInfo.activePanelId !== null)
-        return overlay ? info.narrowExpanded : info.sidebar > 0
+        return sidebarPresentation(info, panelInfo.activePanelId).expanded
       },
       subscribe: listener => instance.subscribe(listener),
     }
@@ -233,18 +236,33 @@ export function apply(ctx: ClientContext): void {
       resolve: ({ modal }) => {
         if (modal !== null && modal !== 'sidebar') return { status: 'pass' }
         const { layoutInfo, panelInfo } = instance.getSnapshot()
-        if (layoutInfo.navigationRail && panelInfo.activePanelId !== null && !document.documentElement.hasAttribute('data-windows-titlebar')) return { status: 'pass' }
+        if (layoutInfo.navigationRail && panelInfo.activePanelId !== null && !layoutInfo.secondaryPanels.includes(panelInfo.activePanelId)) return { status: 'pass' }
         return { status: 'handled', run: () => { layout.toggleSidebar() } }
       },
     })
     const disposePanels = ctx.slots.subscribe('main', retainMainPanels)
-    const syncRail = () => { instance.actions.setNavigationRail(ctx.slots.entriesOfSlot('sidebar.home').length > 0) }
+    let stopNavigation: (() => void) | undefined
+    const syncRail = () => {
+      const enabled = ctx.slots.entriesOfSlot('sidebar.home').length > 0
+      instance.actions.setNavigationRail(enabled)
+      if (enabled) stopNavigation ??= registerWindowNavigation(ctx, panelInfo)
+      else {
+        stopNavigation?.()
+        stopNavigation = undefined
+      }
+    }
     const disposeRail = ctx.slots.subscribe('sidebar.home', syncRail)
+    const syncSecondary = () => instance.actions.setSecondaryPanels(
+      ctx.slots.entriesOfSlot('sidebar.secondary').flatMap(({ options }) => options.key === undefined ? [] : [options.key]))
+    const disposeSecondary = ctx.slots.subscribe('sidebar.secondary', syncSecondary)
     syncRail()
+    syncSecondary()
     retainMainPanels()
     return () => {
       disposeShortcut()
       layout.dispose()
+      stopNavigation?.()
+      disposeSecondary()
       disposeRail()
       disposePanels()
       disposeRegistration()

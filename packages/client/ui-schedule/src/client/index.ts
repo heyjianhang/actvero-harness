@@ -218,6 +218,9 @@ export function apply(ctx: ClientContext): void {
     const taskRoute = createTaskRoute()
     const history = ctx.inject(['panelHistory'], child => child.effect(() => child.panelHistory.register([PANEL_ID], {
       getSnapshot: taskRoute.getSnapshot, open: taskRoute.set,
+      getTitle: ({ selectedId, statusFilter }) => selectedId === null
+        ? t(statusFilter === 'all' ? 'statusFilter.all' : `status.${statusFilter}`)
+        : manager.hooks.catalog.getSnapshot().records.find(task => task.id === selectedId)?.title,
       subscribe: (listener) => {
         const stopRoute = taskRoute.subscribe(listener)
         const stopCatalog = manager.hooks.catalog.subscribe(listener)

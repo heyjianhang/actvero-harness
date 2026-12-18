@@ -37,6 +37,17 @@ export function BusinessContent({ id, workbench, preview, renderSlot, t }: Facto
   })}</div>
 }
 
+/** The selected workbench owns its secondary pane content within the window frame.
+ * @param props Workbench actions, foreground provider and registered sidebar.
+ * @returns The active provider's sidebar while the business view is ready.
+ */
+export function WorkbenchSidebar({ useView, renderSlot, action }: WorkbenchViewHooks &
+  PropsRenderSlots<'actvero.workbench.sidebar'> & { action: WorkbenchAction }) {
+  const { opened, instance, preparing, openError, accessError } = useView(value => value)
+  if (!opened || preparing || openError || accessError) return null
+  return renderSlot('actvero.workbench.sidebar', { workbench: action.context(instance?.instanceId ?? null) }, { entryKey: opened })
+}
+
 /** Full business page with an optional floating native conversation. */
 export function OpenWorkbench({ t, useView, useSessions, renderFactorySlot, renderSlot, SessionProvider, action }:
   Locale & WorkbenchViewHooks & Pick<PropsRuntime<'main'>, 'useSessions'> & PropsRenderFactories
@@ -83,7 +94,7 @@ export function OpenWorkbench({ t, useView, useSessions, renderFactorySlot, rend
           }) : defaultHeader}
       </div>
     </header>
-    <div className={styles.businessBody} data-shell-panel-body>
+    <div className={styles.businessBody} data-shell-panel-body ref={action.setBusinessBody}>
       {error ? <div className={styles.runtimeState} role="alert"><span>{t(error)}</span>
         <Button variant="outline" onClick={() => { if (opened) action.open(opened) }}>{t('retryOpen')}</Button></div>
         : preparing ? <div className={styles.runtimeState} role="status" aria-label={t('preparing')}>

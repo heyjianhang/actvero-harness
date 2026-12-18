@@ -106,7 +106,7 @@ The card’s More menu offers disable, enable and uninstall, plus the host-manag
 
 ## Package format
 
-The workbench extension API and DSH runtime versions are checked separately: the current extension API is `1.9.0`, with declaration format `schemaVersion: 1`. Templates put `protocol` in workbench.json; a new Host provider also passes `protocol: metadata.protocol`, while the Client reads the same metadata. A legacy package without a declaration resolves to the original API `^1.0.0`, rather than automatically accepting a future API. Invalid formats, unknown fields, unsupported declaration versions and incompatible API ranges are rejected before registration. Doctor, pack, check and Client import preflight check compatibility; actual Host and Client registrations still validate independently, so archive checks do not replace loading verification.
+The workbench extension API and DSH runtime versions are checked separately: the current extension API is `1.10.0`, with declaration format `schemaVersion: 1`. Templates put `protocol` in workbench.json; a new Host provider also passes `protocol: metadata.protocol`, while the Client reads the same metadata. A legacy package without a declaration resolves to the original API `^1.0.0`, rather than automatically accepting a future API. Invalid formats, unknown fields, unsupported declaration versions and incompatible API ranges are rejected before registration. Doctor, pack, check and Client import preflight check compatibility; actual Host and Client registrations still validate independently, so archive checks do not replace loading verification.
 
 The format marker is `dsh.actveroWorkbench: 1`. Deliver an npm-compatible `.tgz` with contents under `package/`, at most 8 MiB compressed and 32 MiB unpacked. The npm package name provides stable identity; registration reads the display metadata from `workbench.json` and version from `package.json`.
 
@@ -175,11 +175,50 @@ Extension API `1.1.0` supports registration options `{ locale: namespace, header
 
 With `hostApi: "^1.6.0"`, Client registration may pass `catalogButton: 'hide'` to omit the public catalog return button and divider; omission or `'show'` retains them. The host still manages sidebar and window controls. Authors arrange navigation back to projects, canvases or other business pages; users can also reach workbench management through the global sidebar.
 
-Header uses WorkbenchHeaderProps, receiving title as a reference, the same workbench as the body, and native resource hooks. It returns author-owned React content. Authors decide whether to include a name, back button, tabs, search, status, business menus or breadcrumbs, preferably using public native Button, Input and ActionMenu components. The framework requires no common navigation data model. Authors own container adaptation, localization, keyboard behavior and failure reports, while preserving public host controls. The host places public controls and the business Header in one row with a default minimum height of 50px. In the macOS navigation rail layout the row is fixed at 50px. Taller business headers scroll within the row. The host reserves space for the traffic lights next to the navigation rail. Fullscreen releases that space. The business Header uses only its available container after the divider, adding no window insets or window-relative positioning. At narrow widths, move business actions into a menu or reflow the content while keeping public controls reachable. Sidebar changes do not remount the Header or body, preserving inputs and business state. The AI template's [Header.tsx](templates/ai-checklist/src/client/Header.tsx) renders its own name and progress. The older actvero.workbench.toolbar Factory remains available for existing packages; new projects can implement Header directly.
+Header uses WorkbenchHeaderProps, receiving title as a reference, the same workbench as the body, and native resource hooks. It returns author-owned React content. Authors decide whether to include a name, back button, tabs, search, status, business menus or breadcrumbs, preferably using public native Button, Input and ActionMenu components. The framework requires no common navigation data model. Authors own container adaptation, localization, keyboard behavior and failure reports, while preserving public host controls. The host places public controls and the business Header in one row with a default minimum height of 50px. The row grows as the business Header wraps. Beyond `max(50px, 35dvh)`, the content scrolls inside the Header. The host reserves space for the traffic lights next to the navigation rail. Fullscreen releases that space. The business Header uses only its available container after the divider, adding no window insets or window-relative positioning. At narrow widths, move business actions into a menu or reflow the content while keeping public controls reachable. Sidebar changes do not remount the Header or body, preserving inputs and business state. The AI template's [Header.tsx](templates/ai-checklist/src/client/Header.tsx) renders its own name and progress. The older actvero.workbench.toolbar Factory remains available for existing packages; new projects can implement Header directly.
 
 When body and header share navigation or selection, call the author's createNavigationStore() once inside apply and pass that native Store handle as store. Both components derive useStore and actions from PropsStore<ReturnType<typeof createNavigationStore>>. Organize state by the required instance or view identifiers. The store carries navigation and filters; business data stays in resources or author-owned services. Do not pass a factory that creates separate stores or put a Store handle in component props or a module-level variable. Body effects must not push titles into the host.
 
 Verify that the host injects no extra business identity or navigation into a custom header. Operate from both body and header and check matching content and state. Cover 390px windows, both themes, menu Escape and focus restoration, workbench switching and disable cleanup. The native AI launcher already exists; compose specific business actions as needed without duplicating the generic launcher. API 1.6 adds the Client registration option `conversationTarget` for opening its current business object: return a stable `WorkbenchObjectId`, return `null` for an instance-wide conversation, or omit the callback to resume the existing association. Capture the object ID before awaiting saves or other preparation. Rejection stops opening and reports failure; navigation or disposal discards pending results. Resolution happens when opening AI; view navigation never rewrites existing conversations, and New conversation inside the float keeps its current conversation object. The Host must still validate targets through `resolveObject`. Use [native input references](#input-references) for selections and [business-object bindings](#conversation-objects) to separate conversations by project or document.
+
+<a id="window-navigation"></a>
+
+### Secondary pane and window navigation
+
+To add a project list or document pages, declare `^1.10.0` in `protocol.hostApi` in `workbench.json`. Register either or both of `sidebar` and `navigation` in the Client’s `apply`. The host owns the fixed rail, pane toggle, resizing, narrow overlay and shortcuts. The sidebar receives the same `workbench`, locale and view store as the body and renders only in business mode. Keep the default catalog button so users can return directly from a nested page.
+
+In this example the workbench implements `pages` over `navigationStore`. Use the same `pages.select` from the list and body. Notify subscribers after the page becomes current.
+
+```ts
+import type { WorkbenchNavigation } from '@actvero/dsh-capability-ui/client/contracts'
+
+type Page = { projectId: string; documentId: string | null }
+
+const navigation: WorkbenchNavigation<Page> = {
+  getSnapshot: () => pages.current(),
+  subscribe: notify => pages.subscribe(notify),
+  same: (a, b) => a.projectId === b.projectId && a.documentId === b.documentId,
+  available: page => pages.canOpen(page),
+  getTitle: page => pages.title(page),
+  async open(page, signal) {
+    await pages.load(page, signal)
+    signal.throwIfAborted()
+    pages.select(page)
+  },
+}
+
+ctx.effect(() => ctx.actveroWorkbenches.register(descriptor, Body, {
+  store: navigationStore,
+  sidebar: ProjectList,
+  navigation,
+}))
+```
+
+Store stable identifiers. Exclude typing, scrolling, saving and sending messages. Wait for selection before completing `open`, stop on cancellation and reject on failure. While loading, `ready()` may return `false`. Notify subscribers on readiness and when deletions or access changes affect `available`. Release subscriptions on unload.
+
+Without `navigation`, history still covers the catalog and business instances. When both `objectNavigation` and `observesObject` are enabled, the host reads `data-workbench-object` and `data-workbench-object-label` from the business body. It validates a recorded object before opening it through `workbench.location`. An explicit `navigation` provider takes precedence.
+
+Open a project from the catalog and then a document. Back should restore the project and Forward should reopen the document. Go back and choose a different document to clear Forward. Switch to Home and return to verify that each module retains its own history.
 
 <a id="settings-commands"></a>
 

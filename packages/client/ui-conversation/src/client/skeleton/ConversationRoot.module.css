@@ -453,8 +453,12 @@
   flex: none;
 }
 
-:global([data-navigation-home][data-sidebar-collapsed]) .header {
+:global([data-platform='darwin']) :global([data-navigation-home]) .root:has(:global([data-shell-panel-body])) {
+  background: transparent;
+}
+:global([data-platform='darwin']) :global([data-navigation-home]) .header {
   border-bottom: 0;
+  background: var(--dsh-navigation-frame);
 }
 
 :global([data-platform='darwin']) :global([data-navigation-home]) .header:not(:has(.tabs)) {

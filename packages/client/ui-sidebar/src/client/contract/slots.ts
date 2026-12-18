@@ -28,7 +28,14 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   }
   interface SlotMap {
     /** Product navigation history controls in the fixed rail's window toolbar. */
-    'sidebar.history': { kind: 'single'; scope: 'root' }
+    'sidebar.history': {
+      kind: 'single'
+      scope: 'root'
+      owner: {
+        backShortcut?: ShortcutCatalogEntry | undefined
+        forwardShortcut?: ShortcutCatalogEntry | undefined
+      }
+    }
     /** Non-interactive notification inside the collapsed sidebar expand button. */
     'sidebar.toggle.badge': { kind: 'single'; scope: 'root'; owner: Record<never, never> }
     /**
@@ -271,6 +278,7 @@ export type SidebarRootComponentProps =
   PropsRuntime<'sidebar'>
   & PropsRenderSlots<
     | 'sidebar.history'
+    | 'sidebar.secondary'
     | 'sidebar.home'
     | 'sidebar.brand.mark'
     | 'sidebar.brand.name'

@@ -43,7 +43,7 @@
   height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--dsw-radius-sm);
   color: var(--dsw-alias-label-secondary);
   background: transparent;
   cursor: pointer;
@@ -76,5 +76,13 @@
 .controls :global([data-window-history]) {
   display: flex;
   gap: 2px;
-  margin-inline-start: auto;
+  align-items: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .controls[data-rail-controls] button {
+    transition: background-color var(--ds-transition-duration-fast), color var(--ds-transition-duration-fast),
+      opacity var(--ds-transition-duration-fast), transform var(--ds-transition-duration-fast);
+  }
+  .controls[data-rail-controls] button:enabled:active { transform: scale(.94); }
 }

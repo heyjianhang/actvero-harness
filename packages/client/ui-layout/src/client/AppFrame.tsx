@@ -21,7 +21,7 @@ import type {
 } from '@deepseek-ai/dsh-client-ui-slots'
 import { CENTER_MIN, clampWidth, computeColumns, NAVIGATION_RAIL_WIDTH, RIGHTBAR_DEFAULT_RATIO, RIGHTBAR_MAX_RATIO, RIGHTBAR_MIN, SIDEBAR_AUTO_COLLAPSE, SIDEBAR_COLLAPSED, SIDEBAR_DRAWER_BREAKPOINT, sidebarRange } from './columns.ts'
 import { DocumentTitle } from './DocumentTitle.tsx'
-import type { createLayoutStore } from './stores.ts'
+import { sidebarPresentation, type createLayoutStore } from './stores.ts'
 import css from './AppFrame.module.css'
 
 /** Browser posture supplied by the root registration. */
@@ -176,9 +176,9 @@ export function AppFrame({
   }, [actions])
 
   const narrow = viewport < SIDEBAR_AUTO_COLLAPSE
-  const home = usePanelInfo(info => !layoutInfo.navigationRail || info.activePanelId === null)
-  const overlay = narrow || !home
-  const expanded = overlay ? layoutInfo.narrowExpanded : layoutInfo.sidebar > 0
+  const panel = usePanelInfo(info => layoutInfo.navigationRail ? info.activePanelId : null)
+  const home = !layoutInfo.navigationRail || panel === null
+  const { expanded, overlay, secondaryPanel, width: preferredWidth } = sidebarPresentation(layoutInfo, panel)
   const rail = layoutInfo.navigationRail
   const navigationPane = !rail ? undefined : !expanded ? 'closed' : overlay ? 'overlay' : 'docked'
   const sidebarCollapsed = rail ? navigationPane !== 'docked' : !expanded
@@ -194,10 +194,9 @@ export function AppFrame({
   const range = sidebarRange(rail)
   const sidebarPreference = sidebarCollapsed
     ? 0
-    : layoutInfo.sidebar === 0 ? range.default : layoutInfo.sidebar
+    : preferredWidth === 0 ? range.default : preferredWidth
   const rightbarPreference = layoutInfo.rightbar ?? viewport * RIGHTBAR_DEFAULT_RATIO
-  // Desktop reopen controls occupy the frame's shell.leading seat (macOS) or
-  // the Windows caption row; neither platform keeps an icon rail.
+  // The standard desktop sidebar hides completely. Product rails retain their module buttons.
   const darwin = document.documentElement.dataset.platform === 'darwin'
   const collapsedWidth = rail ? NAVIGATION_RAIL_WIDTH : drawer || darwin || windowsTitlebar ? 0 : SIDEBAR_COLLAPSED
   // Opening on a narrow frame collapses the left sidebar. Eligibility must
@@ -232,13 +231,17 @@ export function AppFrame({
   const [animating, setAnimating] = useState(0)
   const trackToggle = `${sidebarCollapsed}:${layoutInfo.rightbarTrack}:${centeredSidebar}`
   const previousToggle = useRef(trackToggle)
+  const previousPanel = useRef(panel)
   const previousViewport = useRef(viewport)
   // Arm the transition before child layout effects measure the new column widths.
-  const animateTracks = previousViewport.current === viewport && (animating > 0 || previousToggle.current !== trackToggle)
+  const animateTracks = previousPanel.current === panel && previousViewport.current === viewport
+    && (animating > 0 || previousToggle.current !== trackToggle)
   useLayoutEffect(() => {
     const viewportChanged = previousViewport.current !== viewport
     previousViewport.current = viewport
-    if (viewportChanged) {
+    const panelChanged = previousPanel.current !== panel
+    previousPanel.current = panel
+    if (viewportChanged || panelChanged) {
       previousToggle.current = trackToggle
       setAnimating(0)
       return
@@ -246,7 +249,7 @@ export function AppFrame({
     if (previousToggle.current === trackToggle) return
     previousToggle.current = trackToggle
     setAnimating(token => token + 1)
-  }, [trackToggle, viewport])
+  }, [panel, trackToggle, viewport])
   useEffect(() => {
     if (animating === 0) return
     const frame = frameRef.current
@@ -289,8 +292,9 @@ export function AppFrame({
     collapsed: sidebarCollapsed,
     width: sidebarWidth, drawer,
     ...(navigationPane ? { navigationPane } : {}),
+    ...(secondaryPanel ? { secondaryPanel } : {}),
     ...(rail && darwin ? { windowControlsHost } : {}),
-  }), [renderSlot, sidebarCollapsed, sidebarWidth, drawer, navigationPane, rail, darwin, windowControlsHost])
+  }), [renderSlot, sidebarCollapsed, sidebarWidth, drawer, navigationPane, secondaryPanel, rail, darwin, windowControlsHost])
   const main = useMemo(() => (
     <MainPanel usePanelInfo={usePanelInfo} renderSlot={renderSlot} />
   ), [usePanelInfo, renderSlot])
@@ -313,6 +317,7 @@ export function AppFrame({
       }}
       data-navigation-rail={rail || undefined}
       data-navigation-home={rail && home || undefined}
+      data-navigation-secondary={secondaryPanel}
       data-sidebar-collapsed={sidebarCollapsed || undefined}
       data-sidebar-drawer={drawer || undefined}
       data-sidebar-instant={drawer && sidebarCollapsed && sidebarTransition.instant || undefined}
@@ -327,6 +332,7 @@ export function AppFrame({
         useSessions={useSessions}
         usePanelInfo={usePanelInfo}
       />
+      {rail && <div className={css.navigationSurface} data-navigation-surface="" aria-hidden="true" />}
       {drawer && <div className={css.drawerMask} data-sidebar-mask aria-hidden="true"
         onClick={drawerOpen ? () => { actions.toggleSidebar() } : undefined} />}
       <div className={css.sidebarCol}
@@ -347,7 +353,7 @@ export function AppFrame({
         {overlays}
       </div>
       {(leadingMounted || (rail && darwin)) && (
-        <div className={css.leadingSeat} data-shell-leading {...{ inert: drawerOpen ? '' : undefined }} data-window-drag={rail && !sidebarCollapsed || undefined}
+        <div className={css.leadingSeat} data-shell-leading data-window-drag={rail || undefined} {...{ inert: drawerOpen ? '' : undefined }}
           ref={rail ? setWindowControlsHost : undefined}>
           {leadingMounted ? leading : null}
         </div>

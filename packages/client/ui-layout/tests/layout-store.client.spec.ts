@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createLayoutStore } from '../src/client/stores.ts'
+import { createLayoutStore, sidebarPresentation } from '../src/client/stores.ts'
 import type { MainPanelId } from '../src/client/service.ts'
 
 beforeEach(() => { vi.stubGlobal('innerWidth', 1920) })
@@ -14,6 +14,7 @@ describe('createLayoutStore', () => {
       panelInfo: { activePanelId: null },
       layoutInfo: {
         navigationRail: false,
+        secondaryPanels: [], panePreferences: [], railWidth: 292,
         sidebar: 280,
         viewportWidth: 1920,
         narrowExpanded: false,
@@ -108,6 +109,39 @@ describe('createLayoutStore', () => {
 describe('main panel selection', () => {
   const panelA = 'panel-a' as MainPanelId
   const panelB = 'panel-b' as MainPanelId
+
+  it('retains Home and module pane preferences independently and closes narrow overlays on navigation', () => {
+    const { store, actions } = createLayoutStore().create()
+    const pane = () => sidebarPresentation(store.getSnapshot().layoutInfo, store.getSnapshot().panelInfo.activePanelId)
+    actions.setNavigationRail(true)
+    actions.setSecondaryPanels([panelA])
+    actions.setSidebar(340)
+    actions.selectPanel(panelA)
+    expect(pane()).toMatchObject({ expanded: true, secondaryPanel: panelA })
+    actions.setSidebar(384)
+    actions.toggleSidebar()
+    actions.selectPanel(null)
+    expect(pane()).toMatchObject({ expanded: true, width: 340 })
+    actions.toggleSidebar()
+    actions.toggleSidebar()
+    expect(pane().width).toBe(340)
+    actions.selectPanel(panelA)
+    expect(pane()).toMatchObject({ expanded: false, width: 384 })
+    actions.toggleSidebar()
+    actions.setViewportWidth(390)
+    expect(pane()).toMatchObject({ expanded: false, overlay: true })
+    actions.toggleSidebar()
+    expect(pane().expanded).toBe(true)
+    actions.selectPanel(panelB)
+    actions.toggleSidebar()
+    expect(pane().expanded).toBe(false)
+    actions.selectPanel(panelA)
+    expect(pane().expanded).toBe(false)
+    actions.setViewportWidth(1400)
+    expect(pane()).toMatchObject({ expanded: true, overlay: false, width: 384 })
+    actions.setSecondaryPanels([])
+    expect(pane().expanded).toBe(false)
+  })
 
   it('changes only panelInfo when switching panels and returning to the Conversation', () => {
     const { store, actions } = createLayoutStore().create()

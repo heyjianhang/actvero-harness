@@ -6,7 +6,7 @@ import { chromium, type Browser, type Locator, type Page } from 'playwright'
 import { expect, it } from 'vitest'
 import type { WorkbenchId } from '@actvero/dsh-capability-ui'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { initialShortcutConfig } from '@deepseek-ai/dsh-client-shortcuts/protocol'
+import { initialShortcutConfig, type DesktopKeyboardApi } from '@deepseek-ai/dsh-client-shortcuts/protocol'
 import { launchWebScaffold, seedSession, watchConsole } from './scaffold.ts'
 import { connectFreshWorkspace, newEnglishPage } from './support.ts'
 
@@ -17,14 +17,26 @@ declare global {
 async function setPlatform(page: Page, platform: string) {
   await page.addInitScript(({ value, snapshot }) => {
     if (value !== 'browser') Object.assign(window, { dshDesktop: { protocolVersion: 1,
-      keyboard: { subscribe: () => () => {}, closeWindow: async () => {} },
+      keyboard: {
+        subscribe(listener) {
+          const press = (event: KeyboardEvent) => {
+            if (!(event.metaKey || event.altKey) || !/^(Bracket|Arrow)(Left|Right)$/.test(event.code)) return
+            event.preventDefault()
+            listener({ kind: 'keyboard', revision: snapshot.revision, frameName: '', code: event.code,
+              control: event.ctrlKey, meta: event.metaKey, alt: event.altKey, shift: event.shiftKey, repeat: event.repeat })
+          }
+          window.addEventListener('keydown', press)
+          return () => window.removeEventListener('keydown', press)
+        },
+        closeWindow: async () => {},
+      } satisfies DesktopKeyboardApi,
       shortcuts: { get: async () => ({ ...snapshot, status: 'ready' }),
         subscribe: () => () => {}, recording: async () => {},
         edit: async () => ({ status: 'not-ready', snapshot }) },
     } })
     const mark = () => {
       document.documentElement.toggleAttribute('data-windows-titlebar', value === 'windows')
-      if (value === 'darwin') document.documentElement.dataset.platform = value
+      if (value !== 'browser') document.documentElement.dataset.platform = value === 'windows' ? 'win32' : value
       document.documentElement.style.setProperty('--dsh-windows-titlebar-height', '40px')
     }
     if (document.documentElement === null) document.addEventListener('DOMContentLoaded', mark, { once: true })
@@ -41,7 +53,7 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
     await mkdir(join(process.cwd(), '.artifacts'), { recursive: true })
     const name = '@local/header-acceptance'
     const packages = []
-    for (const kind of ['custom', 'default']) {
+    for (const kind of ['custom', 'default', 'pages', 'objects']) {
       const directory = join(root, kind)
       await mkdir(directory)
       packages.push({ dir: directory, enabled: true })
@@ -56,7 +68,32 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
         id: '${name}-' + id, name: id + ' identity', version: '1.0.0', ai: id === 'custom',
         resolveObject: async id => { if (id === 'missing') throw new Error('Missing object'); return { label: id }; } })); }`)
       await writeFile(join(directory, 'client.js'), `window.__ModuleLoader__.load({ id: '${packageName}', factory(require) {
-      const { createElement: h } = require('react');
+      const { createElement: h, useSyncExternalStore } = require('react');
+      const listeners = new Set();
+      let route = 'Projects';
+      function visit(next) { route = next; for (const listener of listeners) listener(); }
+      const navigation = {
+        getSnapshot: () => route,
+        subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); },
+        same: Object.is, getTitle: id => id,
+        async open(id, signal) { await new Promise(requestAnimationFrame); signal.throwIfAborted(); visit(id); },
+      };
+      function PageList() {
+        return h('nav', { 'aria-label':'Drawing pages' }, ...['Projects','Project A','Task 42'].map(id =>
+          h('button', { key: id, onClick: () => visit(id) }, id)));
+      }
+      function Objects({ workbench }) {
+        const [selected, select] = require('react').useState('Drawing A');
+        require('react').useEffect(() => {
+          if (workbench.location) select(workbench.location.objectId);
+        }, [workbench.location]);
+        return h('div', { 'data-workbench-object': selected, 'data-workbench-object-label': selected },
+          h('h2', null, selected), h('button', { onClick: () => select('Drawing B') }, 'Open drawing B'));
+      }
+      function Pages() {
+        const current = useSyncExternalStore(navigation.subscribe, navigation.getSnapshot);
+        return h('h2', null, current);
+      }
       let selected = 'project-a'; let delay = false;
       const targetState = { waiting: false, finish() {} };
       if ('${kind}' === 'custom') window.__headerTarget = targetState;
@@ -76,7 +113,10 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
       return { inject: ['actveroWorkbenches'], apply(ctx) {
         const id = '${kind}'; ctx.effect(() => ctx.actveroWorkbenches.register({
           id: '${name}-' + id, name: id + ' identity', description: 'Header acceptance', version: '1.0.0'
-        }, Body, id === 'custom' ? { header: Header, catalogButton: 'hide', conversationTarget, objectNavigation: true } : undefined));
+        }, id === 'pages' ? Pages : id === 'objects' ? Objects : Body,
+          id === 'pages' ? { sidebar: PageList, navigation }
+          : id === 'objects' ? { objectNavigation: true, observesObject: true }
+          : id === 'custom' ? { header: Header, catalogButton: 'hide', conversationTarget, objectNavigation: true } : undefined));
       } };
     } });`)
     }
@@ -116,17 +156,17 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
     }
     const back = toolbar.getByRole('button', { name: 'Back', exact: true })
     const forward = toolbar.getByRole('button', { name: 'Forward', exact: true })
-    const edges = () => page.evaluate(() => {
-      const rail = document.querySelector('[data-navigation-column]')!
-      const moduleSurface = document.querySelector('[data-module-surface]')
-      const center = (document.documentElement.hasAttribute('data-windows-titlebar') ? null : moduleSurface)
-        ?? document.querySelector('[data-rightbar-col]')!.previousElementSibling!
-      return [getComputedStyle(rail, '::after').bottom, getComputedStyle(center).borderTopLeftRadius,
-        getComputedStyle(center).borderBottomLeftRadius]
+    const surface = page.locator('[data-navigation-surface]')
+    const edges = () => surface.evaluate((el) => {
+      const { left, top } = el.getBoundingClientRect()
+      const style = getComputedStyle(el)
+      return [left, top, style.borderTopLeftRadius, style.borderBottomLeftRadius]
     })
     await back.waitFor()
     expect(await forward.isDisabled()).toBe(true)
-    expect(await edges()).toEqual(['8px', '12px', '0px'])
+    const frameEdges = [52, platform === 'darwin' ? 50 : 40, '12px', '12px']
+    expect(await edges()).toEqual(frameEdges)
+    await page.screenshot({ path: join(process.cwd(), `.artifacts/navigation-${platform}-home.png`), animations: 'disabled' })
     const wideBack = (await back.boundingBox())!.x
     const chrome = await geometry()
     const newSession = conversations.getByRole('button', { name: 'New session', exact: true })
@@ -153,7 +193,7 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
     })).toEqual({
       paneWidth: 240,
       buttonInsetLeft: 12,
-      buttonInsetRight: 12,
+      buttonInsetRight: 13,
       buttonToHeaderGap: 8,
       headerFontSize: '12px',
       headerPaddingLeft: '12px',
@@ -166,27 +206,30 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
       const button = el.getBoundingClientRect()
       return Math.abs((icon.left + label.right - button.left - button.right) / 2)
     })).toBeLessThan(1)
-    if (platform === 'darwin') expect(chrome[0]).toBe(88)
+    if (platform === 'darwin') expect(wideBack).toBe(88)
     if (platform === 'darwin') {
       expect(chrome[2]).toBe(50)
       for (const colorScheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme })
         await page.waitForFunction(dark => document.body.hasAttribute('data-ds-dark-theme') === dark, colorScheme === 'dark')
+        await rail.evaluate(async (el) => {
+          await Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished))
+        })
         const idleColor = await glyphColor(conversations.getByRole('button', { name: 'Add workspace', exact: true }))
         const selectedColor = await glyphColor(home)
         expect(idleColor).not.toBe(selectedColor)
         for (const entry of [workbenches, capabilities]) {
-          expect(await glyphColor(entry)).toBe(idleColor)
+          await expect.poll(() => glyphColor(entry)).toBe(idleColor)
           await entry.hover()
-          expect(await glyphColor(entry)).toBe(selectedColor)
+          await expect.poll(() => glyphColor(entry)).toBe(selectedColor)
           await page.mouse.move(650, 200)
         }
         const fill = () => newSession.evaluate(el => getComputedStyle(el).backgroundColor)
         const rest = await fill()
         expect(rest).not.toBe('rgba(0, 0, 0, 0)')
-        expect(rest).toMatch(/^rgba\(/u)
+        expect(rest).toMatch(/^rgb\(/u)
         await newSession.hover()
-        expect(await fill()).not.toBe(rest)
+        await expect.poll(fill).not.toBe(rest)
         await page.mouse.move(650, 200)
       }
       await page.emulateMedia({ colorScheme: 'light' })
@@ -196,50 +239,45 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
       const dockEdge = () => conversations.evaluate(el => el.getBoundingClientRect().right)
       const forwardEdge = () => forward.evaluate(el => el.getBoundingClientRect().right)
       const initialEdge = await dockEdge()
-      expect(await forwardEdge()).toBe(initialEdge - 8)
+      const fixedForward = await forwardEdge()
+      expect(fixedForward).toBeLessThan(chrome[0]!)
       await page.mouse.move(initialEdge, 200)
       await page.mouse.down()
       await page.mouse.move(initialEdge + 48, 200)
       await page.mouse.up()
       await expect.poll(dockEdge).toBe(initialEdge + 48)
-      expect(await forwardEdge()).toBe(await dockEdge() - 8)
+      expect(await forwardEdge()).toBe(fixedForward)
       expect(await geometry()).toEqual(chrome)
       await toolbarButton.click()
       await conversations.waitFor({ state: 'hidden' })
       await toolbar.getByRole('button', { name: 'New session', exact: true }).waitFor()
-      expect(await edges()).toEqual(['0px', '0px', '0px'])
+      expect(await edges()).toEqual(frameEdges)
       const newChat = page.locator('[data-conversation-content][data-content-phase="hero"]')
       await newChat.waitFor()
       expect(await newChat.evaluate((el) => {
         const style = getComputedStyle(el)
         return [style.borderTopLeftRadius, style.borderBottomLeftRadius, style.borderTopStyle, style.borderLeftStyle]
-      })).toEqual(['12px', '0px', 'solid', 'solid'])
+      })).toEqual(['12px', '12px', 'none', 'none'])
       expect((await newChat.boundingBox())!.y).toBe((await divider.boundingBox())!.y)
-      expect(await divider.evaluate(el => getComputedStyle(el, '::after').width)).toBe('0px')
+      await expect.poll(async () => (await newChat.boundingBox())!.x).toBe(52)
       await page.screenshot({ path: join(process.cwd(), '.artifacts/new-session-collapsed-corner.png'), clip: { x: 0, y: 0, width: 390, height: 138 } })
-      expect((await back.boundingBox())!.x).toBe(chrome[0]! + 36)
+      expect((await back.boundingBox())!.x).toBe(wideBack)
       await toolbarButton.click()
       await conversations.waitFor()
       expect(await toolbar.getByRole('button').count()).toBe(3)
-      expect(await forwardEdge()).toBe(await dockEdge() - 8)
+      expect(await forwardEdge()).toBe(fixedForward)
     }
+    await expect.poll(async () => (await conversations.boundingBox())!.width).toBe(platform === 'darwin' ? 288 : 240)
     const fixed = await positions()
     expect(fixed).toHaveLength(5)
     for (const name of ['Workbenches', 'Capability Center', 'Plugins', 'Automation tasks']) {
       await rail.getByRole('button', { name, exact: true }).click()
       await conversations.waitFor({ state: 'hidden' })
       expect(await positions()).toEqual(fixed)
-      expect(await edges()).toEqual(['0px', '12px', '0px'])
+      expect(await edges()).toEqual(frameEdges)
       const surface = page.locator('[data-module-surface]')
       expect(Math.abs((await surface.boundingBox())!.y - (await divider.boundingBox())!.y)).toBeLessThanOrEqual(1)
-      if (platform === 'windows') {
-        await toolbarButton.click()
-        await conversations.waitFor()
-        expect(await toolbarButton.getAttribute('aria-expanded')).toBe('true')
-        expect(await rail.getByRole('button', { name, exact: true }).getAttribute('aria-current')).toBe('page')
-        await toolbarButton.press('Enter')
-        await conversations.waitFor({ state: 'hidden' })
-      } else expect(await toolbarButton.count()).toBe(0)
+      expect(await toolbarButton.count()).toBe(0)
       expect(await page.locator('[data-navigation-column]').evaluate(el => el.getBoundingClientRect().width)).toBeCloseTo(52, 0)
       expect(await back.isDisabled()).toBe(true)
       expect(await forward.isDisabled()).toBe(true)
@@ -247,7 +285,8 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
     if (platform === 'windows') {
       expect((await back.boundingBox())!.x).toBe(wideBack)
       expect(await back.evaluate(el => getComputedStyle(el.closest('[data-navigation-toolbar]')!).getPropertyValue('app-region'))).toBe('no-drag')
-    } else expect((await back.boundingBox())!.x).toBeLessThan(wideBack)
+    }
+    expect((await back.boundingBox())!.x).toBe(wideBack)
     const taskFilters = page.getByRole('group', { name: 'Task status' })
     const originalFilter = await taskFilters.locator('button[aria-pressed="true"]').innerText()
     const filter = taskFilters.getByRole('button', { name: 'Paused', exact: true })
@@ -273,10 +312,10 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
     expect(await filter.getAttribute('aria-pressed')).toBe('true')
     await home.hover()
     await conversations.waitFor()
+    await expect.poll(async () => (await conversations.boundingBox())?.x).toBe(56)
     const preview = (await conversations.boundingBox())!
-    expect(preview.x).toBe(56)
     expect(preview.width).toBe(240)
-    expect(preview.y + preview.height).toBe(892)
+    expect(preview.y + preview.height).toBe(888)
     const homeRow = (await home.boundingBox())!
     await page.mouse.move(preview.x - 2, homeRow.y + homeRow.height / 2)
     expect(await conversations.evaluate((el) => {
@@ -286,7 +325,7 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
     await page.setViewportSize({ width: 1440, height: 180 })
     const scroller = conversations.locator('[data-sidebar-list-area]')
     await expect.poll(() => scroller.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
-    expect(await conversations.evaluate(el => el.getBoundingClientRect().bottom)).toBe(172)
+    expect(await conversations.evaluate(el => el.getBoundingClientRect().bottom)).toBe(168)
     await page.setViewportSize({ width: 1440, height: 900 })
     expect(await rail.getByRole('button', { name: 'Automation tasks' }).getAttribute('aria-current')).toBe('page')
     await conversations.getByRole('button', { name: 'New session', exact: true }).hover()
@@ -334,7 +373,8 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
     await back.click()
     expect(await page.getByRole('tab', { name: 'My workbenches' }).getAttribute('aria-selected')).toBe('true')
     await page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'custom identity' }) }).getByRole('button', { name: 'Open', exact: true }).click()
-    expect(await forward.isDisabled()).toBe(true)
+    await page.locator('[data-author-header]').waitFor()
+    await expect.poll(() => forward.isDisabled()).toBe(true)
     await back.click()
     await page.getByRole('heading', { name: 'Workbenches', exact: true }).waitFor()
     await forward.click()
@@ -381,14 +421,14 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
       if (platform === 'darwin') {
         const body = page.locator('[data-shell-panel-body]')
         expect(await body.evaluate(el => getComputedStyle(el).borderTopLeftRadius)).toBe('12px')
-        expect((await body.boundingBox())!.y).toBe(chrome[2])
+        expect((await body.boundingBox())!.y).toBe(geometry.height)
       }
       expect(geometry.top).toBe(0)
       expect(geometry.height).toBeGreaterThanOrEqual(50)
       expect(geometry.inset).toBe(platform === 'darwin' && collapsed ? fullscreen ? 36 : 112 : 20)
       expect(geometry.controlsShareRow).toBe(true)
       expect(geometry.headerClearsControls).toBe(true)
-      expect(await header.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+      expect(await header.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       expect(await page.locator('[data-workbench-window-chrome]').count()).toBe(0)
     }
@@ -425,7 +465,7 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
       expect(await page.evaluate(element => element?.isConnected, input)).toBe(true)
     }
     const framedContent = platform === 'darwin' ? page.locator('[data-shell-panel-body]')
-      : platform === 'windows' ? page.locator('[data-module-surface]').locator('..') : page.locator('[data-module-surface]')
+      : page.locator('[data-module-surface]').locator('..')
     expect({ contentCorner: await framedContent.evaluate(element => getComputedStyle(element).borderTopLeftRadius),
       separateWindowRows: await page.locator('[data-workbench-window-chrome]').count(),
       headerAtTop: await row.evaluate(element =>
@@ -534,6 +574,75 @@ it.each(['browser', 'darwin', 'windows'])('%s gives a custom header the whole bu
     await page.screenshot({ animations: 'disabled', path: join(process.cwd(), `.artifacts/workbench-default-header-${platform}.png`) })
     await catalogReturn.click()
     await page.getByRole('heading', { name: 'Workbenches', exact: true }).waitFor()
+    await show('pages')
+    const side = page.getByRole('navigation', { name: 'Drawing pages' })
+    const togglePages = toolbar.locator('[aria-controls="sidebar-module"]')
+    const onPage = (name: string) => page.getByRole('heading', { name, exact: true }).waitFor()
+    await side.waitFor()
+    await side.getByRole('button', { name: 'Project A' }).click()
+    await onPage('Project A')
+    await side.getByRole('button', { name: 'Task 42' }).click()
+    await onPage('Task 42')
+    await back.hover()
+    await page.getByRole('tooltip').filter({ hasText: 'Back to Project A' }).waitFor()
+    await back.click()
+    await onPage('Project A')
+    await forward.click()
+    await onPage('Task 42')
+    await page.mouse.move(700, 220)
+    await page.evaluate(() => window.dispatchEvent(new MouseEvent('mouseup', { button: 3, cancelable: true })))
+    await onPage('Project A')
+    await page.evaluate(() => window.dispatchEvent(new MouseEvent('mouseup', { button: 4, cancelable: true })))
+    await onPage('Task 42')
+    if (platform !== 'browser') {
+      await page.keyboard.press(platform === 'darwin' ? 'Meta+BracketLeft' : 'Alt+ArrowLeft')
+      await onPage('Project A')
+      await page.keyboard.press(platform === 'darwin' ? 'Meta+BracketRight' : 'Alt+ArrowRight')
+      await onPage('Task 42')
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await togglePages.click()
+    await side.waitFor({ state: 'hidden' })
+    if (platform === 'darwin') {
+      const left = page.locator('[data-workbench-navigation]')
+      await expect.poll(async () => (await left.boundingBox())!.x).toBeGreaterThan((await togglePages.boundingBox())!.x + 32)
+    }
+    expect((await back.boundingBox())!.x).toBe(wideBack)
+    await togglePages.press('Enter')
+    await side.waitFor()
+    expect(await frame.evaluate(el => getComputedStyle(el).transitionDuration)).toBe('0s')
+    expect(await side.locator('..').evaluate(el => getComputedStyle(el).animationName)).toBe('none')
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await side.waitFor({ state: 'hidden' })
+    await togglePages.click()
+    await side.waitFor()
+    await page.keyboard.press('Escape')
+    await side.waitFor({ state: 'hidden' })
+    await onPage('Task 42')
+    await back.click()
+    await onPage('Project A')
+    await back.click()
+    await onPage('Projects')
+    await back.click()
+    await onPage('Workbenches')
+    await forward.click()
+    await onPage('Projects')
+    await forward.click()
+    await onPage('Project A')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await side.waitFor()
+    await page.screenshot({ path: join(process.cwd(), `.artifacts/navigation-${platform}-pages.png`), animations: 'disabled' })
+    await show('objects')
+    await onPage('Drawing A')
+    await page.getByRole('button', { name: 'Open drawing B' }).click()
+    await onPage('Drawing B')
+    await back.hover()
+    await page.getByRole('tooltip').filter({ hasText: 'Back to Drawing A' }).waitFor()
+    await back.click()
+    await onPage('Drawing A')
+    await forward.click()
+    await onPage('Drawing B')
     expect(log.pageErrors).toEqual([])
   } catch (error) {
     const page = browser?.contexts()[0]?.pages()[0]
@@ -590,11 +699,12 @@ it.each(['browser', 'darwin', 'windows'])('%s returns to earlier conversations o
         bottomCorner: style.borderBottomLeftRadius,
         top: style.borderTopStyle,
         left: style.borderLeftStyle,
-        railRule: getComputedStyle(document.querySelector('[data-navigation-column]')!, '::after').width,
+        frameLeft: document.querySelector('[data-navigation-surface]')!.getBoundingClientRect().left,
       }
     })).toEqual({
-      meetsHeader: true, headerRule: '0px', bottomCorner: '0px', railRule: '0px',
-      ...(platform === 'windows' ? { corner: '0px', top: 'none', left: 'none' } : { corner: '12px', top: 'solid', left: 'solid' }),
+      meetsHeader: true, top: 'none', left: 'none', frameLeft: 52,
+      ...(platform === 'darwin' ? { corner: '12px', bottomCorner: '12px', headerRule: '0px' }
+        : { corner: '0px', bottomCorner: '0px', headerRule: '1px' }),
     })
     await toggle.click()
     const menu = page.getByRole('button', { name: 'More actions', exact: true })
@@ -618,16 +728,23 @@ it.each(['browser', 'darwin', 'windows'])('%s returns to earlier conversations o
     const checkDirections = async (available: Locator, unavailable: Locator) => {
       await expect.poll(() => available.isEnabled()).toBe(true)
       expect(await unavailable.isDisabled()).toBe(true)
-      expect(await ink(available)).toBe(await ink(toggle))
-      expect(await ink(unavailable)).toBe(await ink(toggle))
-      expect(await available.evaluate(el => getComputedStyle(el).opacity)).toBe('1')
-      expect(await unavailable.evaluate(el => getComputedStyle(el).opacity)).toBe('0.4')
+      await expect.poll(async () => new Set(await Promise.all([available, unavailable, toggle].map(ink))).size).toBe(1)
+      await expect.poll(() => available.evaluate(el => getComputedStyle(el).opacity)).toBe('1')
+      await expect.poll(() => unavailable.evaluate(el => getComputedStyle(el).opacity)).toBe('0.4')
     }
+    const homeState = async () => ({
+      session: await row(first).getAttribute('aria-selected') === 'true' ? 'first' : 'second',
+      back: await back.isEnabled(), forward: await forward.isEnabled(),
+      rail: (await page.locator('[data-navigation-column]').boundingBox())!.width,
+      frameStart: (await page.locator('[data-navigation-surface]').boundingBox())!.x,
+    })
+    const states = []
     for (const colorScheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme })
       await page.waitForFunction(dark => document.body.hasAttribute('data-ds-dark-theme') === dark, colorScheme === 'dark')
       await page.mouse.move(650, 200)
       await checkDirections(back, forward)
+      if (colorScheme === 'light') states.push(await homeState())
       if (platform === 'darwin' && colorScheme === 'light') {
         await mkdir(join(process.cwd(), '.artifacts'), { recursive: true })
         await toolbar.screenshot({ path: join(process.cwd(), '.artifacts/home-history-back-enabled.png') })
@@ -635,13 +752,40 @@ it.each(['browser', 'darwin', 'windows'])('%s returns to earlier conversations o
       await back.press('Enter')
       await expect.poll(() => row(first).getAttribute('aria-selected')).toBe('true')
       await checkDirections(forward, back)
+      if (colorScheme === 'light') states.push(await homeState())
       if (platform === 'darwin' && colorScheme === 'light') {
         await back.blur()
         await toolbar.screenshot({ path: join(process.cwd(), '.artifacts/home-history-forward-enabled.png') })
       }
       await forward.click()
       await expect.poll(() => row(second).getAttribute('aria-selected')).toBe('true')
+      if (colorScheme === 'light') states.push(await homeState())
     }
+    expect(states).toMatchInlineSnapshot(`
+      [
+        {
+          "back": true,
+          "forward": false,
+          "frameStart": 52,
+          "rail": 52,
+          "session": "second",
+        },
+        {
+          "back": false,
+          "forward": true,
+          "frameStart": 52,
+          "rail": 52,
+          "session": "first",
+        },
+        {
+          "back": true,
+          "forward": false,
+          "frameStart": 52,
+          "rail": 52,
+          "session": "second",
+        },
+      ]
+    `)
   } finally {
     try { await browser?.close() } finally {
       try { await scaffold?.close() } finally { await rm(root, { recursive: true, force: true }) }

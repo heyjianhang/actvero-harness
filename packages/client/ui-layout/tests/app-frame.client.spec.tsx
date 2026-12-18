@@ -428,7 +428,7 @@ describe('AppFrame normal width concessions', () => {
     expect(tracks(frame)[0]).toBe(52)
     expect(sidebarOwner()).toEqual({ collapsed: true, width: 52, drawer: false, navigationPane: 'closed' })
     act(() => { instance.actions.toggleSidebar() })
-    expect(tracks(frame)[0]).toBe(292)
+    expect(tracks(frame)[0]).toBe(472)
   })
 })
 

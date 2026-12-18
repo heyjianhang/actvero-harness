@@ -155,6 +155,11 @@ export function apply(ctx: ClientContext): void {
           return () => stops.forEach(stop => stop())
         },
         same: (a, b) => a.tab === b.tab && shallowEqual(a.view, b.view),
+        getTitle: ({ tab, view }) => {
+          if (tab !== 'installed' || view.kind === 'item') return t('panel')
+          if (view.kind === 'list') return t('installedTab')
+          return view.kind === 'more' ? t('moreTitle') : view.name
+        },
         available: ({ tab, view }) => {
           if (tab !== 'installed') return face.hooks.pluginTabs.getSnapshot().some(entry => entry.id === tab)
           if (view.kind === 'item') return configLedger.getSnapshot().items.some(item => item.id === view.id)

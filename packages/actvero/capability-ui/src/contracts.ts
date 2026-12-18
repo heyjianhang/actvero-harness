@@ -1,4 +1,5 @@
 import type {} from '@deepseek-ai/cordis'
+import type { PanelRoutes } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { ReactNode } from 'react'
 import type { HandleOf, LocaleNamespaceMap, PropsLocale, PropsRenderFactories, PropsRuntime, PropsStore, StoreDecl, StoreFactory } from '@deepseek-ai/dsh-client-ui-slots'
 import type { WorkbenchBackendRequest, WorkbenchBackendResponse } from '@actvero/dsh-client-account/protocol'
@@ -134,6 +135,9 @@ export interface ActveroWorkbench {
   readonly tags?: readonly string[]
 }
 
+/** Local navigation for a mounted business view, independent of saved conversation references. */
+export type WorkbenchNavigation<T> = Pick<PanelRoutes<T>, 'getSnapshot' | 'subscribe' | 'open' | 'same' | 'available' | 'getTitle' | 'ready'>
+
 /** Client registry of installed workbenches with a ready business view. */
 export interface ActveroWorkbenchRegistry {
   /** Read the public icon and description shown on a workbench's card.
@@ -168,11 +172,19 @@ export interface ActveroWorkbenchRegistry {
    * @param options Native locale, shared view-state store, header, settings and commands. Store state holds navigation, not business data.
    * @returns Idempotent disposer removing contributions and open command menus; await it before re-registering.
    */
-  register<N extends keyof LocaleNamespaceMap | undefined = undefined, H extends Exclude<StoreDecl, StoreFactory> | undefined = undefined>(
+  register<
+    N extends keyof LocaleNamespaceMap | undefined = undefined,
+    H extends Exclude<StoreDecl, StoreFactory> | undefined = undefined,
+    T = never,
+  >(
     descriptor: ActveroWorkbench, component: (props: WorkbenchBodyProps & PropsLocale<N> & PropsStore<HandleOf<H>>) => ReactNode,
     options?: {
       locale?: N
       store?: H
+      /** Optional secondary pane. It shares the body store and never mounts in a conversation preview. */
+      sidebar?: (props: WorkbenchBodyProps & PropsLocale<N> & PropsStore<HandleOf<H>>) => ReactNode
+      /** Report immutable local pages and restore only navigation, without resubmitting edits or conversations. */
+      navigation?: WorkbenchNavigation<T>
       /** The body renders workbench.location when historical navigation requests an object. */
       objectNavigation?: boolean
       /** Confirm object navigation only after the business view has rendered the requested object. */
@@ -220,6 +232,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
     /** Full-page business header beside the optional host return control; keyed by the installed workbench id. */
     'actvero.workbench.header': { kind: 'keyed'; scope: 'root'; entryKey: string; owner: { workbench: WorkbenchClientContext; title: string } }
     /** Provider business view shared by the full page and floating preview. */
+    'actvero.workbench.sidebar': { kind: 'keyed'; scope: 'root'; entryKey: string; owner: { workbench: WorkbenchClientContext } }
     'actvero.workbench.body': { kind: 'keyed'; scope: 'root'; entryKey: string; owner: { workbench: WorkbenchClientContext } }
     /** Connector-page brand mark; receives the pixel size and replaces the link icon fallback when occupied. */
     'actvero.connector.brand.mark':{ kind:'single';scope:'root';owner:{ size:number } }

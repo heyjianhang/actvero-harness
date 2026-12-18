@@ -1,3 +1,4 @@
+import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { prepareCreation } from '../selection.ts'
 import { RemoteError, remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 import type { Context } from '@deepseek-ai/cordis'
@@ -8,7 +9,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkbenchDisplayRequest, WorkbenchDisplayState, WorkbenchId, WorkbenchDocument, WorkbenchInstanceId } from '../../types.ts'
-import type { WorkbenchClientContext, WorkbenchObjectLocation } from '../../contracts.ts'
+import type { WorkbenchClientContext, WorkbenchNavigation, WorkbenchObjectLocation } from '../../contracts.ts'
 import type { WorkbenchObjectId } from '../../workbench-reference.ts'
 import { resolveWorkbenchProtocol } from '../../workbench-protocol.ts'
 import type { ActveroWorkbench, ActveroWorkbenchRegistry } from '../../contracts.ts'
@@ -20,7 +21,7 @@ import checklistReviewPreview from '../assets/project-checklist-review.png'
 import checklistCompletedPreview from '../assets/project-checklist-completed.png'
 import checklistDarkPreview from '../assets/project-checklist-dark.png'
 import { Manager } from './Manager.tsx'
-import { OpenWorkbench, BusinessContent, WorkbenchChat, WorkbenchUtilities, type ConversationWorkbenchActions } from './RuntimeView.tsx'
+import { OpenWorkbench, WorkbenchSidebar, BusinessContent, WorkbenchChat, WorkbenchUtilities, type ConversationWorkbenchActions } from './RuntimeView.tsx'
 import { connectWorkbenchDisplay, waitForWorkbenchView } from './presentation.ts'
 import { WorkbenchClientRuntime } from './runtime.ts'
 import { workbenchResource } from './resource.ts'
@@ -114,6 +115,10 @@ export interface WorkbenchAction extends Omit<ReturnType<typeof createWorkbenchM
    * @returns Completion after clipboard success or a transient failure report.
    */
   copyDevelopmentInstructions(): Promise<void>
+  /** Limit object selection tracking to this mounted business view.
+   * @param node Workbench body, or null after unmount.
+   */
+  setBusinessBody(node: HTMLElement | null): void
   selectCatalogSource(source: WorkbenchView['catalogSource']): void
   open(id: string): void
   restartAndOpen(): Promise<void>
@@ -253,6 +258,7 @@ export async function registerWorkbenches(ctx: Context): Promise<void> {
   let preparation = 0
   let linkedSession: SessionId | null = null
   let displaying = new AbortController()
+  const businessBody = createSnapshotStore<HTMLElement | null>(null)
   const observedObjects = new Set<string>()
   let observedPanel = ctx.layout.panelInfo.getSnapshot().activePanelId
   const selectPanel = (panel: MainPanelId | null) => {
@@ -415,10 +421,43 @@ export async function registerWorkbenches(ctx: Context): Promise<void> {
       throw error
     }
   }
+  const sidebars = new Set<string>()
+  const navigationProviders = new Map<string, { token: symbol; routes: WorkbenchNavigation<unknown> }>()
   const settings = new Set<string>()
   const objectNavigation = new Map<string, NonNullable<Parameters<ActveroWorkbenchRegistry['register']>[2]>['referenceOpenLabel']>()
   const conversationTargets = new Map<string, NonNullable<Parameters<ActveroWorkbenchRegistry['register']>[2]>['conversationTarget']>()
   const settingsId = (id: string) => `actvero.workbench:${id}`
+  async function openObject(target: WorkbenchObjectLocation, caller?: AbortSignal) {
+    const captured = { ...target }
+    const entry = view.entries.find(item => item.id === captured.workbenchId)
+    if (!objectNavigation.has(captured.workbenchId)) throw new RemoteError('workbench/object', 'Workbench object navigation is unavailable', { status: 'unavailable' })
+    displaying.abort()
+    displaying = new AbortController()
+    const lifetime = caller ? AbortSignal.any([displaying.signal, caller]) : displaying.signal
+    const signal = AbortSignal.any([ctx.layout.beginNavigation(), lifetime])
+    const document = await ctx.remote.actveroWorkbench.read({ instanceId: captured.instanceId })
+    if (!document.ok) throw document.error
+    if (document.value.id !== captured.workbenchId) {
+      throw new RemoteError('workbench/object', 'Object belongs to another workbench', { status: 'mismatch' })
+    }
+    const object = await ctx.remote.actveroWorkbench.inspectObject({
+      instanceId: captured.instanceId, objectId: captured.objectId,
+    }, signal)
+    if (!object.ok) throw object.error
+    signal.throwIfAborted()
+    if (!entry || !view.entries.includes(entry)) throw new RemoteError('workbench/object', 'Workbench was unloaded', { status: 'unavailable' })
+    await load(captured.workbenchId, captured.instanceId, signal)
+    signal.throwIfAborted()
+    if (!view.entries.includes(entry)) throw new RemoteError('workbench/object', 'Workbench was unloaded', { status: 'unavailable' })
+    update({ location: captured })
+    selectPanel(businessPanel)
+    const mounted = AbortSignal.any([ctx.layout.beginNavigation(), lifetime])
+    await waitForWorkbenchView(() => {
+      const state = snapshot()
+      return state.instanceId === captured.instanceId && state.mode === 'business'
+        && (!observedObjects.has(captured.workbenchId) || state.object?.id === captured.objectId) ? state : null
+    }, mounted)
+  }
   const registry: ActveroWorkbenchRegistry = {
     catalogIdentity: id => workbenchCatalogIdentity(view, id, text => ctx.locale.resolveText(text)),
     subscribeCatalog(listener) {
@@ -438,36 +477,7 @@ export async function registerWorkbenches(ctx: Context): Promise<void> {
       await ctx.sessions.refresh()
       return result.value.sessionId
     },
-    async openObject(target) {
-      const captured = { ...target }
-      const entry = view.entries.find(item => item.id === captured.workbenchId)
-      if (!objectNavigation.has(captured.workbenchId)) throw new RemoteError('workbench/object', 'Workbench object navigation is unavailable', { status: 'unavailable' })
-      displaying.abort()
-      displaying = new AbortController()
-      const signal = AbortSignal.any([ctx.layout.beginNavigation(), displaying.signal])
-      const document = await ctx.remote.actveroWorkbench.read({ instanceId: captured.instanceId })
-      if (!document.ok) throw document.error
-      if (document.value.id !== captured.workbenchId) {
-        throw new RemoteError('workbench/object', 'Object belongs to another workbench', { status: 'mismatch' })
-      }
-      const object = await ctx.remote.actveroWorkbench.inspectObject({
-        instanceId: captured.instanceId, objectId: captured.objectId,
-      }, signal)
-      if (!object.ok) throw object.error
-      signal.throwIfAborted()
-      if (!entry || !view.entries.includes(entry)) throw new RemoteError('workbench/object', 'Workbench was unloaded', { status: 'unavailable' })
-      await load(captured.workbenchId, captured.instanceId, signal)
-      signal.throwIfAborted()
-      if (!view.entries.includes(entry)) throw new RemoteError('workbench/object', 'Workbench was unloaded', { status: 'unavailable' })
-      update({ location: captured })
-      selectPanel(businessPanel)
-      const mounted = AbortSignal.any([ctx.layout.beginNavigation(), displaying.signal])
-      await waitForWorkbenchView(() => {
-        const state = snapshot()
-        return state.instanceId === captured.instanceId && state.mode === 'business'
-          && (!observedObjects.has(captured.workbenchId) || state.object?.id === captured.objectId) ? state : null
-      }, mounted)
-    },
+    openObject,
     openSettings(id) {
       const navigation = ctx.get('settingsNavigation')
       if (!settings.has(id) || !navigation) throw new Error(`Workbench settings unavailable: ${id}`)
@@ -482,6 +492,18 @@ export async function registerWorkbenches(ctx: Context): Promise<void> {
       if (view.entries.some(item => item.id === id)) throw new Error(`Duplicate Actvero workbench: ${id}`)
       const entry = { ...descriptor }
       return ctx.effect(function* () {
+        if (options?.navigation) {
+          navigationProviders.set(id, { token: Symbol(id), routes: options.navigation })
+          yield () => { navigationProviders.delete(id) }
+        }
+        if (options?.sidebar) {
+          const sidebar = options.sidebar
+          sidebars.add(id)
+          yield () => { sidebars.delete(id) }
+          yield ctx.slots.inject('actvero.workbench.sidebar', () => ctx.slots.register({
+            name: 'actvero.workbench.sidebar', key: entry.id, locale: options.locale, store: options.store,
+          }, sidebar))
+        }
         if (options?.conversationTarget) {
           conversationTargets.set(id, options.conversationTarget)
           yield () => { conversationTargets.delete(id) }
@@ -553,6 +575,7 @@ export async function registerWorkbenches(ctx: Context): Promise<void> {
     selectPanel(businessPanel)
   }
   const action: WorkbenchAction = {
+    setBusinessBody: businessBody.set,
     async removeWithData(id, version) {
       await maintain(id, async () => {
         try {
@@ -943,7 +966,49 @@ export async function registerWorkbenches(ctx: Context): Promise<void> {
     openObject: target => registry.openObject(target),
     openLabel: target => objectNavigation.get(target.workbenchId)?.(target.objectId),
   })
-  registerWindowHistory(ctx, source, managerPanel, businessPanel, action)
+  registerWindowHistory(ctx, {
+    view: source, managerPanel, businessPanel, action, snapshot, businessBody, providers: navigationProviders,
+    observes: id => observedObjects.has(id) && objectNavigation.has(id), openObject,
+    async restore(id, instanceId, caller) {
+      displaying.abort()
+      displaying = new AbortController()
+      const signal = AbortSignal.any([caller, displaying.signal])
+      const current = ctx.layout.panelInfo.getSnapshot().activePanelId === businessPanel && view.opened === id
+        && (view.instance?.instanceId ?? null) === instanceId && !view.openError && !view.accessError
+      if (!current) {
+        linkedSession = null
+        await load(id, instanceId ?? undefined, signal)
+        signal.throwIfAborted()
+        if (view.accessError || !view.entries.some(entry => entry.id === id)) throw new Error('Workbench unavailable')
+        selectPanel(businessPanel)
+        await waitForWorkbenchView(() => {
+          const state = snapshot()
+          return state.mode === 'business' && state.id === id && state.instanceId === instanceId ? state : null
+        }, signal)
+        action.restoreChat()
+      }
+      return signal
+    },
+  })
+  ctx.slots.inject('sidebar.secondary', function* () {
+    let remove: (() => void) | undefined
+    const sync = () => {
+      const { opened, entries } = view
+      const enabled = opened && sidebars.has(opened) && entries.some(entry => entry.id === opened)
+      if (enabled) {
+        remove ??= ctx.slots.register({
+          name: 'sidebar.secondary', key: businessPanel, inject,
+          children: { 'actvero.workbench.sidebar': { kind: 'keyed', scope: 'root' } },
+        }, WorkbenchSidebar)
+      } else {
+        remove?.()
+        remove = undefined
+      }
+    }
+    yield () => remove?.()
+    yield source.subscribe(sync)
+    sync()
+  })
   ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
     name: 'sidebar.panellist', id: managerPanel, order: -20, label: () => t('title'),
   }, WorkbenchIcon))
