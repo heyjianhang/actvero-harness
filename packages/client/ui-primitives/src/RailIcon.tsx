@@ -8,7 +8,7 @@ const icons = {
 }
 
 /**
- * The button owns the accessible name and triggers motion on hover or keyboard focus.
+ * The button owns the accessible name and triggers each icon's native Kineticons timing on hover or keyboard focus.
  * @param props - Destination in the fixed navigation column.
  * @returns The decorative outline at the rail's shared size and weight.
  */
