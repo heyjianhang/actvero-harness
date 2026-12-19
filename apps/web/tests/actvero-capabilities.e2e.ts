@@ -1,5 +1,6 @@
 import { connectFreshWorkspaceZh, writeComposerDraft } from './support.ts'
 /** Real shipped Host and browser, with public display fixtures only; no credentials or model calls. */
+import { Skills } from '@actvero/dsh-skills/main'
 import { randomUUID } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -12,6 +13,9 @@ import { DesktopProjectManager } from '../../desktop/src/project-manager.ts'
 import { resolveDesktopPaths } from '../../desktop/src/paths.ts'
 import { DESKTOP_HOST_PROTOCOL_VERSION } from '../../desktop/src/host-protocol.ts'
 import { prepareDevelopmentProject } from '../../desktop/scripts/development-project.ts'
+
+/** Playwright exposes this function in the page before installing the display fixtures. */
+declare function applicationRequest(action: string, input: Record<string, unknown>): Promise<unknown>
 
 /** Renderer-only display fixtures, isolated from Main, grants and upstream calls. */
 function installDisplayFixtures(): void {
@@ -38,7 +42,7 @@ function installDisplayFixtures(): void {
     current_version: version,
   }
   const connector = {
-    id: 'fixture-connector',
+    id: '91c5b09d-b300-4102-9d18-8a65c4ed466b',
     name: 'fixture-connector',
     display_name: 'Fixture connector',
     description: 'Tools, prompts and resources',
@@ -97,7 +101,7 @@ function installDisplayFixtures(): void {
     added: rows.map(r => r.id),
     enabled: optionalOn ? rows.map(r => r.id) : [connector.id],
     ready: [connector.id],
-    rows,
+    rows: rows.map(row => ({ ...row, scope: 'local' })),
   })
   window.addEventListener('actvero-fixture-refresh', () => {
     delay = true
@@ -138,7 +142,10 @@ function installDisplayFixtures(): void {
     },
     actveroSkills: {
       subscribe: () => () => {},
-      request: async (action: string) => {
+      request: async (action: string, input?: Record<string, unknown>) => {
+        if (action.startsWith('application') || String(input?.id).startsWith('local-')) {
+          return applicationRequest(action, input ?? {})
+        }
         if (action === 'uninstall') return rejectRemoval('skillRemovals')
         if (action === 'state')
           return {
@@ -162,6 +169,10 @@ function installDisplayFixtures(): void {
         }
       },
       request: async (action: string, input?: Record<string, unknown>) => {
+        if (action === 'applicationDetail') return { skills: [], servers: [{
+          name: connector.display_name, transport: 'http', status: 'connected',
+          tools: [{ name: 'read_notes', description: 'Read meeting notes' }], resources: 1,
+        }] }
         if (action === 'localRemove') return rejectRemoval('connectorRemovals')
         if (action === 'state') {
           if (input?.sessionId) Object.assign(window, { actveroFixtureSessionId: input.sessionId })
@@ -287,6 +298,7 @@ function version(path: string): string {
 describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))('ACTVERO capability browser', () => {
   it.each([
     { name: 'animates the fixed rail and opens platform catalogs and settings directly', scenario: 'rail' },
+    { name: 'installs applications, restores history and prepares editable app drafts', scenario: 'apps' },
     { name: 'offers expert creation choices before prefilling a request', scenario: 'create' },
     { name: 'loads managers, retains data on failed refresh and fits official selectors', scenario: 'catalog' },
   ])('$name', async ({ scenario }) => {
@@ -316,6 +328,11 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
     try {
       for (const name of Object.keys(process.env))
         if (/KEY|TOKEN|SECRET|PASSWORD/u.test(name)) vi.stubEnv(name, undefined)
+      const apps = new Skills({
+        root: join(root, 'apps'), identity: () => undefined,
+        issue: async () => { throw new Error('unexpected network login') },
+        changed: () => { host?.sendCapabilityMessage({ type: 'actvero:skills:changed' }) }, syncHost: async () => {},
+      })
       const home = join(root, 'home')
       mkdirSync(home)
       for (const [name, base] of [
@@ -375,6 +392,14 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
           undefined,
           undefined,
           (message) => {
+            if (message.type === 'actvero:llm:request') {
+              host?.sendCapabilityMessage({ type: 'actvero:llm:result', id: message.id, error: 'platform_model_unavailable' })
+              return
+            }
+            if (message.type === 'actvero:workbench:request' && message.action === 'models') {
+              host?.sendCapabilityMessage({ type: 'actvero:workbench:result', id: message.id, value: [] })
+              return
+            }
             if (message.type === 'actvero:experts:controlled') {
               const p = controls.get(message.id)
               if (p) {
@@ -402,6 +427,11 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
               })
               return
             }
+            if (scenario === 'apps' && message.type === 'actvero:skills:request') {
+              const result = message.action === 'list' ? apps.hostList() : apps.hostGet(String(message.input.id), String(message.input.versionId))
+              void result.then(value => host?.sendCapabilityMessage({ type: 'actvero:skills:result', id: message.id, value }))
+              return
+            }
             if (message.type === 'actvero:mcp:request' || message.type === 'actvero:skills:request')
               host?.sendCapabilityMessage({
                 type: message.type === 'actvero:mcp:request' ? 'actvero:mcp:result' : 'actvero:skills:result',
@@ -420,6 +450,7 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
           locale: scenario === 'catalog' ? 'en-US' : 'zh-CN',
           viewport: { width: 1440, height: 1000 },
         })
+        await context.exposeFunction('applicationRequest', (action: string, input: Record<string, unknown>) => apps.dispatch(action, input))
         await context.addInitScript(installDisplayFixtures)
         const page = await context.newPage(),
           errors: string[] = [], messages: string[] = []
@@ -429,8 +460,112 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
         try {
           await page.goto(ready.url)
           const setup = page.getByRole('dialog', { name: /工作区做什么|workspace for/i })
-          await setup.getByRole('button', { name: /跳过设置|Skip setup/i }).click()
+          await setup.getByRole('button', { name: /跳过设置|Skip setup/i }).press('Enter')
           await setup.waitFor({ state: 'hidden' })
+          if (scenario === 'apps') {
+            await page.locator('[data-navigation-column]').getByRole('button', { name: '市场', exact: true }).waitFor()
+            const input = page.locator('[data-composer-input]')
+            await page.locator('[data-expert-badge]').waitFor()
+            await input.and(page.locator('[contenteditable="true"]')).click()
+            await page.keyboard.insertText('原有草稿')
+            await expect.poll(() => input.textContent()).toBe('原有草稿')
+            const market = page.locator('[data-navigation-column]').getByRole('button', { name: '市场', exact: true })
+            await market.click()
+            const sections = page.getByRole('navigation', { name: '市场' })
+            const search = page.getByRole('searchbox', { name: '搜索应用' })
+            await search.fill('待办')
+            const row = page.getByRole('article', { name: '会议纪要' })
+            await row.getByRole('button', { name: '会议纪要' }).hover()
+            const wave = row.locator('svg.ki-mic [data-p="wave-l"]')
+            await expect.poll(() => wave.evaluate(el => getComputedStyle(el).opacity)).toBe('1')
+            expect(await page.getByRole('article', { name: '文档审阅' }).count()).toBe(0)
+            await row.getByRole('button', { name: '接入' }).press('Enter')
+            const mine = sections.getByRole('button', { name: '会议纪要' })
+            await mine.waitFor()
+            expect((await apps.hostList()).map(app => app.name)).toEqual(['actvero-app-minutes'])
+            await mine.click()
+            const examples = page.getByRole('region', { name: '试试这些用法' })
+            await examples.waitFor()
+            const skills = page.getByRole('region', { name: '技能', exact: true })
+            await skills.getByText('SKILL.md').waitFor()
+            await page.getByText('此应用无需连接 MCP 服务。').waitFor()
+            await skills.locator('summary').press('Enter')
+            expect(await skills.locator('pre').innerText()).toContain('disable-model-invocation: true')
+            await skills.locator('summary').click()
+            await page.screenshot({ path: join(repository, '.artifacts/market-app-detail.png') })
+            const history = page.locator('[data-window-history]')
+            await history.getByRole('button', { name: /返回/ }).click()
+            expect(await search.inputValue()).toBe('待办')
+            await history.getByRole('button', { name: /前进/ }).click()
+            await examples.waitFor()
+            await skills.getByText('SKILL.md').waitFor()
+            await page.emulateMedia({ colorScheme: 'dark' })
+            await page.screenshot({ path: join(repository, '.artifacts/market-app-detail-dark.png') })
+            await examples.getByRole('button').first().press('Enter')
+            const chip = input.locator('[data-composer-chip="actvero.application"]')
+            await chip.waitFor()
+            await expect.poll(() => input.evaluate(el => el === document.activeElement)).toBe(true)
+            expect(await input.textContent()).toContain('原有草稿')
+            expect(await input.textContent()).toContain('把这份会议记录整理成决议和待办清单。')
+            await page.getByRole('button', { name: '添加文件或调用指令', exact: true }).click()
+            await page.getByRole('option', { name: /^应用(?:\s|$)/ }).click()
+            await page.getByRole('option', { name: /Fixture connector/ }).click()
+            await expect.poll(() => chip.count()).toBe(2)
+            await input.press('End')
+            await page.keyboard.insertText(' @会议')
+            await page.getByRole('option', { name: /会议纪要/ }).waitFor()
+            await page.keyboard.press('Enter')
+            await expect.poll(() => chip.count()).toBe(3)
+            await market.click()
+            await sections.getByRole('button', { name: 'Fixture connector' }).click()
+            const services = page.getByRole('region', { name: 'MCP 服务' })
+            await services.locator('summary').click()
+            await services.getByText('read_notes').waitFor()
+            await services.getByText('Read meeting notes').waitFor()
+            await page.screenshot({ path: join(repository, '.artifacts/market-app-service-dark.png') })
+            await mine.click()
+            await services.getByText('关联 MCP 服务', { exact: true }).click()
+            await services.getByRole('button', { name: 'Fixture connector' }).click()
+            await services.getByRole('button', { name: '解除关联' }).waitFor()
+            await services.locator('summary').click()
+            await services.getByText('read_notes').waitFor()
+            await skills.getByText('SKILL.md').waitFor()
+            await skills.locator('summary svg.ki-book-open').waitFor()
+            await services.locator('svg.ki-plug').waitFor()
+            await page.mouse.move(0, 0)
+            await page.screenshot({ path: join(repository, '.artifacts/market-app-combined.png') })
+            await page.getByRole('button', { name: '在对话中使用' }).click()
+            const confirm = page.getByRole('dialog', { name: '会议纪要' })
+            await confirm.getByText('Fixture connector').waitFor()
+            await confirm.getByRole('button', { name: '在本对话中启用并使用' }).click()
+            await expect.poll(() => chip.count()).toBe(4)
+            await market.click()
+            await mine.click()
+            await services.getByRole('button', { name: '解除关联' }).click()
+            await services.getByText('此应用无需连接 MCP 服务。').waitFor()
+            await page.getByRole('button', { name: '停用', exact: true }).click()
+            await page.getByRole('button', { name: '启用', exact: true }).waitFor()
+            expect(await apps.hostList()).toEqual([])
+            await page.getByRole('button', { name: '启用', exact: true }).click()
+            await page.getByRole('button', { name: '在对话中使用' }).waitFor()
+            await page.getByRole('button', { name: '移除应用' }).click()
+            await page.getByRole('dialog').getByRole('button', { name: '移除应用' }).click()
+            await mine.waitFor({ state: 'hidden' })
+            await sections.getByRole('button', { name: '应用', exact: true }).click()
+            await page.getByRole('button', { name: '添加自定义项' }).click()
+            const form = page.getByRole('dialog', { name: '添加 MCP' })
+            await form.getByText('本地进程 · stdio', { exact: true }).click()
+            await form.getByText('启动命令', { exact: true }).waitFor()
+            await page.keyboard.press('Escape')
+            await form.waitFor({ state: 'hidden' })
+            await page.setViewportSize({ width: 390, height: 844 })
+            await row.waitFor()
+            await expect.poll(() => row.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+            await page.screenshot({ path: join(repository, '.artifacts/market-apps-mobile.png') })
+            expect(errors).toEqual([])
+            expect(messages.filter(message => message.includes('did not activate'))).toEqual([])
+            return
+          }
           if (scenario === 'rail') {
             const column = page.locator('[data-navigation-column]')
             const settings = column.getByRole('button', { name: '设置', exact: true })
@@ -452,12 +587,25 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             await market.click()
             const sections = page.getByRole('navigation', { name: '市场', exact: true })
             await sections.waitFor()
-            for (const [label, item] of [['专家', 'Fixture expert'], ['技能', 'Fixture skill'], ['连接器', 'Fixture connector']] as const) {
-              await sections.getByRole('button', { name: label, exact: true }).click()
-              await page.getByRole('heading', { name: label, exact: true }).waitFor()
-              await page.getByText(item, { exact: true }).first().waitFor()
-              expect(await page.getByRole('button', { name: /^(创建专家|添加技能|自定义 MCP)$/ }).count()).toBe(0)
-            }
+            await page.getByRole('article', { name: '会议纪要' }).waitFor()
+            const appsTab = sections.getByRole('button', { name: '应用', exact: true })
+            await appsTab.hover()
+            const tile = appsTab.locator('.ki-layout-grid [data-p="p1"]')
+            const timing = () => tile.evaluate((el) => {
+              const { animationDuration, animationDelay } = getComputedStyle(el)
+              return [animationDuration, animationDelay]
+            })
+            expect(await timing()).toEqual(['0.45s', '0.06s'])
+            await sections.getByRole('button', { name: '工作台', exact: true }).locator('svg.ki-grid-2x2-plus').waitFor()
+            await page.emulateMedia({ reducedMotion: 'reduce' })
+            expect(await timing()).toEqual(['0s', '0s'])
+            await page.emulateMedia({ reducedMotion: 'no-preference' })
+            await sections.getByRole('button', { name: '技能', exact: true }).click()
+            await page.getByRole('heading', { name: '技能', exact: true }).waitFor()
+            await page.getByText('Fixture skill', { exact: true }).first().waitFor()
+            expect(await page.getByRole('button', { name: '添加技能', exact: true }).count()).toBe(0)
+            await sections.getByRole('button', { name: '应用', exact: true }).click()
+            await page.getByRole('article', { name: 'Fixture connector' }).waitFor()
             await settings.hover()
             await page.getByRole('tooltip').filter({ hasText: '设置' }).waitFor()
             await expect.poll(rotation).not.toBe('none')
@@ -485,9 +633,9 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             await page.setViewportSize({ width: 390, height: 844 })
             await sections.waitFor({ state: 'hidden' })
             await page.locator('[data-navigation-toolbar] [aria-controls="sidebar-module"]').click()
-            await sections.getByRole('button', { name: '专家', exact: true }).click()
+            await sections.getByRole('button', { name: '技能', exact: true }).click()
             await sections.waitFor({ state: 'hidden' })
-            await page.getByRole('heading', { name: '专家', exact: true }).waitFor()
+            await page.getByRole('heading', { name: '技能', exact: true }).waitFor()
             expect(errors).toEqual([])
             expect(messages.filter(message => message.includes('did not activate'))).toEqual([])
             return

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { Connectors } from '../src/main.ts'
@@ -127,6 +128,10 @@ function fixture() {
 test('full primary capability discovery and calls use resource-specific POST without SSE GET', async () => {
   const f = fixture()
   const inventory = await f.service.add(id)
+  const before = f.requests.filter(row => row.rpc).length
+  const details = await f.service.dispatch('applicationDetail', { id }) as { servers: { tools: { name: string }[] }[] }
+  assert.equal(details.servers[0]!.tools[0]!.name, 'echo')
+  assert.equal(f.requests.filter(row => row.rpc).length, before)
   assert.equal(inventory.tools.length, 1)
   assert.equal(inventory.prompts.length, 1)
   assert.equal(inventory.resources.length, 1)
@@ -246,4 +251,29 @@ test('unchanged capability refresh preserves registered tools; removal still inv
   await assert.rejects(f.service.call(id, 'session-a', 'resources/read', {
     uri: 'fixture://doc',
   }), /connector_not_enabled/)
+})
+
+test('stdio app details expose discovered tools without secrets and drop the inventory on disable', async () => {
+  let persisted: unknown
+  const main = new Connectors({
+    identity: () => undefined, issue: async () => { throw new Error('must not issue') },
+    load: async () => [], save: async () => {}, openExternal: async () => {}, changed: () => {},
+    local: { load: async () => persisted, save: async (v) => { persisted = v }, openExternal: async () => {} },
+  })
+  const stdio = {
+    name: 'Acceptance', transport: 'stdio', command: process.execPath,
+    args: [fileURLToPath(new URL('./mcp-fixture.mjs', import.meta.url)), '--stdio'], env: { ACCEPTANCE_LABEL: 'local-secret-value' },
+  }
+  try {
+    const row = await main.dispatch('localSave', { config: stdio }) as { id: string }
+    assert.deepEqual(await main.dispatch('applicationDetail', { id: row.id }), {
+      skills: [], servers: [{ name: stdio.name, transport: 'stdio', status: 'connected',
+        tools: [{ name: 'echo', description: 'Echo acceptance input' }], prompts: 1, resources: 1, templates: 1 }],
+    })
+    await main.local!.enable(row.id, false)
+    const disabled = await main.dispatch('applicationDetail', { id: row.id }) as { servers: { status: string; tools?: object[] }[] }
+    assert.equal(disabled.servers[0]!.status, 'disabled')
+    assert.equal(disabled.servers[0]!.tools, undefined)
+    assert.deepEqual((await main.state('signed-out')).ready, [])
+  } finally { await main.dispose() }
 })

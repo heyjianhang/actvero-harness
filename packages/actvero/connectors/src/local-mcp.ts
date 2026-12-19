@@ -227,6 +227,18 @@ export class LocalConnectors {
       },
     }
   }
+  /** Inspect the current discovery result without starting a process or opening a connection.
+   * @param id Installed device-local connector.
+   * @returns Main-only inventory and status, without the server configuration.
+   */
+  async applicationInventory(id: string) {
+    const row = await this.record(id)
+    return {
+      name: row.config.name, transport: row.config.transport,
+      status: this.states.get(id)?.status ?? (row.enabled ? 'connecting' : 'disabled'),
+      inventory: this.live.get(id)?.inventory,
+    }
+  }
   /**
    * Read credentials for trusted Main-process integrations only.
    * @param id - Saved local connector identifier.

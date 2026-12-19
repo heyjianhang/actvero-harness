@@ -1,5 +1,6 @@
 import type { InstalledSkillDefinition } from './contracts.ts'
 import type { SkillDefinition } from '@deepseek-ai/dsh-skill'
+import { applicationDetail, applications, installApplication } from './applications.ts'
 import { LocalSkills } from './local.ts'
 import { mkdir, readFile, writeFile, rename, rm, lstat, readdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -767,6 +768,22 @@ export class Skills {
       return (value ?? '') as string
     }
     switch (action) {
+      case 'applications':
+        return applications(this.local, text('language'), digest(this.options.identity()?.key ?? ''))
+      case 'applicationLink': {
+        const scope = digest(this.options.identity()?.key ?? '')
+        if (text('scope') !== scope || typeof input.serviceId !== 'string') return fail('invalid_input')
+        const rows = await applications(this.local, 'en', scope)
+        const item = rows.find(row => row.id === text('id'))?.installation
+        if (!item || item.versionId !== text('versionId') || scope !== digest(this.options.identity()?.key ?? '')) {
+          return fail('invalid_input')
+        }
+        return this.local.linkApplication(item.id, item.versionId, scope, text('serviceId'))
+      }
+      case 'applicationDetail':
+        return applicationDetail(text('id'))
+      case 'applicationInstall':
+        return installApplication(this.local, text('id'))
       case 'openLink': {
         let url: URL
         try {

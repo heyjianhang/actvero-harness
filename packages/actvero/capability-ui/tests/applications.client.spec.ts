@@ -1,0 +1,99 @@
+// @vitest-environment jsdom
+/** App references validate the release and per-conversation access when sending. */
+import { Context } from '@deepseek-ai/cordis'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
+import type {} from '@actvero/dsh-skills/contracts'
+import type {} from '@actvero/dsh-connectors/contracts'
+import { expect, it, onTestFinished } from 'vitest'
+import { createDirectory } from '../src/client/application-directory.ts'
+import { applicationSource } from '../src/client/application-input.ts'
+
+function setup() {
+  const ctx = new Context()
+  const actions: string[] = []
+  const installation = { id: 'local-1', enabled: true, versionId: 'first', scope: 'profile', serviceId: '' }
+  const connection = { id: 'server', scope: 'account-1', name: 'Odoo', description: 'Orders', required: false }
+  const selection = { enabled: ['server'], ready: ['server'], rows: [connection] }
+  const subscription = new Set<() => void>()
+  const subscribe = (fn: () => void) => { subscription.add(fn); return () => { subscription.delete(fn) } }
+  const invalidate = () => { for (const fn of subscription) fn() }
+  window.actveroSkills = { subscribe, request: async (action) => {
+    actions.push(action)
+    return [{ id: 'minutes', name: 'Meeting notes', skill: 'actvero-app-minutes', installation }]
+  } }
+  window.actveroConnectors = { subscribe, request: async (action) => {
+    actions.push(action)
+    return selection
+  } }
+  onTestFinished(async () => {
+    delete window.actveroSkills
+    delete window.actveroConnectors
+    await ctx.fiber.dispose()
+  })
+  ctx.provide('locale', { bind: () => (key: string) => key, getSnapshot: () => ({ active: 'en' }) } as never)
+  ctx.provide('sessions', {
+    subagentAddress: () => undefined,
+    using: async (_id: string, _options: object, operation: () => Promise<unknown>) => operation(),
+  } as never)
+  const skill = { name: 'actvero-app-minutes', modelInvocable: false }
+  ctx.provide('remote', { skills: { list: async () => ({ ok: true, value: { skills: [skill] } }) } } as never)
+  const directory = createDirectory(ctx, () => {})
+  const source = applicationSource(ctx, directory)
+  const session = { sessionId: SessionId('chat') }
+  const signal = new AbortController().signal
+  const candidates = (query: string) => source.candidates(session, { query, position: 'inline', signal, drilled: false })
+  return { installation, selection, connection, actions, candidates, invalidate, skill,
+    serialize: (ref: string) => source.codec!.serialize(ref, signal) }
+}
+
+it('resolves an @app to an explicit skill only while the same installation is enabled and available', async () => {
+  const f = setup()
+  const [app] = await f.candidates('meeting')
+  expect(app!.name).toBe('Meeting notes')
+  expect(await f.serialize(app!.value!)).toMatchInlineSnapshot('" /actvero-app-minutes "')
+  f.skill.modelInvocable = true
+  await expect(f.serialize(app!.value!)).rejects.toThrow('appInvalid')
+  f.skill.modelInvocable = false
+  f.installation.enabled = false
+  await expect(f.serialize(app!.value!)).rejects.toThrow('appInvalid')
+  f.installation.enabled = true
+  f.installation.versionId = 'replacement'
+  await expect(f.serialize(app!.value!)).rejects.toThrow('appInvalid')
+  await expect(f.serialize('broken')).rejects.toThrow('appInvalid')
+})
+
+it('shares suggestions across keystrokes and never selects a disconnected or cross-account server', async () => {
+  const f = setup()
+  const [app] = await f.candidates('od')
+  expect(await f.candidates('Odoo')).toEqual([app])
+  expect(f.actions).toEqual(['applications', 'state'])
+  expect(await f.serialize(app!.value!)).toBe('@Odoo')
+  f.connection.scope = 'account-2'
+  await expect(f.serialize(app!.value!)).rejects.toThrow('appInvalid')
+  f.connection.scope = 'account-1'
+  f.selection.ready = []
+  f.invalidate()
+  expect(await f.candidates('Odoo')).toEqual([])
+  await expect(f.serialize(app!.value!)).rejects.toThrow('appInvalid')
+  f.selection.ready = ['server']
+  f.selection.enabled = []
+  await expect(f.serialize(app!.value!)).rejects.toThrow('appInvalid')
+  expect(f.actions).not.toContain('select')
+})
+
+it('uses a linked app only while the same account and conversation still provide its MCP server', async () => {
+  const f = setup()
+  f.installation.serviceId = f.connection.id
+  const [app] = await f.candidates('meeting')
+  expect(await f.serialize(app!.value!)).toMatchInlineSnapshot('" /actvero-app-minutes @Odoo "')
+  f.installation.scope = 'another-profile'
+  await expect(f.serialize(app!.value!)).rejects.toThrow('appInvalid')
+  f.installation.scope = 'profile'
+  f.selection.enabled = []
+  f.invalidate()
+  expect(await f.candidates('meeting')).toEqual([])
+  await expect(f.serialize(app!.value!)).rejects.toThrow('appInvalid')
+  f.installation.serviceId = ''
+  await expect(f.serialize(app!.value!)).rejects.toThrow('appInvalid')
+  expect(f.actions).not.toContain('select')
+})

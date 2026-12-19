@@ -10,7 +10,7 @@ import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { PropsRuntime, PropsRenderFactories, PropsHooks, FactoryComponentPropsOf } from '@deepseek-ai/dsh-client-ui-slots'
 import { useCallback,useState } from 'react'
 import { RailIcon,Toast,IconWarningOutlineRegular,Button,IconChevronLeftOutlineMedium,IconAgentPresetOutlineMedium,IconSkillOutlineMedium,IconSkillOutlineRegular,IconLinkOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { CapabilityTab,CapabilityBackNavigation } from '../contracts.ts'
+import type { CapabilityTab,CapabilityBackNavigation,ConnectionDialog } from '../contracts.ts'
 import styles from './hub.module.css'
 declare module '@deepseek-ai/dsh-client-ui-slots'{interface LocaleNamespaceMap{ 'actvero.hub':keyof typeof zh }}
 function HomeIcon() {
@@ -41,6 +41,7 @@ class Hub {
 }
 type CatalogPage = {
   selected: CapabilityTab | 'workbenches'
+  connectionDialog?: ConnectionDialog
   open?: (tab: CapabilityTab) => void
   notify(text: string, tone?: 'success'): void
 }
@@ -62,16 +63,16 @@ function Panel({ renderFactorySlot, useSelected, open, notify }: PropsRenderFact
   return renderFactorySlot('actvero.catalog.page', { selected: useSelected(value => value), open, notify })
 }
 
-function Catalog({ renderSlot, t, selected, open, notify }: FactoryComponentPropsOf<'actvero.catalog.page'>) {
+function Catalog({ renderSlot, t, selected, open, notify, connectionDialog }: FactoryComponentPropsOf<'actvero.catalog.page'>) {
   const [navigation,setNavigation]=useState<(CapabilityBackNavigation&{ tab:CatalogPage['selected'] })>()
   const setBackNavigation = useCallback((value: CapabilityBackNavigation | undefined) =>
     setNavigation(current => value ? { ...value, tab: selected } : current?.tab === selected ? undefined : current), [selected])
   const back=navigation?.tab===selected?navigation:undefined
   const tabIds=['experts','skills','connectors'] as const
-  const content = renderSlot('actvero.capability.content', { setBackNavigation, notify, market: !open }, {
+  const content = renderSlot('actvero.capability.content', { setBackNavigation, notify, market: !open, connectionDialog }, {
     entryKey: selected, fallback: <div className={styles.empty}>{t('upcoming')}</div>,
   })
-  if (selected === 'workbenches') return content
+  if (selected === 'workbenches' || connectionDialog) return content
   return <section className={styles.page}>
     <div className={styles.navigation}>{back?<Button autoFocus id="capability-back" className={styles.back} variant="ghost" onClick={back.onBack}><IconChevronLeftOutlineMedium/>{back.label}</Button>:!open ? <h1 className={styles.heading} id="market-heading">{t(selected)}</h1> : <div className={styles.tabs} role="tablist" aria-label={t('hub')}>
       {tabIds.map((tab,i)=>{const Icon=tab==='experts'?IconAgentPresetOutlineMedium:tab==='skills'?IconSkillOutlineMedium:IconLinkOutlineMedium

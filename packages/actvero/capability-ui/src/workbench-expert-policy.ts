@@ -11,8 +11,9 @@ export interface ExpertSelectionPolicy {
   selection(agent: Agent): Promise<ConversationExpertSelection | null>
   /** Resolve configured connector intent for a conversation.
    * @param agent Conversation requesting tools.
+   * @param onApplication Receives display names from this same lookup when building the tool catalog.
    * @returns Allowed connector IDs, or undefined when no expert restricts the default view.
    */
-  connectors(agent: Agent): Promise<readonly string[] | undefined>
+  connectors(agent: Agent, onApplication?: (id: string, name: string) => void): Promise<readonly string[] | undefined>
 }
 declare module '@deepseek-ai/cordis' { interface Context { actveroExpertPolicy: ExpertSelectionPolicy } }

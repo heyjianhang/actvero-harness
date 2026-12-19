@@ -31,6 +31,17 @@ const methodNames = new Set([
   'resources/templates/list',
   'resources/read',
 ])
+function applicationDetail(name: string, transport: string, status: string, inventory?: Inventory) {
+  const tools = inventory?.tools.flatMap(tool => typeof tool?.name === 'string' ? [{
+    name: tool.name, description: typeof tool.description === 'string' ? tool.description : '',
+  }] : [])
+  return { skills: [], servers: [{
+    name, transport, status, tools,
+    prompts: inventory?.prompts.length, resources: inventory?.resources.length,
+    templates: inventory?.resourceTemplates.length,
+  }] }
+}
+
 /** Account-scoped platform MCP discovery and conversation selections with optional local connections. */
 export class Connectors {
   private key = ''
@@ -556,6 +567,18 @@ export class Connectors {
    * @returns Action result; invalid inputs reject.
    */
   async dispatch(action: string, p: Record<string, unknown> = {}): Promise<unknown> {
+    if (action === 'applicationDetail') {
+      if (typeof p.id === 'string' && p.id.startsWith('local-') && this.local) {
+        const service = await this.local.applicationInventory(p.id)
+        return applicationDetail(service.name, service.transport, service.status, service.inventory)
+      }
+      const id = this.id(p.id)
+      const { epoch } = await this.context()
+      const detail = await this.detail(id)
+      this.check(epoch)
+      const inventory = this.added.has(id) ? this.inventories.get(id) : undefined
+      return applicationDetail(detail.display_name, 'http', inventory ? 'connected' : detail.connection.status, inventory)
+    }
     if (action.startsWith('local') && this.local) return this.local.dispatch(action, p)
     if (typeof p.id === 'string' && p.id.startsWith('local-') && this.local) {
       if (action === 'detail') return this.local.detail(p.id)

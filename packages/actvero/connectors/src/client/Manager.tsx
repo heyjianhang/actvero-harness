@@ -73,6 +73,7 @@ function ConnectorIcon({ item, large = false }: { item: Connector; large?: boole
 }
 function Panel({
   market,
+  connectionDialog,
   t,
   notify,
   useSessions,
@@ -134,6 +135,21 @@ function Panel({
   useEffect(() => window.actveroConnectors?.subscribe(() =>{  setRevision(n => n + 1) }), [])
   useEffect(() => {
     let current = true
+    if (connectionDialog) {
+      if (connectionDialog.kind === 'platform') {
+        void Promise.all([request<Connector>('detail', { id: connectionDialog.id }), request<LocalView>('state', { sessionId })])
+          .then(([item, state]) => {
+            if (!current) return
+            setSelected(item)
+            setLocal(state)
+          }, (error) => {
+            if (!current) return
+            notify(errorText(error, t))
+            connectionDialog.close()
+          })
+      }
+      return () => { current = false }
+    }
     setLoading(true)
     setError('')
     const timer = setTimeout(() => {
@@ -161,7 +177,7 @@ function Panel({
       current = false
       clearTimeout(timer)
     }
-  }, [q, page, revision, sessionId, source])
+  }, [q, page, revision, sessionId, source, connectionDialog?.kind, connectionDialog?.kind === 'platform' ? connectionDialog.id : undefined])
   const run = async (fn: () => Promise<unknown>) => {
     if (busy) return
     setBusy(true)
@@ -190,6 +206,7 @@ function Panel({
     setAttempt(undefined)
     setSelected(undefined)
     setValues({})
+    connectionDialog?.close()
   }
   useEffect(() => {
     if (!attempt) return
@@ -256,7 +273,10 @@ function Panel({
     append(target, text)
     close()
   }
-  return (
+  if (connectionDialog && connectionDialog.kind !== 'platform') {
+    return <CustomMcp t={t} startInForm={connectionDialog.kind === 'create'} onClose={connectionDialog.close} />
+  }
+  const catalog = !connectionDialog && (
     <section className={styles.page}>
       {customOpen && <CustomMcp t={t} initialItem={customItem} startInForm onClose={() =>{  setCustomOpen(false) }} />}
       <header className={`${catalogStyles.toolbar} ${styles.header}`}>
@@ -487,6 +507,11 @@ function Panel({
           </footer>
         )}
       </div>
+    </section>
+  )
+  return (
+    <>
+      {catalog}
       <Modal
         open={!!selected}
         onClose={close}
@@ -710,7 +735,7 @@ function Panel({
           notify(t('disconnected'), 'success')
           if (selected?.id === disconnectTarget.id) setSelected(await request('detail', { id: selected.id }))
         })} />
-    </section>
+    </>
   )
 }
 export const inject = ['slots', 'locale', 'layout', 'sessions', 'conversation', 'capabilityHub']

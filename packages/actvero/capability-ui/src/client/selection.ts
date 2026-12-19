@@ -1,7 +1,7 @@
 /** Shared directory discovery and atomic skill insertion for capability surfaces. */
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
-import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type { ReferenceInsert } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@actvero/dsh-capability-ui/remote'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
@@ -78,22 +78,38 @@ export async function nativeSkills(ctx: Context, sessionId: SessionId, signal?: 
  * @param skill - catalog-verified invocation name.
  */
 export function insertSkill(ctx: Context, sessionId: SessionId, skill: { name: string }): void {
+  insertReference(ctx, sessionId, {
+    source: 'skill', ref: `/${skill.name}`, label: skill.name, appearance: 'skill', clipboardText: `/${skill.name}`,
+  })
+}
+
+/** Append a reference and optional editable example at the current draft's logical end.
+ * @param ctx Client services.
+ * @param sessionId Conversation that owns the draft.
+ * @param reference Registered reference and clipboard projection.
+ * @param prompt Optional text to place after the reference, without sending.
+ */
+export function insertReference(ctx: Context, sessionId: SessionId, reference: ReferenceInsert, prompt?: string): void {
   const scope = ctx.sessions.scope(sessionId)
   if (!scope) throw new Error('session_unavailable')
   const input = ctx.conversation.input.for(scope)
-  let draft = input.state.getSnapshot()
+  const draft = input.state.getSnapshot()
   if (draft.draft && !/\s$/.test(draft.draft)) {
     const end = draft.draft.length - draft.occurrences.reduce((sum, item) => sum + item.length - 1, 0)
     if (!scope.bail(scope, 'slash/input-insert-text', { text: ' ', span: { start: end, end, draftRev: draft.draftRev } })) {
       throw new Error('draft_busy')
     }
-    draft = input.state.getSnapshot()
   }
-  const at = draft.draft.length - draft.occurrences.reduce((sum, item) => sum + item.length - 1, 0)
-  if (!scope.bail(scope, 'slash/input-insert-reference', {
-    span: { start: at, end: at, draftRev: draft.draftRev },
-    reference: { source: 'skill', ref: `/${skill.name}`, label: skill.name, appearance: 'skill', clipboardText: `/${skill.name}` },
-  })) throw new Error('draft_busy')
+  const span = () => {
+    const { draft, occurrences, draftRev } = input.state.getSnapshot()
+    const end = draft.length - occurrences.reduce((sum, item) => sum + item.length - 1, 0)
+    return { start: end, end, draftRev }
+  }
+  if (!scope.bail(scope, 'slash/input-insert-reference', { span: span(), reference })) throw new Error('draft_busy')
+  if (prompt) {
+    const text = (/\s$/.test(input.state.getSnapshot().draft) ? '' : ' ') + prompt
+    if (!scope.bail(scope, 'slash/input-insert-text', { text, span: span() })) throw new Error('draft_busy')
+  }
   ctx.layout.selectPanel(null)
   requestAnimationFrame(() => { input.focus() })
 }

@@ -4,6 +4,7 @@ import { apply } from '../src/index.ts'
 import type { Context } from '@deepseek-ai/cordis'
 interface FixtureTool {
   name: string
+  description: string
   execute(args: unknown, context: { agent: { id: string }; signal: AbortSignal }): Promise<unknown>
 }
 interface Request {
@@ -129,7 +130,14 @@ test('expert policy separates concurrent sessions and rejects stale handles befo
     return () => definitions.delete(tool.name)
   } } } }))
   const inventory={ tools:[{ name:'same-name',inputSchema:{ type:'object' } }],prompts:[{ name:'p' }],resources:[{ uri:'fixture://r' }],resourceTemplates:[{ uriTemplate:'fixture://r/{id}' }] }
-  services.set('actveroExpertPolicy', { connectors: async (agent: { id: string }) => agent.id === 'a' ? allowedA : ['two'] })
+  let firstApp = 'Sales'
+  services.set('actveroExpertPolicy', {
+    async connectors(agent: { id: string }, onApplication?: (id: string, name: string) => void) {
+      onApplication?.('one', firstApp)
+      onApplication?.('two', 'Research')
+      return agent.id === 'a' ? allowedA : ['two']
+    },
+  })
   process.send = ((raw: unknown) => {
     const message = raw as Request
     if (message.type === 'actvero:mcp:request') queueMicrotask(() => {
@@ -151,6 +159,12 @@ test('expert policy separates concurrent sessions and rejects stale handles befo
     assert.equal(mcp.owns('mcp__independent__read'), false)
     for (const name of mcp.names('a')) assert.equal(mcp.owns(name), true)
     assert.deepEqual(mcp.ids('a'), ['one']); assert.deepEqual(mcp.ids('b'), ['two'])
+    const descriptions = (id: string) => [...registries.get(id)!.values()].map(tool => tool.description)
+    assert.ok(descriptions('a').every(value => value.startsWith('@Sales · ')))
+    assert.ok(descriptions('b').every(value => value.startsWith('@Research · ')))
+    firstApp = 'Orders'
+    await mcp.refresh()
+    assert.ok(descriptions('a').every(value => value.startsWith('@Orders · ')))
     const namesA=[...registries.get('a')!.keys()],namesB=[...registries.get('b')!.keys()];assert.ok(!namesA.some(n=>namesB.includes(n)))
     const stale=registries.get('a')!.get(namesA.find(n=>n.endsWith('_same_name'))!)
     assert.ok(stale)

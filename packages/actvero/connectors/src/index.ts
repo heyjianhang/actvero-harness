@@ -67,9 +67,17 @@ export function apply(ctx: Context) {
     try {
 
       const allowed=new Map<string,readonly string[]|undefined>()
+      const labels = new Map<string, string>()
       const policy=ctx.get('actveroExpertPolicy')
       for(const agent of ctx.agents.list()) {
-        try{allowed.set(agent.id,await policy?.connectors(agent))}catch{allowed.set(agent.id,[])}
+        try {
+          allowed.set(agent.id, await policy?.connectors(agent, (id, label) => {
+            labels.set(agent.id + ':' + id, label.replace(/[/\r\n]/g, ' ').trim())
+          }))
+        } catch (_error) {
+          // A failed selection lookup cannot authorize any registrations.
+          allowed.set(agent.id, [])
+        }
       }
       if(disposed||epoch!==generation)return
       const rows = (await request('snapshot', { sessions:ctx.agents.list().map(agent=>agent.id) })) as Snapshot
@@ -82,7 +90,8 @@ export function apply(ctx: Context) {
           if (!agent || (selectedConnectors !== undefined && !selectedConnectors.includes(row.id))) continue
           const key = `${sessionId}:${row.id}`
           keep.add(key)
-          const signature = JSON.stringify(row.inventory)
+          const label = labels.get(key)
+          const signature = JSON.stringify([label, row.inventory])
           const old = registrations.get(key)
           if (old?.signature === signature && old.agent === agent) continue
           old?.dispose()
@@ -105,7 +114,7 @@ export function apply(ctx: Context) {
             off.push(
               agent.ctx.tools.register({
                 name: toolName,
-                description,
+                description: label ? `@${label} · ${description}` : description,
                 parameters,
                 timeoutMs: 910000,
                 output: {

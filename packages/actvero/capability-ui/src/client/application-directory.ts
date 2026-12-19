@@ -1,0 +1,225 @@
+/** Application catalog and per-conversation availability. Main owns installations and authorization. */
+import type { Context } from '@deepseek-ai/cordis'
+import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { CapabilityHub } from '../contracts.ts'
+
+interface Bridge {
+  request(action: string, input?: Record<string, unknown>): Promise<unknown>
+  subscribe(listener: () => void): () => void
+}
+
+interface Listing {
+  id: string
+  name: string
+  description: string
+  examples: string[]
+}
+
+interface Package extends Listing {
+  category: 'office' | 'documents' | 'data'
+  skill: string
+  version: string
+  installation?: { id: string; versionId: string; enabled: boolean; scope: string; serviceId?: string }
+  conflict: boolean
+}
+
+interface Connector {
+  id: string
+  display_name: string
+  description: string
+  examples: string[]
+  icon?: string | null
+}
+
+interface Connections {
+  added: string[]
+  enabled: string[]
+  ready: string[]
+  rows?: { id: string; name: string; description: string; required: boolean; scope: string }[]
+}
+
+/** Public details of a release. No executable configuration or connection secrets. */
+export interface ApplicationDetail {
+  serviceUnavailable?: boolean
+  skills: { name: string; entrypoint: string; content: string }[]
+  servers: {
+    name: string
+    transport: 'stdio' | 'http' | 'sse'
+    status: string
+    tools?: { name: string; description: string }[]
+    prompts?: number
+    resources?: number
+    templates?: number
+  }[]
+}
+
+/** Only an explicitly enabled service may be referenced from a chat. */
+export type Application = (Package & { kind: 'package' }) | (Listing & {
+  kind: 'service'
+  category: 'services'
+  icon?: string | null
+  added: boolean
+  scope?: string
+})
+
+/** Independent catalogs share one view without sharing their credentials or enablement. */
+export interface Directory {
+  apps: Application[]
+  loading: boolean
+  failed: boolean
+  available: boolean
+}
+
+/** Stable key for history and selectors across different catalogs.
+ * @param app Directory entry.
+ * @returns Source-qualified identifier.
+ */
+export function applicationKey(app: Application): string { return app.kind + '/' + app.id }
+
+/** Whether an app belongs in the installed list, including paused installations.
+ * @param app Directory entry.
+ * @returns Installation status, independent of chat access.
+ */
+export function installed(app: Application): boolean {
+  return app.kind === 'package' ? !!app.installation : app.added
+}
+
+/** Resolve the service used alongside this app, without selecting it.
+ * @param app Current catalog entry.
+ * @returns Identifier of the associated service, if any.
+ */
+export function applicationService(app: Application): string | undefined {
+  return app.kind === 'service' ? app.id : app.installation?.serviceId
+}
+
+async function services(bridge: Bridge): Promise<Application[]> {
+  const [state, catalog] = await Promise.all([
+    bridge.request('state') as Promise<Connections>,
+    bridge.request('catalog', { page: 1 }).then(value => (value as { items: Connector[] }).items, () => []),
+  ])
+  const items = new Map(catalog.map(item => [item.id, item]))
+  const details = await Promise.allSettled(state.added.filter(id => !items.has(id)).map(id =>
+    bridge.request('detail', { id }) as Promise<Connector>))
+  for (const detail of details) if (detail.status === 'fulfilled') items.set(detail.value.id, detail.value)
+  return Array.from(items.values(), item => ({
+    kind: 'service', id: item.id, category: 'services', name: item.display_name, description: item.description,
+    icon: item.icon, examples: item.examples ?? [], added: state.added.includes(item.id),
+  }))
+}
+
+/** Read app metadata on demand and invalidate superseded results when Main changes account or installation.
+ * @param ctx Client plugin lifetime and active language.
+ * @param notify Localized mutation feedback.
+ * @returns Shared directory and operations used by the two panes and composer.
+ */
+export function createDirectory(ctx: Context, notify: CapabilityHub['notify']) {
+  const { actveroSkills: skills, actveroConnectors: connectors } = window as Window & {
+    actveroSkills?: Bridge
+    actveroConnectors?: Bridge
+  }
+  const t = ctx.locale.bind('actvero.hub')
+  const available = !!skills || !!connectors
+  const state = createSnapshotStore<Directory>({ apps: [], loading: available, failed: false, available })
+  let suggestion: { sessionId: SessionId; rows: Promise<Application[]> } | undefined
+  let generation = 0
+  let watching = 0
+  let disposed = false
+  const packages = async (): Promise<Application[]> => {
+    if (!skills) return []
+    const rows = await skills.request('applications', { language: ctx.locale.getSnapshot().active }) as Package[]
+    return rows.map(item => ({ ...item, kind: 'package' }))
+  }
+  const inspect = async (app: Application): Promise<ApplicationDetail> => {
+    const bridge = app.kind === 'package' ? skills : connectors
+    if (!bridge) throw new Error(t('appUnavailable'))
+    const result = await bridge.request('applicationDetail', { id: app.id }) as ApplicationDetail
+    if (app.kind !== 'package' || !app.installation?.serviceId) return result
+    const id = app.installation.serviceId
+    if (!connectors) return { ...result, serviceUnavailable: true }
+    try {
+      const linked = await connectors.request('applicationDetail', { id }) as ApplicationDetail
+      return { ...result, servers: [...result.servers, ...linked.servers] }
+    } catch (_error) {
+      return { ...result, serviceUnavailable: true }
+    }
+  }
+  const reload = () => {
+    suggestion = undefined
+    const current = ++generation
+    if (!watching || disposed) return
+    const results: Application[][] = [[], []]
+    let pending = 2, failed = false
+    const publish = () => {
+      if (!disposed && current === generation) state.set({ apps: results.flat(), loading: pending > 0, failed, available })
+    }
+    publish()
+    for (const [index, task] of [packages(), connectors ? services(connectors) : Promise.resolve([])].entries()) {
+      void task.then((rows) => { results[index] = rows }, () => { failed = true }).finally(() => { pending--; publish() })
+    }
+  }
+  const watch = () => {
+    if (++watching === 1) reload()
+    return () => { if (--watching === 0) generation++ }
+  }
+  const invalidated = () => { reload() }
+  ctx.effect(() => {
+    const stop = [skills?.subscribe(invalidated), connectors?.subscribe(invalidated)]
+    return () => { disposed = true; generation++; for (const unsubscribe of stop) unsubscribe?.() }
+  })
+  ctx.on('locale/change', invalidated)
+  const link = async (app: Application, serviceId: string) => {
+    if (!skills || app.kind !== 'package' || !app.installation) return
+    const { scope, versionId } = app.installation
+    try {
+      await skills.request('applicationLink', { id: app.id, scope, versionId, serviceId })
+    } catch (_error) {
+      if (!disposed) notify(t('appFailed'))
+    } finally { reload() }
+  }
+  const change = async (app: Application, action: 'install' | 'toggle' | 'remove') => {
+    if (!skills || app.kind !== 'package') return
+    try {
+      if (action === 'install') {
+        await skills.request('applicationInstall', { id: app.id })
+      } else if (app.installation) {
+        const id = app.installation.id
+        if (action === 'toggle') await skills.request('enable', { id, enabled: !app.installation.enabled })
+        else await skills.request('uninstall', { id })
+      }
+      if (!disposed && action !== 'toggle') notify(t(action === 'install' ? 'appAdded' : 'appRemoved'), 'success')
+    } catch (error) {
+      if (!disposed) notify(t(error instanceof Error && error.message.includes('skill_name_conflict') ? 'appConflict' : 'appFailed'))
+    } finally { reload() }
+  }
+  const connected = async (sessionId: SessionId): Promise<Application[]> => {
+    if (!connectors) return []
+    const result = await connectors.request('state', { sessionId }) as Connections
+    return (result.rows ?? []).filter(row => (row.required || result.enabled.includes(row.id)) && result.ready.includes(row.id))
+      .map(row => ({ kind: 'service', category: 'services', id: row.id, scope: row.scope, name: row.name,
+        description: row.description, examples: [], added: true }))
+  }
+  const enabled = async (sessionId: SessionId) => {
+    const results = await Promise.allSettled([packages(), connected(sessionId)])
+    const rows = results.flatMap(result => result.status === 'fulfilled' ? result.value : [])
+    const ready = new Set(rows.filter(row => row.kind === 'service').map(row => row.id))
+    return rows.filter(item => item.kind === 'service' || (item.installation?.enabled &&
+      (!item.installation.serviceId || ready.has(item.installation.serviceId))))
+  }
+  const suggest = (sessionId: SessionId) => {
+    if (suggestion?.sessionId !== sessionId) suggestion = { sessionId, rows: enabled(sessionId) }
+    return suggestion.rows
+  }
+  const enableService = async (sessionId: SessionId, id: string) => {
+    if (!connectors) return
+    const active = (await connected(sessionId)).find(app => app.id === id)
+    if (active) return active
+    suggestion = undefined
+    await connectors.request('select', { sessionId, id, enabled: true })
+    return (await connected(sessionId)).find(app => app.id === id)
+  }
+  return { state, available, watch, reload, inspect, link, change, suggest, enabled, connected, packages, enableService }
+}
+
+/** UI operations share one plugin-scoped directory. */
+export type AppDirectory = ReturnType<typeof createDirectory>

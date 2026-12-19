@@ -22,3 +22,7 @@
   background: var(--dsw-alias-interactive-bg-active);
   color: var(--dsw-alias-label-primary);
 }
+
+.market h3 { margin: 18px 12px 4px; font-size: 13px; font-weight: 500; color: var(--dsw-alias-label-secondary); }
+.market button { flex-shrink: 0; }
+.market button > span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

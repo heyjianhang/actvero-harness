@@ -42,7 +42,14 @@ export async function apply(ctx:Context){
   const runtime=async(agent:Agent):Promise<ExpertRuntime|undefined>=>{const choice=await selected(agent);return choice?request<ExpertRuntime>('resolve',{ id:choice.snapshotId }):Promise.resolve(undefined)}
   const choices=(agent:Agent)=>connectorHandle.stateOf(agent.session)?.choices??[]
   const connectorState=async(agent:Agent)=>request<{ added:string[];enabled:string[];ready:string[];rows:{ id:string;scope:string;name:string;description:string;required:boolean }[] }>('connector-state',{ sessionId:agent.id,snapshotId:(await selected(agent))?.snapshotId,choices:choices(agent) })
-  ctx.provide('actveroExpertPolicy',{ selection:agent=>selected(agent), connectors:async(agent:Agent)=>{const state=await connectorState(agent);return await selected(agent)||ctx.get('actveroWorkbenchRuntime')?.selection(agent)?state.enabled:undefined} })
+  ctx.provide('actveroExpertPolicy', {
+    selection: agent => selected(agent),
+    async connectors(agent, onApplication) {
+      const state = await connectorState(agent)
+      for (const row of state.rows) onApplication?.(row.id, row.name)
+      return await selected(agent) || ctx.get('actveroWorkbenchRuntime')?.selection(agent) ? state.enabled : undefined
+    },
+  })
   ctx.effect(()=>ctx.skills.register(creatorSkill))
   const authorTools = creationTools(request, async (path, exec) => {
     const fs = ctx.get('fs'), directory = ctx.get('workingDirectory')

@@ -22,6 +22,8 @@ Create, import or select an expert with its instructions, skills and connector r
 
 ## Runtime
 
+The connector selection policy supplies app names from the same conversation lookup used for tool registration. Display names do not grant access.
+
 Preserves the existing local and platform expert manager, ZIP and legacy JSON import, starter prompts and AI creation. The native expert popup lists recently summoned experts in recorded order. It contains no ordinary-mode or manager navigation row. Summoning preserves the current idle conversation and its workspace without requiring another directory. Started idle conversations can switch experts while retaining history. Installed workbenches contribute source-labelled experts with the workbench icon. An empty expert description inherits the workbench description. The entries follow the package lifetime and cannot be deleted as personal experts.
 
 Enable through the ACTVERO desktop composition (`ACTVERO_DESKTOP=1`). The owning Electron Main runtime provides the resource authority; client scripts do not discover sibling repositories or store bearer tokens.

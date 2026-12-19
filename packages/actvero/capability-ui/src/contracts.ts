@@ -219,6 +219,12 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 import type {} from '@deepseek-ai/dsh-client-ui-slots'
+/** Native connection editor launched from an application page. */
+export type ConnectionDialog = ({ kind: 'create' | 'manage' } | { kind: 'platform'; id: string }) & {
+  /** Dismiss the editor without replacing the application page. */
+  close(): void
+}
+
 /** Manager destinations supported by the desktop capability hub. */
 export type CapabilityTab='experts'|'skills'|'connectors'
 /** Temporary back action supplied by a manager detail view. */
@@ -241,7 +247,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
      * Register one catalog. The market shows platform entries, while the capability center also supports local management.
      * A registration replaces the same key's manager; an unoccupied tab shows the localized unavailable-content fallback.
      */
-    'actvero.capability.content':{ kind:'keyed';scope:'root';entryKey:CapabilityTab|'workbenches';owner:{ market?:boolean;notify(text:string,tone?:'success'):void;setBackNavigation?:(navigation:CapabilityBackNavigation|undefined)=>void } }
+    'actvero.capability.content':{ kind:'keyed';scope:'root';entryKey:CapabilityTab|'workbenches';owner:{ market?:boolean;connectionDialog?:ConnectionDialog;notify(text:string,tone?:'success'):void;setBackNavigation?:(navigation:CapabilityBackNavigation|undefined)=>void } }
   }
   interface SlotFactoryMap {
     /** Legacy opt-in toolbar helper; the header slot itself accepts author-owned components. */

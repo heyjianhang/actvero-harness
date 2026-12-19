@@ -6,11 +6,12 @@ import { join, dirname, basename } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { parseDocument } from 'yaml'
 import { zipSync } from 'fflate'
-import { digest, fail, parseSkill, safePath, unpack } from './package.ts'
+import { digest, fail, parseSkill, safePath, unpack, uuid } from './package.ts'
 import type { Installed, SkillDetail, SkillFile } from './contracts.ts'
 
 type VersionEntry = Installed & { directory: string; entrypoint: string; files: SkillFile[] }
-type Entry = VersionEntry & { previous?: VersionEntry[] }
+type Entry = VersionEntry & { previous?: VersionEntry[]; applicationLinks?: Record<string, string> }
+const validService = (id: unknown) => typeof id === 'string' && uuid(id.replace(/^local-/, ''))
 type Preview = { token: string; skill: SkillDetail; filename: string }
 type Pending = Preview & { files: Map<string, Uint8Array>; until: number }
 interface Options {
@@ -45,6 +46,9 @@ export class LocalSkills {
             !validId(r.skill?.id ?? '') ||
             r.skill.source !== 'local' ||
             !this.validDirectory(r) ||
+            (r.applicationLinks !== undefined && (!r.applicationLinks || typeof r.applicationLinks !== 'object'
+              || Array.isArray(r.applicationLinks) || Object.entries(r.applicationLinks).some(([scope, id]) =>
+              !/^[a-f0-9]{64}$/.test(scope) || !validService(id)))) ||
             (r.previous !== undefined && (!Array.isArray(r.previous)
               || r.previous.some((old: VersionEntry) => old.skill.id !== r.skill.id
                 || !this.validDirectory(old) || !Array.isArray(old.files)))) ||
@@ -105,11 +109,39 @@ export class LocalSkills {
       status,
     }))
   }
-  private async persist() {
+  /** Read the release metadata and optional service preference for one account.
+   * @param scope Digest of the active account and organization key.
+   * @returns Installation identities, checked file metadata and matching service identifiers.
+   */
+  async applicationState(scope: string) {
+    return (await this.entries()).map(({ skill, version, enabled, files, applicationLinks }) => ({
+      name: skill.name, id: skill.id, versionId: version.id, enabled, files, serviceId: applicationLinks?.[scope],
+    }))
+  }
+  /** Store a preference without starting the server or granting conversation access.
+   * @param id Local installation selected by the user.
+   * @param versionId Expected installed version.
+   * @param scope Account and organization key digest.
+   * @param serviceId Connector identity or an empty string to unlink.
+   */
+  async linkApplication(id: string, versionId: string, scope: string, serviceId: string): Promise<void> {
+    if (!/^[a-f0-9]{64}$/.test(scope) || (serviceId && !validService(serviceId))) return fail('invalid_input')
+    return this.mutate(async () => {
+      const records = await this.entries()
+      const row = records.find(item => item.skill.id === id && item.version.id === versionId)
+      if (!row) return fail('skill_not_installed')
+      const links = Object.fromEntries(Object.entries(row.applicationLinks ?? {}).filter(([key]) => key !== scope))
+      if (serviceId) links[scope] = serviceId
+      const updated = records.map(item => item === row ? { ...row, applicationLinks: links } : item)
+      await this.persist(updated)
+      this.records = updated
+    })
+  }
+  private async persist(records = this.records) {
     await mkdir(this.options.root, { recursive: true, mode: 0o700 })
     const path = join(this.options.root, `records-${randomUUID()}.tmp`)
     try {
-      await writeFile(path, JSON.stringify(this.records), { mode: 0o600, flag: 'wx' })
+      await writeFile(path, JSON.stringify(records), { mode: 0o600, flag: 'wx' })
       await rename(path, join(this.options.root, 'installed.json'))
     } finally {
       await rm(path, { force: true })
