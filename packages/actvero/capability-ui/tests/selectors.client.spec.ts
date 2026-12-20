@@ -15,7 +15,11 @@ it('uses native popupSelect and appends into the captured session without shifti
   ctx.provide('layout',{ selectPanel:()=>{} } as never)
   ctx.provide('sessions',{ scope:(id:string)=>id==='captured'?scope.ctx:undefined,using:async (_id:string,_options:unknown,operation:(reference:never)=>unknown)=>operation(undefined as never) } as never)
   ctx.provide('remote',{ skills:{ list:async()=>({ ok:true,value:{ skills:[{ name:'writer',description:'Write',modelInvocable:true }] } }) } } as never)
-  ctx.provide('conversation',{ input:{ for:()=>({ state:{ getSnapshot:()=>({ draft:'hello @notes.md',draftRev:7,occurrences:[{ length:9 }] }) } }) } } as never)
+  let focused = false
+  ctx.provide('conversation', { input: { for: () => ({
+    state: { getSnapshot: () => ({ draft: 'hello @notes.md', draftRev: 7, occurrences: [{ length: 9 }] }) },
+    focus: () => { focused = true },
+  }) } } as never)
   ctx.provide('commandUi',{ register:(row:CommandContribution)=>{rows.set(row.name,row);return()=>rows.delete(row.name)} } as never)
   ctx.provide('capabilityHub',{ open:()=>{},notify:()=>{} })
   scope.ctx.on('slash/input-insert-text',(value)=>{inserted=value;return true})
@@ -25,6 +29,8 @@ it('uses native popupSelect and appends into the captured session without shifti
   selectors(ctx)
   const native=(name:string)=>{const ui=rows.get(name)?.ui;if(ui?.kind!=='popupSelect')throw new Error('Missing native popup');return ui as PopupSelectSpec}
   const skill=native('skill'),session={ sessionId:SessionId('captured') };const options=await skill.options(session,new AbortController().signal);expect(options.map(row=>row.id)).toEqual(['writer']);await skill.onSelect(options[0]!,session)
+  await new Promise<void>((resolve) => { requestAnimationFrame(() => { resolve() }) })
+  expect(focused).toBe(true)
   expect(inserted).toEqual({ text:' ',span:{ start:7,end:7,draftRev:7 } })
   expect(reference).toMatchObject({ span:{ start:7,end:7,draftRev:7 },reference:{ ref:'/writer',label:'writer' } })
   const connector=native('connector'),mcpOptions=await connector.options(session,new AbortController().signal);expect(mcpOptions.map(row=>row.id)).toEqual(['mcp1']);await connector.onSelect(mcpOptions[0]!,session)
