@@ -3,8 +3,9 @@ import { useState } from 'react'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button, ConfirmDialog, Input, Modal, RailIcon } from '@deepseek-ai/dsh-client-ui-primitives'
 import { AppIcon } from './application-icons.tsx'
-import { applicationKey, applicationService, installed, type Application, type AppDirectory, type Directory } from './application-directory.ts'
+import { applicationKey, applicationService, cliAvailable, installed, type Application, type AppDirectory, type Directory } from './application-directory.ts'
 import { AppCapabilities } from './AppCapabilities.tsx'
+import { CommandSetup } from './CommandSetup.tsx'
 import styles from './applications.module.css'
 
 type Locale = PropsLocale<'actvero.hub'>
@@ -18,13 +19,14 @@ type Props = Locale & Pick<AppDirectory, 'change' | 'reload' | 'inspect' | 'link
   allServices(): void
 }
 
-const categories = ['office', 'documents', 'data', 'services'] as const
+const categories = ['office', 'documents', 'data', 'media', 'services'] as const
 
 function summary(app: Application, t: Locale['t']) {
   return app.description || t(app.id.startsWith('local-') ? 'appLocalService' : 'appPlatform')
 }
 
 function appStatus(app: Application) {
+  if (!cliAvailable(app)) return 'cliPending'
   if (app.kind === 'package' && app.installation && !app.installation.enabled) return 'appDisabled'
   return installed(app) ? 'installedApp' : 'notInstalled'
 }
@@ -56,6 +58,9 @@ export function Applications({
     else void perform(app, () => prepare(app, prompt))
   }
   const action = (app: Application, compact = false) => {
+    if (!cliAvailable(app)) return <Button className={styles.connect} onClick={() => detail(app)}>
+      <RailIcon name="cli" size={16} />{t('cliConfigure')}
+    </Button>
     const connected = installed(app)
     const disabled = app.kind === 'package' && app.installation && !app.installation.enabled
     const pending = busy === applicationKey(app)
@@ -111,7 +116,7 @@ export function Applications({
     </div>}
   </>
   const appPage = (app: Application) => {
-    const usable = app.kind === 'package' ? app.installation?.enabled : app.added
+    const usable = cliAvailable(app) && (app.kind === 'package' ? app.installation?.enabled : app.added)
     return <>
       <div className={styles.detail}>
         <AppIcon app={app} />
@@ -119,12 +124,14 @@ export function Applications({
           <div className={styles.name}><h1>{app.name}</h1><span className={styles.status}>{t(appStatus(app))}</span></div>
           <p>{summary(app, t)}</p>
         </div>
-        <div className={styles.actions}>
+        {cliAvailable(app) && <div className={styles.actions}>
           {app.kind === 'service' && app.added && <Button variant="outline" onClick={() => manage(app)}>{t(app.id.startsWith('local-') ? 'appEdit' : 'appSettings')}</Button>}
           {action(app)}
-        </div>
+        </div>}
       </div>
       {app.kind === 'package' && app.conflict && <p role="alert">{t('appConflict')}</p>}
+      {app.kind === 'package' && app.cli && <CommandSetup cli={app.cli} t={t} busy={!!busy}
+        run={action => perform(app, () => change(app, action))} />}
       {app.examples.length > 0 && <section className={styles.examples} aria-label={t('appExamples')} data-app={app.id}>
         {app.examples.slice(0, 3).map((prompt, index) => <button key={index} type="button"
           disabled={!usable || !!busy} onClick={() => use(app, prompt)}>

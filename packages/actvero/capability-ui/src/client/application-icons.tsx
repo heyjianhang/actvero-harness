@@ -16,7 +16,7 @@ export const ApplicationsGlyph = glyph('applications')
 const service = glyph('services')
 const marks: Record<string, typeof service> = {
   minutes: glyph('microphone'), weekly: glyph('checklist'), review: glyph('document'),
-  research: glyph('globe'), sales: glyph('chart'), table: glyph('table'),
+  research: glyph('globe'), sales: glyph('chart'), table: glyph('table'), video: glyph('video'),
 }
 
 /** Get a stable component for a command or mention row.

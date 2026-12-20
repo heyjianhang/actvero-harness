@@ -5,10 +5,10 @@ import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@actvero/dsh-skills/contracts'
 import type {} from '@actvero/dsh-connectors/contracts'
 import { expect, it, onTestFinished } from 'vitest'
-import { createDirectory } from '../src/client/application-directory.ts'
+import { createDirectory, type CliSetup } from '../src/client/application-directory.ts'
 import { applicationSource } from '../src/client/application-input.ts'
 
-function setup() {
+function setup(cli?: CliSetup) {
   const ctx = new Context()
   const actions: string[] = []
   const installation = { id: 'local-1', enabled: true, versionId: 'first', scope: 'profile', serviceId: '' }
@@ -19,7 +19,7 @@ function setup() {
   const invalidate = () => { for (const fn of subscription) fn() }
   window.actveroSkills = { subscribe, request: async (action) => {
     actions.push(action)
-    return [{ id: 'minutes', name: 'Meeting notes', skill: 'actvero-app-minutes', installation }]
+    return [{ id: 'minutes', name: 'Meeting notes', skill: 'actvero-app-minutes', installation, cli }]
   } }
   window.actveroConnectors = { subscribe, request: async (action) => {
     actions.push(action)
@@ -60,6 +60,17 @@ it('resolves an @app to an explicit skill only while the same installation is en
   f.installation.versionId = 'replacement'
   await expect(f.serialize(app!.value!)).rejects.toThrow('appInvalid')
   await expect(f.serialize('broken')).rejects.toThrow('appInvalid')
+})
+
+it('hides unavailable apps and rechecks dependencies before sending an existing reference', async () => {
+  const cli: CliSetup = { name: 'FFmpeg', platform: 'darwin', status: 'ready' }
+  const f = setup(cli)
+  const [app] = await f.candidates('meeting')
+  expect(await f.serialize(app!.value!)).toBe(' /actvero-app-minutes ')
+  cli.status = 'missing'
+  await expect(f.serialize(app!.value!)).rejects.toThrow('cliRequired')
+  f.invalidate()
+  expect(await f.candidates('meeting')).toEqual([])
 })
 
 it('shares suggestions across keystrokes and never selects a disconnected or cross-account server', async () => {

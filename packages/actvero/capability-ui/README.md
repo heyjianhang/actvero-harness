@@ -26,6 +26,8 @@ Registers Capability Center in the official sidebar, after Workbenches and befor
 
 Market opens Apps, with links to Workbenches, Skills and the installed apps. Back and Forward revisit app details. App details list bundled skills and MCP servers separately. Expand a skill to read its entrypoint. Each MCP row shows the service name, transport and connection status. Choose an example to append an app reference and editable text without sending or replacing the current draft. The Add menu and `@` offer enabled apps.
 
+Open Video tools in Market to see the installation guide or check an existing FFmpeg installation. After the check succeeds, select Connect. If the program becomes unavailable, check it again in the app details before sending a draft that references the app.
+
 An installed app can link to one existing MCP service. Linking saves the selection. Choose Use in chat and confirm access for that conversation. The Add menu and `@` offer the linked app only when its service is enabled and ready in the current chat. Sending verifies both the installed skill version and the linked service. Unlinking keeps the original connection.
 
 Enable through the ACTVERO desktop composition (`ACTVERO_DESKTOP=1`). The owning Electron Main runtime provides the resource authority; client scripts do not discover sibling repositories or store bearer tokens.

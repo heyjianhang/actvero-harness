@@ -26,6 +26,8 @@ Manages platform catalog access, exact-version installation, update checks, enab
 
 Main serves the bundled app catalog while the remote directory is under development. The detail view previews the same SKILL.md that the installer receives. Connecting an app imports its packaged skill through the local installer. Only the matching package is recognized as installed. An unrelated same-name skill blocks installation. These apps require an explicit user invocation and work across accounts on this device.
 
+Video tools requires FFmpeg. Only an explicit check runs the fixed command `ffmpeg -version`. Main checks the executable on the system search path and in standard Homebrew directories on macOS. Connecting requires the same executable that passed the version check. Removing the app leaves FFmpeg installed.
+
 Each installation stores a linked service ID per account and organization. Linking neither enables a service nor stores its credentials. Uninstalling the app removes its links.
 
 New platform installations use an opaque `p/<32-hex-id>` directory under the existing account-scoped root. Exact version IDs and file hashes remain in the installation records. Legacy `packages/<skill-id>/<installation-id>` directories remain readable and are not moved, preserving recorded paths. Bound-only discovery avoids reading unrelated local packages. See the [upgrade guidance](../../../docs/upgrade-guide/v0.2.1-rc.2/actvero-skill-paths/guide.md) before downgrading.

@@ -1,6 +1,7 @@
 import type { InstalledSkillDefinition } from './contracts.ts'
 import type { SkillDefinition } from '@deepseek-ai/dsh-skill'
-import { applicationDetail, applications, installApplication } from './applications.ts'
+import { applicationDependency, applicationDetail, applications, installApplication } from './applications.ts'
+import { ApplicationCli } from './application-cli.ts'
 import { LocalSkills } from './local.ts'
 import { mkdir, readFile, writeFile, rename, rm, lstat, readdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -31,6 +32,7 @@ interface Options {
   syncHost(name?: string, skillId?: string): Promise<void>
   fetcher?: typeof fetch
   openExternal?(url: string): Promise<void>
+  cliPath?: string
 }
 /** Main-owned platform skill installation and exact-version access with device-local imports. */
 export class Skills {
@@ -48,7 +50,9 @@ export class Skills {
   private active = new Set<AbortController>()
   /** Local import manager independent of platform account availability. */
   readonly local: LocalSkills
+  private readonly cli: ApplicationCli
   constructor(private options: Options) {
+    this.cli = new ApplicationCli(options.cliPath)
     this.local = new LocalSkills({
       root: join(options.root, 'local'),
       changed: options.changed,
@@ -769,11 +773,19 @@ export class Skills {
     }
     switch (action) {
       case 'applications':
-        return applications(this.local, text('language'), digest(this.options.identity()?.key ?? ''))
+        return applications(this.local, text('language'), digest(this.options.identity()?.key ?? ''), this.cli)
+      case 'applicationCheck':
+        applicationDependency(text('id'))
+        await this.cli.check()
+        return this.cli.view(false)
+      case 'applicationGuide':
+        applicationDependency(text('id'))
+        if (!this.options.openExternal) return fail('invalid_input')
+        return this.options.openExternal('https://ffmpeg.org/download.html')
       case 'applicationLink': {
         const scope = digest(this.options.identity()?.key ?? '')
         if (text('scope') !== scope || typeof input.serviceId !== 'string') return fail('invalid_input')
-        const rows = await applications(this.local, 'en', scope)
+        const rows = await applications(this.local, 'en', scope, this.cli)
         const item = rows.find(row => row.id === text('id'))?.installation
         if (!item || item.versionId !== text('versionId') || scope !== digest(this.options.identity()?.key ?? '')) {
           return fail('invalid_input')
@@ -783,7 +795,7 @@ export class Skills {
       case 'applicationDetail':
         return applicationDetail(text('id'))
       case 'applicationInstall':
-        return installApplication(this.local, text('id'))
+        return installApplication(this.local, text('id'), this.cli)
       case 'openLink': {
         let url: URL
         try {

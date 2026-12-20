@@ -1,19 +1,66 @@
 /** Main-owned app install and native provider lifecycle with an isolated device directory. */
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, onTestFinished } from 'vitest'
 import { Skills } from '../src/main.ts'
 import { applications } from '../src/applications.ts'
 
-async function device() {
+async function device(options: Pick<ConstructorParameters<typeof Skills>[0], 'cliPath' | 'openExternal'> = {}) {
   const root = await mkdtemp(join(tmpdir(), 'actvero-apps-'))
   onTestFinished(() => rm(root, { recursive: true, force: true }))
   return (syncHost = async () => {}, key?: string) => new Skills({
-    root, identity: () => key ? { key, baseUrl: 'https://example.invalid', available: true } : undefined, changed: () => {}, syncHost,
+    root, ...options, identity: () => key ? { key, baseUrl: 'https://example.invalid', available: true } : undefined, changed: () => {}, syncHost,
     issue: async () => { throw new Error('local applications never request platform credentials') },
   })
 }
+
+it('limits setup to the built-in dependency and waits for a verified executable before installation', async () => {
+  const links: string[] = []
+  const main = (await device({ cliPath: '', openExternal: async (url) => { links.push(url) } }))()
+  const input = { id: 'video', url: 'https://example.invalid', command: 'untrusted', version: '7' }
+  await main.dispatch('applicationGuide', input)
+  expect(links).toEqual(['https://ffmpeg.org/download.html'])
+  for (const action of ['applicationGuide', 'applicationCheck']) {
+    await expect(main.dispatch(action, { id: 'minutes' })).rejects.toThrow('invalid_input')
+  }
+  await expect(main.dispatch('applicationInstall', input)).rejects.toThrow('application_cli_required')
+  expect(await main.dispatch('applicationCheck', input)).toMatchObject({ status: 'missing' })
+  expect(await main.hostList()).toEqual([])
+})
+
+it.skipIf(process.platform === 'win32')('checks only on demand, validates version output and invalidates replaced binaries', async () => {
+  const bin = await mkdtemp(join(tmpdir(), 'video tools-'))
+  onTestFinished(() => rm(bin, { recursive: true, force: true }))
+  const file = join(bin, 'ffmpeg')
+  const open = await device({ cliPath: bin })
+  const main = open()
+  const video = { id: 'video' }
+  const check = () => main.dispatch('applicationCheck', video)
+  const install = () => main.dispatch('applicationInstall', video)
+  const runs = join(bin, 'runs')
+  await writeFile(file, '#!/bin/sh\necho "$@" >> runs\necho "ffmpeg version 7.1.1 test"\n', { mode: 0o755 })
+  expect(await main.dispatch('applications', { language: 'zh' })).toContainEqual(
+    expect.objectContaining({ id: 'video', cli: expect.objectContaining({ status: 'unchecked' }) }))
+  await expect(install()).rejects.toThrow('application_cli_required')
+  const [result] = await Promise.all([check(), check()])
+  expect(result).toEqual({ name: 'FFmpeg', platform: process.platform, status: 'ready', version: '7.1.1' })
+  expect(await readFile(runs, 'utf8')).toBe('-version\n')
+  await writeFile(file, '#!/bin/sh\necho "other program"\n')
+  await expect(install()).rejects.toThrow('application_cli_required')
+  expect(await check()).toMatchObject({ status: 'failed' })
+  await writeFile(file, '#!/bin/sh\nexit 1\n')
+  expect(await check()).toMatchObject({ status: 'failed' })
+  await writeFile(file, '#!/bin/sh\necho "ffmpeg version 8.0 test"\n')
+  expect(await check()).toMatchObject({ version: '8.0' })
+  await install()
+  expect(await main.hostList()).toMatchObject([{ name: 'actvero-app-video', invocation: { modelInvocable: false } }])
+  const restored = open()
+  const list = () => restored.dispatch('applications', { language: 'zh' })
+  expect(await list()).toContainEqual(expect.objectContaining({ id: 'video', cli: expect.objectContaining({ status: 'found' }) }))
+  await rm(file)
+  expect(await list()).toContainEqual(expect.objectContaining({ id: 'video', cli: expect.objectContaining({ status: 'missing' }) }))
+})
 
 it('installs a localized application as a user-invocable skill and persists its exact release across restarts', async () => {
   const open = await device()

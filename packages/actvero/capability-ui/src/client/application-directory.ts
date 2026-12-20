@@ -16,8 +16,17 @@ interface Listing {
   examples: string[]
 }
 
+/** Setup data from Main, without an executable, command arguments or credentials. */
+export interface CliSetup {
+  name: string
+  platform: string
+  status: 'unchecked' | 'missing' | 'found' | 'ready' | 'failed'
+  version?: string
+}
+
 interface Package extends Listing {
-  category: 'office' | 'documents' | 'data'
+  category: 'office' | 'documents' | 'data' | 'media'
+  cli?: CliSetup
   skill: string
   version: string
   installation?: { id: string; versionId: string; enabled: boolean; scope: string; serviceId?: string }
@@ -79,6 +88,15 @@ export function applicationKey(app: Application): string { return app.kind + '/'
  */
 export function installed(app: Application): boolean {
   return app.kind === 'package' ? !!app.installation : app.added
+}
+
+/** Whether the current installation has its required command available.
+ * @param app Catalog entry with the latest device status.
+ * @returns True for apps without a command dependency or with a usable command.
+ */
+export function cliAvailable(app: Application) {
+  return app.kind !== 'package' || !app.cli || app.cli.status === 'ready' ||
+    (!!app.installation && app.cli.status === 'found')
 }
 
 /** Resolve the service used alongside this app, without selecting it.
@@ -173,9 +191,23 @@ export function createDirectory(ctx: Context, notify: CapabilityHub['notify']) {
       if (!disposed) notify(t('appFailed'))
     } finally { reload() }
   }
-  const change = async (app: Application, action: 'install' | 'toggle' | 'remove') => {
+  const change = async (app: Application, action: 'install' | 'toggle' | 'remove' | 'check' | 'guide') => {
     if (!skills || app.kind !== 'package') return
     try {
+      if (action === 'guide') {
+        await skills.request('applicationGuide', { id: app.id })
+        return
+      }
+      if (action === 'check') {
+        const cli = await skills.request('applicationCheck', { id: app.id }) as CliSetup
+        if (disposed) return
+        suggestion = undefined
+        const snapshot = state.getSnapshot()
+        if (snapshot.loading) reload()
+        else state.set({ ...snapshot, apps: snapshot.apps.map(item =>
+          item.kind === 'package' && item.id === app.id ? { ...item, cli } : item) })
+        return
+      }
       if (action === 'install') {
         await skills.request('applicationInstall', { id: app.id })
       } else if (app.installation) {
@@ -185,8 +217,10 @@ export function createDirectory(ctx: Context, notify: CapabilityHub['notify']) {
       }
       if (!disposed && action !== 'toggle') notify(t(action === 'install' ? 'appAdded' : 'appRemoved'), 'success')
     } catch (error) {
-      if (!disposed) notify(t(error instanceof Error && error.message.includes('skill_name_conflict') ? 'appConflict' : 'appFailed'))
-    } finally { reload() }
+      if (!disposed) notify(t(action === 'guide' ? 'cliGuideError'
+        : error instanceof Error && error.message.includes('application_cli_required') ? 'cliRequired'
+          : error instanceof Error && error.message.includes('skill_name_conflict') ? 'appConflict' : 'appFailed'))
+    } finally { if (action !== 'guide' && action !== 'check') reload() }
   }
   const connected = async (sessionId: SessionId): Promise<Application[]> => {
     if (!connectors) return []
@@ -199,7 +233,7 @@ export function createDirectory(ctx: Context, notify: CapabilityHub['notify']) {
     const results = await Promise.allSettled([packages(), connected(sessionId)])
     const rows = results.flatMap(result => result.status === 'fulfilled' ? result.value : [])
     const ready = new Set(rows.filter(row => row.kind === 'service').map(row => row.id))
-    return rows.filter(item => item.kind === 'service' || (item.installation?.enabled &&
+    return rows.filter(item => item.kind === 'service' || (item.installation?.enabled && cliAvailable(item) &&
       (!item.installation.serviceId || ready.has(item.installation.serviceId))))
   }
   const suggest = (sessionId: SessionId) => {

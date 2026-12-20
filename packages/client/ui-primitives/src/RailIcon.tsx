@@ -1,7 +1,7 @@
 /** Kineticons shared by the module rail and the application directory. */
 import {
-  ArrowRight, BookOpen, ChartLine, Check, ChevronLeft, ChevronRight, Clock, FilePen, FileText, Globe,
-  Grid2x2Plus, House, LayoutGrid, ListChecks, Mic, Plug, Plus, Puzzle, Search, Settings, Store, Table2,
+  ArrowRight, BookOpen, ChartLine, Check, ChevronLeft, ChevronRight, Clapperboard, Clock, Copy, ExternalLink, FilePen, FileText, Globe,
+  Grid2x2Plus, House, LayoutGrid, ListChecks, Mic, Plug, Plus, Puzzle, RefreshCw, Search, Settings, Store, Table2, Terminal,
 } from 'kineticons'
 import type { IconProps } from './icons/props.ts'
 import css from './RailIcon.module.css'
@@ -10,6 +10,7 @@ const icons = {
   home: House, workbenches: Grid2x2Plus, capabilities: FileText, plugins: Puzzle,
   schedules: Clock, market: Store, settings: Settings,
   applications: LayoutGrid, skills: BookOpen, services: Plug,
+  video: Clapperboard, cli: Terminal, refresh: RefreshCw, external: ExternalLink, copy: Copy,
   microphone: Mic, checklist: ListChecks, document: FilePen, globe: Globe, chart: ChartLine, table: Table2,
   add: Plus, check: Check, search: Search, previous: ChevronLeft, next: ChevronRight, arrow: ArrowRight,
 }

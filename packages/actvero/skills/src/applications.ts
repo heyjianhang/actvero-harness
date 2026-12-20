@@ -1,5 +1,6 @@
 /** Bundled application releases served by Main until the platform catalog is available. */
 import type { LocalSkills } from './local.ts'
+import { ApplicationCli } from './application-cli.ts'
 import { digest, fail } from './package.ts'
 
 interface Listing {
@@ -10,7 +11,8 @@ interface Listing {
 
 interface Release {
   id: string
-  category: 'office' | 'documents' | 'data'
+  category: 'office' | 'documents' | 'data' | 'media'
+  cli?: 'ffmpeg'
   zh: Listing
   en: Listing
   instructions: string
@@ -77,6 +79,16 @@ const releases: readonly Release[] = [
     ] },
     instructions: 'Inspect headers, row counts, identifiers, nulls and sample values. Resolve locale and unit ambiguity before conversion. Keep identifiers as text. Preserve originals, report transformations and unmatched records, and reconcile row counts and totals before presenting the result.',
   },
+  {
+    id: 'video', category: 'media', cli: 'ffmpeg',
+    zh: { name: '视频处理', description: '使用 FFmpeg 在本机剪辑、压缩视频和提取音频', examples: [
+      '把这段视频压缩到 20 MB 以内，尽量保留画质。', '截取视频的前 30 秒，另存为 MP4。', '提取视频中的音频，保存为 MP3。',
+    ] },
+    en: { name: 'Video tools', description: 'Trim, compress and extract audio locally with FFmpeg', examples: [
+      'Compress this video to under 20 MB while preserving quality.', 'Save the first 30 seconds as a new MP4.', 'Extract the audio from this video as an MP3.',
+    ] },
+    instructions: 'Use the locally installed FFmpeg for the requested edit. On macOS, if FFmpeg is missing from PATH, check /opt/homebrew/bin/ffmpeg and /usr/local/bin/ffmpeg. Confirm the input and output if ambiguous. Use only authorized local files. Check the available streams and duration before choosing codecs and bitrates. Use -n and a new output filename to preserve the original. Verify the resulting file and report its path, size and duration. If FFmpeg is unavailable, ask the user to check the dependency in Video tools. Do not install software or upload media.',
+  },
 ]
 
 const version = '1.0.0'
@@ -96,24 +108,34 @@ function skillPackage(release: Release) {
  * @param local Native installation owner.
  * @param language Requested display language.
  * @param scope Digest identifying the current account's service preferences.
+ * @param cli Main-owned availability of local commands.
  * @returns Listings without package contents or credentials.
  */
-export async function applications(local: LocalSkills, language: string, scope = digest('')) {
+export async function applications(local: LocalSkills, language: string, scope = digest(''), cli = new ApplicationCli()) {
   const installed = await local.applicationState(scope)
-  return releases.map((release) => {
+  return Promise.all(releases.map(async (release) => {
     const { name, bytes } = skillPackage(release)
     const row = installed.find(item => item.name === name)
     const files = row?.files
     const owned = files?.length === 1 && files[0]?.path === 'SKILL.md' && files[0].sha256 === digest(bytes)
     return {
       id: release.id, category: release.category, version, skill: name,
+      ...(release.cli ? { cli: await cli.view(!!row && owned) } : {}),
       ...release[language === 'zh' ? 'zh' : 'en'],
       ...(row && owned ? { installation: {
         id: row.id, enabled: row.enabled, versionId: row.versionId, scope, serviceId: row.serviceId,
       } } : {}),
       conflict: !!row && !owned,
     }
-  })
+  }))
+}
+
+/** Resolve only the CLI declared by a bundled application.
+ * @param id Selected release ID.
+ * @returns Built-in dependency identifier.
+ */
+export function applicationDependency(id: string) {
+  return releases.find(release => release.id === id)?.cli ?? fail('invalid_input')
 }
 
 /**
@@ -131,10 +153,12 @@ export function applicationDetail(id: string) {
 /** Import only the bundled release selected by ID through the native skill installer.
  * @param local Local package verifier, installer and Host synchronizer.
  * @param id Application identifier from the catalog.
+ * @param cli Local command verification for this Main instance.
  */
-export async function installApplication(local: LocalSkills, id: string): Promise<void> {
+export async function installApplication(local: LocalSkills, id: string, cli: ApplicationCli): Promise<void> {
   const release = releases.find(item => item.id === id)
   if (!release) return fail('invalid_input')
+  if (release.cli && (await cli.view(false)).status !== 'ready') return fail('application_cli_required')
   const { bytes, name } = skillPackage(release)
   const preview = await local.previewFiles(new Map([['SKILL.md', bytes]]), name)
   try { await local.install(preview.token) }

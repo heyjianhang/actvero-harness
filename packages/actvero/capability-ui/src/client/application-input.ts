@@ -5,7 +5,7 @@ import type { ReferenceInsert } from '@deepseek-ai/dsh-client-ui-conversation/cl
 import type { InputTriggerSource } from '@deepseek-ai/dsh-client-ui-input-trigger/client'
 import { applicationGlyph, ApplicationsGlyph } from './application-icons.tsx'
 import type { CapabilityHub } from '../contracts.ts'
-import { applicationKey, applicationService, type Application, type AppDirectory } from './application-directory.ts'
+import { applicationKey, applicationService, cliAvailable, type Application, type AppDirectory } from './application-directory.ts'
 import { insertReference, nativeSkills } from './selection.ts'
 
 const source = 'actvero.application'
@@ -70,6 +70,7 @@ export function applicationSource(ctx: Context, directory: AppDirectory): InputT
         const app = rows.find(item => applicationKey(item) === key)
         if (!app || revision(app) !== expected) throw new Error(t('appInvalid'))
         if (app.kind === 'service') return mention(app)
+        if (!cliAvailable(app)) throw new Error(t('cliRequired'))
         if (app.installation?.enabled) {
           const { serviceId } = app.installation
           const linked = serviceId && (await directory.connected(sessionId)).find(row => row.id === serviceId)
