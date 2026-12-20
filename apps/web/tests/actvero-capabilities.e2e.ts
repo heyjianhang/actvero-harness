@@ -171,7 +171,6 @@ function installDisplayFixtures(): void {
       request: async (action: string, input?: Record<string, unknown>) => {
         if (action === 'applicationDetail') return { skills: [], servers: [{
           name: connector.display_name, transport: 'http', status: 'connected',
-          tools: [{ name: 'read_notes', description: 'Read meeting notes' }], resources: 1,
         }] }
         if (action === 'localRemove') return rejectRemoval('connectorRemovals')
         if (action === 'state') {
@@ -519,21 +518,28 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             await market.click()
             await sections.getByRole('button', { name: 'Fixture connector' }).click()
             const services = page.getByRole('region', { name: 'MCP 服务' })
-            await services.locator('summary').click()
-            await services.getByText('read_notes').waitFor()
-            await services.getByText('Read meeting notes').waitFor()
+            const checkServiceSummary = async () => {
+              await services.getByText('Fixture connector', { exact: true }).waitFor()
+              await services.getByText('Streamable HTTP').waitFor()
+              await services.getByText('已连接', { exact: true }).waitFor()
+              expect(await services.locator('details').count()).toBe(0)
+            }
+            await checkServiceSummary()
             await page.screenshot({ path: join(repository, '.artifacts/market-app-service-dark.png') })
             await mine.click()
-            await services.getByText('关联 MCP 服务', { exact: true }).click()
+            await services.locator('summary').filter({ hasText: '关联 MCP 服务' }).press('Enter')
             await services.getByRole('button', { name: 'Fixture connector' }).click()
             await services.getByRole('button', { name: '解除关联' }).waitFor()
-            await services.locator('summary').click()
-            await services.getByText('read_notes').waitFor()
+            await checkServiceSummary()
             await skills.getByText('SKILL.md').waitFor()
             await skills.locator('summary svg.ki-book-open').waitFor()
+            await services.getByText('Fixture connector', { exact: true }).hover()
             await services.locator('svg.ki-plug').waitFor()
             await page.mouse.move(0, 0)
             await page.screenshot({ path: join(repository, '.artifacts/market-app-combined.png') })
+            await page.emulateMedia({ colorScheme: 'light' })
+            await checkServiceSummary()
+            await page.screenshot({ path: join(repository, '.artifacts/market-app-combined-light.png') })
             await page.getByRole('button', { name: '在对话中使用' }).click()
             const confirm = page.getByRole('dialog', { name: '会议纪要' })
             await confirm.getByText('Fixture connector').waitFor()

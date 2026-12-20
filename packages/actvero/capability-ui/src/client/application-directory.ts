@@ -47,10 +47,6 @@ export interface ApplicationDetail {
     name: string
     transport: 'stdio' | 'http' | 'sse'
     status: string
-    tools?: { name: string; description: string }[]
-    prompts?: number
-    resources?: number
-    templates?: number
   }[]
 }
 

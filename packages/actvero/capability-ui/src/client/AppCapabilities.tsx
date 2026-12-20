@@ -22,8 +22,6 @@ function status(value: string, t: Locale['t']) {
 }
 
 function Service({ server, t }: Locale & { server: Server }) {
-  const { tools } = server
-  const [expanded, setExpanded] = useState(false)
   return <div className={styles.capability}>
     <div className={`ki-trigger ${styles.line}`}>
       <RailIcon name="services" size={18} />
@@ -31,26 +29,12 @@ function Service({ server, t }: Locale & { server: Server }) {
       <span>{protocol[server.transport]}</span>
       <span className={styles.connection} data-ready={server.status === 'connected'}>{status(server.status, t)}</span>
     </div>
-    {tools?.length ? <details onToggle={event => setExpanded(event.currentTarget.open)}>
-      <summary className={styles.line}>
-        <strong>{t('toolSection')}<span>{tools.length}</span></strong>
-        <RailIcon name="next" size={16} />
-      </summary>
-      {expanded && <ul className={styles.tools}>
-        {tools.map((tool, index) => <li key={index}><code>{tool.name}</code>{tool.description && <div>{tool.description}</div>}</li>)}
-      </ul>}
-    </details> : <div className={styles.none}>{t(tools ? 'appNoTools' : 'appPendingTools')}</div>}
-    {!!(server.prompts || server.resources || server.templates) && <div className={styles.counts}>
-      {!!server.prompts && <span>{t('appPrompts')} {server.prompts}</span>}
-      {!!server.resources && <span>{t('appResources')} {server.resources}</span>}
-      {!!server.templates && <span>{t('appTemplates')} {server.templates}</span>}
-    </div>}
   </div>
 }
 
 /** Load only the open app's public capabilities. Closing or switching drops obsolete responses.
  * @param props Selected application, Main-backed metadata reader and translations.
- * @returns Expandable skill instructions and discovered tool lists.
+ * @returns Expandable skill instructions and MCP connection summaries.
  */
 export function AppCapabilities({ app, inspect, t, services, link, busy }: Locale & Pick<AppDirectory, 'inspect'> & {
   app: Application

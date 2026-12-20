@@ -24,7 +24,7 @@ Add platform or local MCP connections and choose which conversations can use the
 
 Manages platform MCP services and local stdio, Streamable HTTP and SSE configurations. Discovery preserves Tools, Prompts, Resources and Resource Templates with pagination. Protocol versions and capabilities are negotiated before use. Selected capabilities become tools only in the selected agent scope; native calls retain cancellation.
 
-Apps opens the same custom server editor and platform authorization dialog as the capability center. App details read the cached inventory without starting the server or testing credentials. The public view includes transport, status, tool names and descriptions, and counts for other capabilities. A service can be added to a draft after the user enables it for that conversation. Removing its draft reference keeps the conversation setting. Turn off the connector in the Add menu to revoke the conversation selection.
+Apps opens the same custom server editor and platform authorization dialog as the capability center. App details return only the service name, transport and connection status without starting the server or testing credentials. The Host still receives the full inventory for enabled tools. A service can be added to a draft after the user enables it for that conversation. Removing its draft reference keeps the conversation setting. Turn off the connector in the Add menu to revoke the conversation selection.
 
 Enable through the ACTVERO desktop composition (`ACTVERO_DESKTOP=1`). The owning Electron Main runtime provides the resource authority; client scripts do not discover sibling repositories or store bearer tokens.
 

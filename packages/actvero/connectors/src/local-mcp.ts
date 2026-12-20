@@ -227,16 +227,15 @@ export class LocalConnectors {
       },
     }
   }
-  /** Inspect the current discovery result without starting a process or opening a connection.
+  /** Read the service summary without starting a process or opening a connection.
    * @param id Installed device-local connector.
-   * @returns Main-only inventory and status, without the server configuration.
+   * @returns Service name, transport and connection status for the app details page.
    */
-  async applicationInventory(id: string) {
+  async applicationStatus(id: string) {
     const row = await this.record(id)
     return {
       name: row.config.name, transport: row.config.transport,
       status: this.states.get(id)?.status ?? (row.enabled ? 'connecting' : 'disabled'),
-      inventory: this.live.get(id)?.inventory,
     }
   }
   /**

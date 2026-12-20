@@ -121,16 +121,11 @@ summary.line::-webkit-details-marker { display: none; }
 summary.line:hover { background: var(--dsw-alias-interactive-bg-hover); }
 summary.line:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: -2px; border-radius: 10px; }
 details[open] > .line > svg:last-child { transform: rotate(90deg); }
-.capability details { border-top: 1px solid var(--dsw-alias-border-l4); }
-.instructions, .tools {
+.instructions {
   border-top: 1px solid var(--dsw-alias-border-l4); padding: 14px 18px; margin: 0;
   color: var(--dsw-alias-label-secondary); font-size: 13px; overflow-wrap: anywhere;
   max-height: 320px; overflow: auto; user-select: text;
+  white-space: pre-wrap;
 }
-.instructions { white-space: pre-wrap; }
-.tools { list-style: none; }
-.tools li + li { border-top: 1px solid var(--dsw-alias-border-l4); padding-top: 10px; margin-top: 10px; }
-.tools code { color: var(--dsw-alias-label-primary); }
-.none, .counts { color: var(--dsw-alias-label-secondary); font-size: 13px; }
-.capability .none, .counts { padding: 0 18px 14px; }
-.counts { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.none { color: var(--dsw-alias-label-secondary); font-size: 13px; }
+.capability .none { padding: 0 18px 14px; }

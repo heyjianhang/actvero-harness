@@ -129,8 +129,9 @@ test('full primary capability discovery and calls use resource-specific POST wit
   const f = fixture()
   const inventory = await f.service.add(id)
   const before = f.requests.filter(row => row.rpc).length
-  const details = await f.service.dispatch('applicationDetail', { id }) as { servers: { tools: { name: string }[] }[] }
-  assert.equal(details.servers[0]!.tools[0]!.name, 'echo')
+  assert.deepEqual(await f.service.dispatch('applicationDetail', { id }), {
+    skills: [], servers: [{ name: '联调服务', transport: 'http', status: 'connected' }],
+  })
   assert.equal(f.requests.filter(row => row.rpc).length, before)
   assert.equal(inventory.tools.length, 1)
   assert.equal(inventory.prompts.length, 1)
@@ -253,7 +254,7 @@ test('unchanged capability refresh preserves registered tools; removal still inv
   }), /connector_not_enabled/)
 })
 
-test('stdio app details expose discovered tools without secrets and drop the inventory on disable', async () => {
+test('stdio app details show connection status while only the host receives the tool list', async () => {
   let persisted: unknown
   const main = new Connectors({
     identity: () => undefined, issue: async () => { throw new Error('must not issue') },
@@ -267,13 +268,13 @@ test('stdio app details expose discovered tools without secrets and drop the inv
   try {
     const row = await main.dispatch('localSave', { config: stdio }) as { id: string }
     assert.deepEqual(await main.dispatch('applicationDetail', { id: row.id }), {
-      skills: [], servers: [{ name: stdio.name, transport: 'stdio', status: 'connected',
-        tools: [{ name: 'echo', description: 'Echo acceptance input' }], prompts: 1, resources: 1, templates: 1 }],
+      skills: [], servers: [{ name: stdio.name, transport: 'stdio', status: 'connected' }],
     })
+    assert.equal((await main.hostSnapshot(['signed-out']))[0]!.inventory.tools[0]!.name, 'echo')
     await main.local!.enable(row.id, false)
-    const disabled = await main.dispatch('applicationDetail', { id: row.id }) as { servers: { status: string; tools?: object[] }[] }
-    assert.equal(disabled.servers[0]!.status, 'disabled')
-    assert.equal(disabled.servers[0]!.tools, undefined)
+    assert.deepEqual(await main.dispatch('applicationDetail', { id: row.id }), {
+      skills: [], servers: [{ name: stdio.name, transport: 'stdio', status: 'disabled' }],
+    })
     assert.deepEqual((await main.state('signed-out')).ready, [])
   } finally { await main.dispose() }
 })

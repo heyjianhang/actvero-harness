@@ -24,7 +24,7 @@ Browse experts, skills and connectors from the desktop sidebar and select capabi
 
 Registers Capability Center in the official sidebar, after Workbenches and before Plugins by default, to manage experts, skills and connectors. Skill and connector commands contribute to the official Add menu and use its searchable, keyboard-controlled popupSelect. Selectors contain capability rows only, without manager navigation. Each action receives the session captured at popup opening; inserting a skill keeps attachment chips and checks the draft revision.
 
-Market opens Apps, with links to Workbenches, Skills and the installed apps. Back and Forward revisit app details. App details list bundled skills and MCP servers separately. Expand a skill to read its entrypoint or a connected server to inspect the tools it exposes. Choose an example to append an app reference and editable text without sending or replacing the current draft. The Add menu and `@` offer enabled apps.
+Market opens Apps, with links to Workbenches, Skills and the installed apps. Back and Forward revisit app details. App details list bundled skills and MCP servers separately. Expand a skill to read its entrypoint. Each MCP row shows the service name, transport and connection status. Choose an example to append an app reference and editable text without sending or replacing the current draft. The Add menu and `@` offer enabled apps.
 
 An installed app can link to one existing MCP service. Linking saves the selection. Choose Use in chat and confirm access for that conversation. The Add menu and `@` offer the linked app only when its service is enabled and ready in the current chat. Sending verifies both the installed skill version and the linked service. Unlinking keeps the original connection.
 
