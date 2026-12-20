@@ -1,7 +1,7 @@
 /** Searchable app catalog and editable conversation starters for one installation. */
 import { useState } from 'react'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, ConfirmDialog, Input, Modal, RailIcon } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { Button, ConfirmDialog, Input, Modal, RailIcon } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { AppIcon } from './application-icons.tsx'
 import { applicationKey, applicationService, cliAvailable, installed, type Application, type AppDirectory, type Directory } from './application-directory.ts'
 import { AppCapabilities } from './AppCapabilities.tsx'

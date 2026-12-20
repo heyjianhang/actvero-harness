@@ -1,6 +1,6 @@
 /** The native header observes the same authoritative resource as the business view. */
 import type { WorkbenchHeaderProps } from '@actvero/dsh-capability-ui/client/contracts'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { checklistDocument } from '../document.ts'
 import styles from './checklist.module.css'
 

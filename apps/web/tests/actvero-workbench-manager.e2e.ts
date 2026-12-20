@@ -196,9 +196,8 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
 
       function startHost() {
         let capabilitiesClosed = false
-        const startedHost = new DesktopHostProcess(process.execPath, project, paths.profile, undefined, process.env,
-          undefined, undefined, { pnpm: join(pnpmDirectory, 'bin/pnpm.cjs'), nodeBin: dirname(process.execPath) },
-          undefined, undefined, (message) => {
+        const startedHost = new DesktopHostProcess(process.execPath, project, paths.profile, { environment: process.env,
+          packageManager: { pnpm: join(pnpmDirectory, 'bin/pnpm.mjs'), nodeBin: dirname(process.execPath) }, onCapabilityMessage: (message) => {
             if (capabilitiesClosed) return
             if (message.type === 'actvero:mcp:request' || message.type === 'actvero:skills:request') {
               startedHost.sendCapabilityMessage({ type: message.type === 'actvero:mcp:request' ? 'actvero:mcp:result' : 'actvero:skills:result', id: message.id, value: [] })
@@ -209,7 +208,7 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             } else if (message.type === 'actvero:experts:request') {
               startedHost.sendCapabilityMessage({ type: 'actvero:experts:result', id: message.id, error: 'expert_not_found' })
             }
-          }, () => { capabilitiesClosed = true })
+          }, onCapabilityClose: () => { capabilitiesClosed = true } })
         host = startedHost
         return startedHost.start()
       }

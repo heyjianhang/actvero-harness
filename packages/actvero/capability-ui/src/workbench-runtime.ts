@@ -129,7 +129,7 @@ export class WorkbenchRuntime extends TypertRemoteService {
       const provider = this.provider(selection)
       const storage = workbenchJsonStorage(provider)
       return { ...assembly,
-        sections: [...assembly.sections, { name: 'actvero-workbench', text: '{{actvero_workbench}}' }],
+        sections: [...assembly.sections, { order: 1001, name: 'actvero-workbench', text: '{{actvero_workbench}}' }],
         variables: { ...assembly.variables, actvero_workbench:
           `Workbench: ${selection.name} (${selection.version})\n${selection.expert?.instructions ?? ''}\n`
           + (selection.object ? `Bound business object: ${JSON.stringify(selection.object)}\n\nUse the bound object for business operations; viewing another object does not change this target.\n` : '')

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots'
+import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AccountBridge, AccountSnapshot, Organization } from '../src/protocol.ts'
 import type {} from '../src/client/index.ts'

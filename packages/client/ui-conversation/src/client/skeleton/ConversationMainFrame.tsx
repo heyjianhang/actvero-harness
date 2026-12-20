@@ -1,5 +1,5 @@
 /** Native Conversation outlet shared with optional main-surface layouts. */
-import type { FactoryComponentPropsOf, FactoryLocalComponentPropsOf } from '@deepseek-ai/dsh-client-ui-slots'
+import type { FactoryComponentPropsOf, FactoryLocalComponentPropsOf } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '../contract/slots.ts'
 
 type BodyProps = FactoryLocalComponentPropsOf<'conversation.main.frame', 'body'>

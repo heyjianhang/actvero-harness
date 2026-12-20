@@ -1,8 +1,8 @@
 /** Product destinations and controls for the layout's window history. */
 import type { Context } from '@deepseek-ai/cordis'
 import type { MainPanelId, PanelHistoryRegistry } from '@deepseek-ai/dsh-client-ui-layout/client'
-import { IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsHooks, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsHooks, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkbenchNavigation, WorkbenchObjectLocation } from '../../contracts.ts'

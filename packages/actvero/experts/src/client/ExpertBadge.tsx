@@ -1,7 +1,7 @@
 /** The composer owns a removable expert selection, separate from native agent presets. */
 import { useEffect, useState } from 'react'
-import { Tooltip, IconCloseOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { Tooltip, IconCloseOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ExpertSelection } from '../contracts.ts'
 import styles from './experts.module.css'
 

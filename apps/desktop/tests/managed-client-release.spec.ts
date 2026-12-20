@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { dump } from 'js-yaml'
-import { managedDesktopUpdateRoot, resolveDesktopAutoUpdateConfig, resolveDesktopUploadConfig } from '../scripts/desktop-auto-update-environment.mjs'
+import { managedDesktopUpdateRoot, resolveDesktopAutoUpdateConfig, resolveDesktopUploadConfig } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
 import { resolveDesktopPolicyEnvironment } from '../scripts/desktop-policy-environment.mjs'
 import { loadDesktopPackageEnvironment } from '../scripts/desktop-package-environment.mjs'
 import { createMacOSAppUpdateConfig, resolveMacOSAppUpdateFeed } from '../scripts/macos-app-update-config.mjs'
@@ -29,12 +29,12 @@ it('preserves a private product profile, remote platform and package options wit
 })
 
 it('embeds per-target managed feeds without COS credentials and preserves the channel', () => {
-  const env = { DSH_DESKTOP_UPDATE_BASE_URL: feed, DSH_DESKTOP_UPDATE_CHANNEL: 'latest' }
+  const env = { DSH_DESKTOP_UPDATE_BASE_URL: feed, DSH_DESKTOP_UPDATE_CHANNEL: 'stable' }
   for (const [platform, arch, target] of [['darwin', 'arm64', 'mac-arm64'], ['darwin', 'x64', 'mac-x64'], ['win32', 'x64', 'win-x64'], ['win32', 'arm64', 'win-arm64']] as const) {
-    expect(resolveDesktopAutoUpdateConfig(env, platform, arch)).toMatchObject({ publicUrl: `${feed}/${target}/`, channel: 'latest', useMultipleRangeRequest: false })
+    expect(resolveDesktopAutoUpdateConfig(env, platform, arch)).toMatchObject({ publicUrl: `${feed}/${target}/`, channel: 'stable', useMultipleRangeRequest: false })
   }
   expect(() => resolveDesktopUploadConfig(env, 'win32', 'x64')).toThrow('platform CLI')
-  const selected = resolveMacOSAppUpdateFeed([{ provider: 'generic', url: feed + '/mac-arm64/', channel: 'latest', useMultipleRangeRequest: false }])
+  const selected = resolveMacOSAppUpdateFeed([{ provider: 'generic', url: feed + '/mac-arm64/', channel: 'stable', useMultipleRangeRequest: false }])
   expect(createMacOSAppUpdateConfig(selected, 'updater')).toMatchObject({ useMultipleRangeRequest: false })
 })
 
@@ -52,8 +52,8 @@ it('loads the managed configuration from the platform file and preserves explici
   const root = await mkdtemp(join(tmpdir(), 'managed-feed-settings-'))
   roots.push(root)
   await writeFile(join(root, '.env.macos'), `DSH_DESKTOP_UPDATE_BASE_URL=${feed}\nDSH_DESKTOP_UPDATE_CHANNEL=nightly\nDSH_DESKTOP_MANDATORY_UPDATE_DISABLED=1\n`)
-  const settings = loadDesktopPackageEnvironment('darwin', { DSH_DESKTOP_UPDATE_BASE_URL: 'https://stale.example.com', DSH_DESKTOP_UPDATE_CHANNEL: 'latest' }, root)
-  expect(resolveDesktopAutoUpdateConfig(settings, 'darwin', 'arm64')).toMatchObject({ publicUrl: `${feed}/mac-arm64/`, channel: 'latest' })
+  const settings = loadDesktopPackageEnvironment('darwin', { DSH_DESKTOP_UPDATE_BASE_URL: 'https://stale.example.com', DSH_DESKTOP_UPDATE_CHANNEL: 'stable' }, root)
+  expect(resolveDesktopAutoUpdateConfig(settings, 'darwin', 'arm64')).toMatchObject({ publicUrl: `${feed}/mac-arm64/`, channel: 'stable' })
   expect(resolveDesktopPolicyEnvironment(settings)).toBeUndefined()
   expect(loadDesktopPackageEnvironment('darwin', {}, root).DSH_DESKTOP_UPDATE_CHANNEL).toBe('nightly')
 })

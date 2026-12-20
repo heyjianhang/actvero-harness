@@ -4,11 +4,11 @@
  * ReferenceChipNode; this component renders whatever the node carries.
  */
 import clsx from 'clsx'
-import { IconCloseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconCloseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { createContext, useContext, type ReactNode } from 'react'
-import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
-import { ReferenceIconRegular } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { ReferenceIconKind } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { ReferenceIconRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { ReferenceIconKind } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import css from './ReferenceChip.module.css'
 import referenceCss from './composer-editor.module.css'
 

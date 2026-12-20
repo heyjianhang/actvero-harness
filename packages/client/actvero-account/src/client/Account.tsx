@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import {
   Button, Input, Menu, MenuItemButton, Tooltip, LogoutIcon, IconSettingsOutlineRegular,
   IconUserOutlineMedium, IconRightUpOutlineRegular, IconChevronDownOutlineRegular,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { AccountBridge, AccountSnapshot } from '../protocol.ts'
 import { errorKey } from './locales.ts'
 import css from './Account.module.css'

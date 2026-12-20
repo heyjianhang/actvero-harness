@@ -493,7 +493,7 @@ class PlatformAdapter extends LlmAdapter {
       const image = await attachment.readImageRequest(block.attachment, {
         width: block.attachment.width,
         height: block.attachment.height,
-        maxBytes: IMAGE_MAX_BYTES,
+        maxImageBytes: IMAGE_MAX_BYTES, imageTargetBytes: IMAGE_MAX_BYTES,
       }, signal)
       parts.push({ type: 'text', text: requestImageHandleText(block.attachment, image) })
       parts.push({ type: 'image_url', image_url: { url: `data:${image.mediaType};base64,${Buffer.from(image.data).toString('base64')}` } })

@@ -3,7 +3,7 @@ import { CustomFields } from './CustomFields.tsx'
 import { CapabilityIdentity } from '@actvero/dsh-capability-ui/client/sources'
 import { customZh } from './locales/custom.ts'
 import { useEffect, useRef, useState } from 'react'
-import { Button, ConfirmDialog, Modal, Switch, IconPlusOutlineMedium, IconCloseOutlineMedium, IconLinkOutlineMedium, IconChevronLeftOutlineMedium, IconChevronRightOutlineMedium, IconSearchOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, ConfirmDialog, Modal, Switch, IconPlusOutlineMedium, IconCloseOutlineMedium, IconLinkOutlineMedium, IconChevronLeftOutlineMedium, IconChevronRightOutlineMedium, IconSearchOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { CustomConfig, CustomView } from '../local-config.ts'
 import s from './custom.module.css'
 import { FieldInput, Segmented } from './custom-controls.tsx'
@@ -45,7 +45,7 @@ export function CustomMcp({ onClose,t,initialItem,market,startInForm=false }:{
   const [headers,setHeaders]=useState<[string,string][]>([]),[env,setEnv]=useState<[string,string][]>([])
   const [busy,setBusy]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[confirm,setConfirm]=useState(false),[authDraft,setAuthDraft]=useState<string>()
   const [json,setJson]=useState(''),[draft,setDraft]=useState<Draft>(),[selected,setSelected]=useState<number[]>([]),[results,setResults]=useState<Record<number,{ item?:CustomView;error?:string }>>({})
-  const alive=useRef(true),body=useRef<HTMLDivElement>(null),draftToken=useRef<string>()
+  const alive=useRef(true),body=useRef<HTMLDivElement>(null),draftToken=useRef<string | undefined>(undefined)
   const reset=()=>{setError('');setNotice('');setConfirm(false);setAuthDraft(undefined)}
   const open = (item?: CustomView) => {
     const next = item ? { ...blank(!!market), ...item } : blank(!!market)

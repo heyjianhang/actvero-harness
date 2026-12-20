@@ -65,9 +65,10 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
         host!.sendCapabilityMessage({ type:'actvero:experts:control',id,action,input })
       })
       let stopping=false
-      const createHost=()=>new DesktopHostProcess(process.execPath, project, paths.profile,undefined,process.env,
-        undefined,undefined,undefined,undefined,undefined,onCapability)
-      const onCapability:NonNullable<ConstructorParameters<typeof DesktopHostProcess>[10]>=(message)=>{
+      const createHost=()=>new DesktopHostProcess(process.execPath, project, paths.profile,{
+        environment: process.env, onCapabilityMessage:onCapability,
+      })
+      const onCapability:NonNullable<NonNullable<ConstructorParameters<typeof DesktopHostProcess>[3]>['onCapabilityMessage']>=(message)=>{
         if(stopping)return
 
         if(message.type==='actvero:mcp:request'||message.type==='actvero:skills:request')host?.sendCapabilityMessage({ type:message.type==='actvero:mcp:request'?'actvero:mcp:result':'actvero:skills:result',id:message.id,value:[] })
@@ -101,12 +102,7 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
           expect(serialized).not.toContain('@deepseek-ai/dsh-client-ui-settings-account')
           expect(serialized).not.toContain('@deepseek-ai/dsh-client-ui-account-notifications')
           expect(serialized).not.toContain('@deepseek-ai/dsh-client-ui-brand-official')
-          const auth = await fetch(ready.url, { redirect: 'manual' })
-          const cookie = auth.headers
-            .getSetCookie()
-            .map(value => value.split(';')[0])
-            .join('; ')
-          await auth.body?.cancel()
+          const cookie = ready.authenticationCookie
           if (
             !graph ||
             typeof graph !== 'object' ||

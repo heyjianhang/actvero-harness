@@ -125,7 +125,7 @@ lines.on('close', () => { writeFileSync(process.env.CLOSED_FILE, 'closed'); proc
   const helper = new WorkbenchExpertBundle({ directory: f.bundle, runtimes: { node: process.execPath } })
   const activation = await helper.activate(f.scopes[0]!.ctx, f.environment, new AbortController().signal)
   expect(activation.expert?.instructions).toContain(`Command argv: ${JSON.stringify([process.execPath, server])}`)
-  const names = f.ctx.tools.schemas(f.a).map(tool => tool.name).filter(name => name.startsWith('mcp__wb_'))
+  const names = f.ctx.tools.getAll(f.a).map(tool => tool.name).filter(name => name.startsWith('mcp__wb_'))
   expect(names).toHaveLength(2)
   expect(f.ctx.tools.get(names[0]!, f.b)).toBeUndefined()
   expect(f.ctx.tools.get(names[0]!)).toBeUndefined()
@@ -137,7 +137,7 @@ lines.on('close', () => { writeFileSync(process.env.CLOSED_FILE, 'closed'); proc
   expect(f.ctx.tools.get(names[0]!, f.a)).toBeUndefined()
   expect(await readFile(closed, 'utf8')).toBe('closed')
   expect(await readFile(closedSecond, 'utf8')).toBe('closed')
-  expect(f.ctx.tools.schemas(f.a).some(tool => tool.name.startsWith('mcp__wb_'))).toBe(false)
+  expect(f.ctx.tools.getAll(f.a).some(tool => tool.name.startsWith('mcp__wb_'))).toBe(false)
 })
 
 it('refuses corrupt bundles and already-cancelled activation without mounting capabilities', async () => {
@@ -165,6 +165,6 @@ it.each([true, false])('reports MCP startup failure and releases the caller scop
   if (required) await expect(activation).rejects.toMatchObject({ code: 'dependency-unavailable' })
   else expect((await activation).expert?.instructions).toContain('Optional MCP unavailable: Unavailable service')
   await f.scopes[0]!.dispose()
-  expect(f.ctx.tools.schemas(f.a).some(tool => tool.name.startsWith('mcp__wb_'))).toBe(false)
+  expect(f.ctx.tools.getAll(f.a).some(tool => tool.name.startsWith('mcp__wb_'))).toBe(false)
   expect(await f.ctx.skills.get('delivery', { scope: f.a })).toBeUndefined()
 })

@@ -1,7 +1,7 @@
 /** Device setup for apps that depend on a local command. */
 import { useState } from 'react'
-import { Button, RailIcon, useClipboardCopy } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, RailIcon, useClipboardCopy } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { CliSetup } from './application-directory.ts'
 import styles from './applications.module.css'
 

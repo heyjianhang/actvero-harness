@@ -1,7 +1,7 @@
 import type {} from '@deepseek-ai/cordis'
 import type { PanelRoutes } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { ReactNode } from 'react'
-import type { HandleOf, LocaleNamespaceMap, PropsLocale, PropsRenderFactories, PropsRuntime, PropsStore, StoreDecl, StoreFactory } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HandleOf, LocaleNamespaceMap, PropsLocale, PropsRenderFactories, PropsRuntime, PropsStore, StoreDecl, StoreFactory } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { WorkbenchBackendRequest, WorkbenchBackendResponse } from '@actvero/dsh-client-account/protocol'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkbenchObjectId, WorkbenchReferenceInput, WorkbenchReferenceSnapshot } from './workbench-reference.ts'
@@ -218,7 +218,7 @@ declare module '@deepseek-ai/cordis' {
     actveroWorkbenches: ActveroWorkbenchRegistry
   }
 }
-import type {} from '@deepseek-ai/dsh-client-ui-slots'
+import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 /** Market destination for a custom server or a platform connection. */
 export type ConnectionDialog = ({
   kind: 'custom'
@@ -246,7 +246,7 @@ export interface CapabilityHub {
   insertService(id: string, prompt?: string): Promise<void>
 }
 declare module '@deepseek-ai/cordis' { interface Context { capabilityHub:CapabilityHub } }
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface ResourceProtocolMap { 'actvero-workbench': WorkbenchDocument }
   interface SlotMap {
     /** Full-page business header beside the optional host return control; keyed by the installed workbench id. */

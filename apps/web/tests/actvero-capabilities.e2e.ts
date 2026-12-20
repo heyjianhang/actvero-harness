@@ -401,65 +401,59 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
         new DesktopHostProcess(
           process.execPath,
           project,
-          paths.profile,
-          undefined,
-          process.env,
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          (message) => {
-            if (message.type === 'actvero:llm:request') {
-              host?.sendCapabilityMessage({ type: 'actvero:llm:result', id: message.id, error: 'platform_model_unavailable' })
-              return
-            }
-            if (message.type === 'actvero:workbench:request' && message.action === 'models') {
-              host?.sendCapabilityMessage({ type: 'actvero:workbench:result', id: message.id, value: [] })
-              return
-            }
-            if (message.type === 'actvero:experts:controlled') {
-              const p = controls.get(message.id)
-              if (p) {
-                controls.delete(message.id)
-                if (message.error) p.reject(new Error(message.error))
-                else p.resolve(message.value)
+          paths.profile, {
+            environment: process.env,
+            onCapabilityMessage: (message) => {
+              if (message.type === 'actvero:llm:request') {
+                host?.sendCapabilityMessage({ type: 'actvero:llm:result', id: message.id, error: 'platform_model_unavailable' })
+                return
               }
-              return
-            }
-            if (message.type === 'actvero:experts:request' && message.action === 'connector-state') {
-              const off =
-                Array.isArray(message.input.choices) &&
+              if (message.type === 'actvero:workbench:request' && message.action === 'models') {
+                host?.sendCapabilityMessage({ type: 'actvero:workbench:result', id: message.id, value: [] })
+                return
+              }
+              if (message.type === 'actvero:experts:controlled') {
+                const p = controls.get(message.id)
+                if (p) {
+                  controls.delete(message.id)
+                  if (message.error) p.reject(new Error(message.error))
+                  else p.resolve(message.value)
+                }
+                return
+              }
+              if (message.type === 'actvero:experts:request' && message.action === 'connector-state') {
+                const off =
+                  Array.isArray(message.input.choices) &&
                 message.input.choices.some(
                   c => c && c.scope === 'local' && c.id === 'public-connection' && c.enabled === false,
                 )
-              host?.sendCapabilityMessage({
-                type: 'actvero:experts:result',
-                id: message.id,
-                value: {
-                  added: ['public-connection'],
-                  enabled: off ? [] : ['public-connection'],
-                  ready: [],
-                  rows: [{ scope: 'local', id: 'public-connection', name: 'Public inert connection', required: false }],
-                },
-              })
-              return
-            }
-            if (scenario === 'apps' && message.type === 'actvero:skills:request') {
-              const result = message.action === 'list' ? apps.hostList() : apps.hostGet(String(message.input.id), String(message.input.versionId))
-              void result.then(value => host?.sendCapabilityMessage({ type: 'actvero:skills:result', id: message.id, value }))
-              return
-            }
-            if (message.type === 'actvero:mcp:request' || message.type === 'actvero:skills:request')
-              host?.sendCapabilityMessage({
-                type: message.type === 'actvero:mcp:request' ? 'actvero:mcp:result' : 'actvero:skills:result',
-                id: message.id,
-                value: [],
-              })
-            else if (message.type === 'actvero:experts:request')
-              host?.sendCapabilityMessage({ type: 'actvero:experts:result', id: message.id, error: 'expert_not_found' })
-          },
-        )
+                host?.sendCapabilityMessage({
+                  type: 'actvero:experts:result',
+                  id: message.id,
+                  value: {
+                    added: ['public-connection'],
+                    enabled: off ? [] : ['public-connection'],
+                    ready: [],
+                    rows: [{ scope: 'local', id: 'public-connection', name: 'Public inert connection', required: false }],
+                  },
+                })
+                return
+              }
+              if (scenario === 'apps' && message.type === 'actvero:skills:request') {
+                const result = message.action === 'list' ? apps.hostList() : apps.hostGet(String(message.input.id), String(message.input.versionId))
+                void result.then(value => host?.sendCapabilityMessage({ type: 'actvero:skills:result', id: message.id, value }))
+                return
+              }
+              if (message.type === 'actvero:mcp:request' || message.type === 'actvero:skills:request')
+                host?.sendCapabilityMessage({
+                  type: message.type === 'actvero:mcp:request' ? 'actvero:mcp:result' : 'actvero:skills:result',
+                  id: message.id,
+                  value: [],
+                })
+              else if (message.type === 'actvero:experts:request')
+                host?.sendCapabilityMessage({ type: 'actvero:experts:result', id: message.id, error: 'expert_not_found' })
+            },
+          })
       host = createHost()
       const ready = await host.start()
       const browser = await chromium.launch({ channel: 'chrome' })
@@ -468,6 +462,9 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
           locale: scenario === 'catalog' ? 'en-US' : 'zh-CN',
           viewport: { width: 1440, height: 1000 },
         })
+        const separator = ready.authenticationCookie.indexOf('=')
+        await context.addCookies([{ url: ready.url, name: ready.authenticationCookie.slice(0, separator),
+          value: ready.authenticationCookie.slice(separator + 1), httpOnly: true }])
         await context.exposeFunction('applicationRequest', (action: string, input: Record<string, unknown>) => apps.dispatch(action, input))
         const serviceIcon = 'data:image/png;base64,' + readFileSync(join(repository, 'apps/web/public/icon-192.png')).toString('base64')
         await context.addInitScript(installDisplayFixtures, serviceIcon)

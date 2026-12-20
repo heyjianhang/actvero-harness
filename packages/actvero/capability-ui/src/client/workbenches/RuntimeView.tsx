@@ -1,8 +1,9 @@
 /** Full business view and conversation-owned floating workbench preview. */
+import type { UiWorkspace } from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { useEffect, useRef, useState } from 'react'
 import { Button, Menu, Tooltip, IconCloseOutlineRegular, IconFullscreenOutlineRegular, IconNewChatOutlineRegular,
-  IconChevronDownOutlineRegular, IconSparkleRegular, IconLoadingOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { FactoryComponentPropsOf, PropsLocale, PropsRenderFactories, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+  IconChevronDownOutlineRegular, IconSparkleRegular, IconLoadingOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { FactoryComponentPropsOf, PropsLocale, PropsRenderFactories, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { WorkbenchClientContext } from '../../contracts.ts'
 import type { WorkbenchInstanceId } from '../../types.ts'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -16,7 +17,7 @@ import styles from './runtime.module.css'
 
 type Locale = PropsLocale<'actvero.workbenches'>
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface SlotFactoryMap {
     /** One business panel, independent of the conversation display mode. */
     'actvero.workbench.content': { scope: 'root'
@@ -140,10 +141,11 @@ export function OpenWorkbench({ t, useView, useSessions, renderFactorySlot, rend
 }
 
 /** Native composer and transcript keep the same Session when the window is collapsed. */
-export function WorkbenchChat({ useSession, renderFactorySlot }: PropsRuntime<'actvero.workbench.chat'> & PropsRenderFactories) {
+export function WorkbenchChat({ useSession, renderFactorySlot, openWorkspace }: PropsRuntime<'actvero.workbench.chat'> & PropsRenderFactories & Pick<UiWorkspace, 'openWorkspace'>) {
   const session = useSession(value => value)
   const hero = session.blank && !session.promptAttempted
   return <div className={styles.chatBody}>{renderFactorySlot('conversation.content', {
+    onWorkspaceSelected: openWorkspace,
     variant: 'embedded', phase: session.openState !== 'open' ? 'settling' : hero ? 'hero' : 'active', hero,
   })}</div>
 }

@@ -11,17 +11,29 @@
  * null; the overlay slot stays mounted. The card height clamps to the space
  * above the composer.
  */
-import { MenuGroup, MenuSurface, observeStickyMenuGroups } from '@deepseek-ai/dsh-client-ui-primitives'
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { MenuGroup, MenuSurface, observeStickyMenuGroups } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSyncExternalStore } from 'react'
 import clsx from 'clsx'
-import { IconCheckOutlineRegular, isMobileDevice, Switch, RiskConfirmation, useAnchoredMaxHeight } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { IconCheckOutlineRegular, isMobileDevice, Switch, RiskConfirmation, useAnchoredMaxHeight } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { filterOptions } from './popup.ts'
 import type { SelectOption } from './contract.ts'
 import { groupOptions } from './option-groups.ts'
 import type { PopupSelectController } from './popup.ts'
 import css from './PopupSelectView.module.css'
+
+function OptionToggle({ popup, index, toggle, label, submitting }: {
+  popup: PopupSelectController
+  index: number
+  toggle: NonNullable<SelectOption['toggle']>
+  label: string
+  submitting: boolean
+}) {
+  const select = useCallback(() => { void popup.select(index) }, [popup, index])
+  return <Switch checked={toggle.checked} disabled={toggle.disabled || submitting}
+    label={label} title={toggle.title} onChange={select} />
+}
 
 /** A decorative option portrait with a fallback that recovers when its URL changes. */
 function OptionAvatar({ avatar, icon: Icon }: { avatar: NonNullable<SelectOption['avatar']>; icon: SelectOption['icon'] }) {
@@ -58,8 +70,8 @@ export function PopupSelectView({ popup, t }: PopupSelectViewProps) {
   const cardRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const viewportRef = useRef<HTMLDivElement>(null)
-  const rows = useMemo(() => filterOptions(state.options, state.search, state.searchMode),
-    [state.options, state.search, state.searchMode])
+  const rows = useMemo(() => filterOptions(state.options, state.search),
+    [state.options, state.search])
   const groups = useMemo(() => groupOptions(rows), [rows])
   useEffect(() => {
     const viewport = viewportRef.current
@@ -85,7 +97,7 @@ export function PopupSelectView({ popup, t }: PopupSelectViewProps) {
   useEffect(() => {
     if (!state.open || state.confirming !== null) return
     const onPointerDown = (ev: PointerEvent): void => {
-      if (cardRef.current !== null && ev.target instanceof Node && cardRef.current.contains(ev.target)) return
+      if (cardRef.current !== null && cardRef.current.contains(ev.target as Node)) return
       popup.dismiss()
     }
     document.addEventListener('pointerdown', onPointerDown, true)
@@ -99,14 +111,7 @@ export function PopupSelectView({ popup, t }: PopupSelectViewProps) {
     searchRef.current?.focus()
   }, [state.open, state.confirming])
 
-  if (!state.open) return null
-
-  const confirmation = state.confirming?.confirmation
-  const emptyLabel = state.searchLabels === null
-    ? t('status.empty')
-    : state.options.length === 0 ? state.searchLabels.empty : state.searchLabels.noResults
-
-  const onKeyDown = (ev: React.KeyboardEvent<HTMLDivElement>): void => {
+  const onKeyDown = useCallback((ev: React.KeyboardEvent<HTMLDivElement>): void => {
     // ArrowLeft/ArrowRight fall through on purpose: the search input keeps
     // its native caret movement.
     switch (ev.key) {
@@ -141,7 +146,17 @@ export function PopupSelectView({ popup, t }: PopupSelectViewProps) {
         return
       default:
     }
-  }
+  }, [popup, rows.length, state.active, state.status])
+  const acknowledgeRisk = useCallback((value: boolean) => { popup.acknowledge(value) }, [popup])
+  const cancelRisk = useCallback(() => { popup.cancelConfirmation() }, [popup])
+  const confirmRisk = useCallback(() => { void popup.confirm() }, [popup])
+
+  if (!state.open) return null
+
+  const confirmation = state.confirming?.confirmation
+  const emptyLabel = state.searchLabels === null
+    ? t('status.empty')
+    : state.options.length === 0 ? state.searchLabels.empty : state.searchLabels.noResults
 
   const renderOption = (option: SelectOption, index: number) => (
     <div
@@ -163,8 +178,7 @@ export function PopupSelectView({ popup, t }: PopupSelectViewProps) {
       {option.detail !== undefined && <span className={css.detail}>{option.detail}</span>}
       {option.toggle !== undefined && (
         <span className={css.check} onClick={event => event.stopPropagation()}>
-          <Switch checked={option.toggle.checked} disabled={option.toggle.disabled || state.submitting}
-            label={option.label} title={option.toggle.title} onChange={() => { void popup.select(index) }} />
+          <OptionToggle popup={popup} index={index} toggle={option.toggle} label={option.label} submitting={state.submitting} />
         </span>
       )}
       {option.toggle === undefined && option.active === true && <span className={css.check}><IconCheckOutlineRegular /></span>}
@@ -223,9 +237,9 @@ export function PopupSelectView({ popup, t }: PopupSelectViewProps) {
           closeLabel={t('close')}
           confirmLabel={confirmation.confirmLabel}
           acknowledged={state.acknowledged}
-          onAcknowledgedChange={(value) => { popup.acknowledge(value) }}
-          onCancel={() => { popup.cancelConfirmation() }}
-          onConfirm={() => { void popup.confirm() }}
+          onAcknowledgedChange={acknowledgeRisk}
+          onCancel={cancelRisk}
+          onConfirm={confirmRisk}
         />
       )}
     </>

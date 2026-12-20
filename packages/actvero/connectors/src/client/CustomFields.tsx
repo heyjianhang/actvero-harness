@@ -1,6 +1,6 @@
 /** Editable MCP connection fields shared by the market and connector settings. */
 import { useLayoutEffect, useRef } from 'react'
-import { Button, IconPlusOutlineMedium, IconTrashOutlineMedium, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconPlusOutlineMedium, IconTrashOutlineMedium, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { CustomConfig, CustomView } from '../local-config.ts'
 import type { customZh } from './locales/custom.ts'
 import { ChoiceSelect, FieldInput, Segmented } from './custom-controls.tsx'

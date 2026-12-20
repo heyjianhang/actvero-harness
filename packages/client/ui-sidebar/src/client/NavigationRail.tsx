@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
-import { Tooltip, TooltipGroup } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tooltip, TooltipGroup } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { NewSessionButton } from './NewSessionButton.tsx'
 import type { SidebarRootComponentProps } from './contract/slots.ts'
 import { WindowNavigationControls } from './HeaderLeadingControls.tsx'
@@ -57,16 +57,16 @@ export function NavigationRail({ pane, secondaryPanel, usePanels, usePanelInfo, 
       document.removeEventListener('keydown', escape)
     }
   }, [floating, pane, preview, secondaryPanel, toggleSidebar])
-  const toggle = () => {
+  const toggle = useCallback(() => {
     setPreview(false)
     toggleSidebar()
-  }
-  const newSession = () => {
+  }, [toggleSidebar])
+  const newSession = useCallback(() => {
     setPreview(false)
     if (pane === 'overlay') toggleSidebar()
     trackEntryClick({ menu_name: 'new_session', position: 'sidebar' })
     startSession()
-  }
+  }, [pane, toggleSidebar, trackEntryClick, startSession])
   const controls = <div ref={toolbar} data-navigation-toolbar>
     <WindowNavigationControls renderHistorySlot={renderSlot} toggleSidebar={toggle} startSession={startSession}
       trackEntryClick={trackEntryClick} t={t} useShortcuts={useShortcuts} controls={secondaryPanel ? 'sidebar-module' : 'sidebar-conversations'} expanded={pane !== 'closed'}

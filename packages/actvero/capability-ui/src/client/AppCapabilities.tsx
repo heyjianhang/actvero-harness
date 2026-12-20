@@ -1,7 +1,7 @@
 /** The inspected release supplies both the skill sources and the MCP service descriptions. */
 import { useEffect, useState } from 'react'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, IconLinkOutlineMedium, RailIcon } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { Button, IconLinkOutlineMedium, RailIcon } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { AppIcon, ServiceAvatar } from './application-icons.tsx'
 import { applicationService, type AppDirectory, type Application, type ApplicationDetail } from './application-directory.ts'
 import styles from './applications.module.css'

@@ -571,8 +571,7 @@ describe('workbench runtime', () => {
       "You are an AI agent powered by DeepSeek Harness.
 
       Workbench: 文件工作台 (1.0.0)
-      Use the packaged CLI to manage business files.
-      "
+      Use the packaged CLI to manage business files."
     `)
   })
 
@@ -757,7 +756,7 @@ describe('workbench runtime', () => {
     expect(result.content[0]).toMatchObject({ type: 'text' })
     expect(JSON.stringify(result.content)).toContain('整理验收材料')
     expect(checklistDocument.parse(JSON.parse(runtime.read(document).json)).items.at(-1)?.text).toBe('整理验收材料')
-    expect({ prompt, schemas: ctx.tools.schemas(agent).filter(tool => tool.name.startsWith('workbench_')) }).toMatchSnapshot()
+    expect({ prompt, schemas: ctx.tools.getAll(agent).filter(tool => tool.name.startsWith('workbench_')).map(({ name, description, parameters }) => ({ name, description, parameters })) }).toMatchSnapshot()
     expect(ctx.sessionProjections.snapshot(agent.session).values.actveroWorkbench).toEqual(binding.selection)
     await runtime.detach({ sessionId: agent.id })
     expect(ctx.tools.get('workbench_action', agent)).toBeUndefined()

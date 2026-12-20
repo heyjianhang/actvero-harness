@@ -13,7 +13,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
-import type { PropsRenderSlots, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsRenderSlots, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { useEffect, useState, useRef } from 'react'
 import {
   Button,
@@ -29,10 +29,10 @@ import {
   IconLightOutlineMedium,
   IconCloseOutlineMedium,
   StateDot,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Catalog, Connector, LocalView } from '../contracts.ts'
 import styles from './connectors.module.css'
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     'actvero.connectors': keyof typeof zh
   }
@@ -116,7 +116,7 @@ function Panel({
     }
   }, [selected?.id])
   const operationEpoch = useRef(0)
-  const activeAttempt = useRef<string>()
+  const activeAttempt = useRef<string | undefined>(undefined)
   const alive = useRef(true)
   useEffect(() => {
     alive.current = true

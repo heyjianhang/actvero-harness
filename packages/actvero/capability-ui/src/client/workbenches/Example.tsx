@@ -1,7 +1,7 @@
 /** Built-in business view; human controls and AI actions share the Host document. */
 import { useState } from 'react'
-import { Button, Checkbox, Input } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, Checkbox, Input } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 import type { WorkbenchBodyProps } from '../../contracts.ts'
 import { checklistDocument } from '../../checklist-data.ts'

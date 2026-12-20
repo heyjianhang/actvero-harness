@@ -1,6 +1,8 @@
 /** Replay preserves the selected object independently of installed providers and rejects unsupported records. */
 import { Context } from '@deepseek-ai/cordis'
-import SessionStore, { SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
+import { createLiveSession, MemorySessionDataService, restoreCheckpoint } from '@deepseek-ai/dsh-agent-loop-testkit'
 import Projections from '@deepseek-ai/dsh-session-projection'
 import { expect, it, onTestFinished } from 'vitest'
 import { workbenchProjection } from '../src/workbench-projection.ts'
@@ -14,9 +16,10 @@ async function fixture() {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   await ctx.plugin(SessionStore)
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(Projections)
   await ctx.sessionProjections.register(workbenchProjection)
-  const session = ctx.sessions.create(SessionId('object-replay'))
+  const session = await createLiveSession(ctx, { id: SessionId('object-replay') })
   return { ctx, session }
 }
 
@@ -26,10 +29,10 @@ it('replays legacy selections, object bindings and detach records, retaining obj
   expect(ctx.sessionProjections.stateOf(session, 'actveroWorkbench')).toEqual(selection)
   const bound = { ...selection, object: { id: 'document-a' as WorkbenchObjectId, label: '文档 A' } }
   session.append('actvero/workbench', { schemaVersion: 2, selection: bound })
-  const restored = ctx.sessionProjections.restore({}, session.snapshotEvents(),
-    SessionLogOffset(0), session.header, session.inheritedEventCount)
+  const restored = restoreCheckpoint(ctx, {}, { events: session.snapshotEvents(), header: session.header, inheritedEventCount: session.inheritedEventCount, eventState: 'detached' })
   expect(restored.checkpoint.actveroWorkbench?.val).toEqual(bound)
-  const fork = ctx.sessions.fork(session)
+  const fork = await createLiveSession(ctx, { id: SessionId('inherited'), seed: session.snapshotEvents(),
+    inheritedEventCount: SessionLogOffset(session.snapshotEvents().length), meta: { isSeeded: true } })
   session.append('actvero/workbench', { schemaVersion: 1, selection: null })
   expect(ctx.sessionProjections.stateOf(session, 'actveroWorkbench')).toBeNull()
   expect(ctx.sessionProjections.stateOf(fork, 'actveroWorkbench')).toEqual(bound)
@@ -46,7 +49,10 @@ it.each([
   const event = { ...session.snapshotEvents().find(entry => entry.type === 'actvero/workbench')! }
   // Model corrupt JSONL data without weakening the production event union.
   Object.assign(event, { data })
-  expect(() => ctx.sessionProjections.restore({}, [event], SessionLogOffset(0), session.header, session.inheritedEventCount)).toThrow()
+  const { snapshot } = restoreCheckpoint(ctx, {}, {
+    events: [event], header: session.header, inheritedEventCount: session.inheritedEventCount, eventState: 'detached',
+  })
+  expect(snapshot.meta.actveroWorkbench).toMatchObject({ error: true })
 })
 
 

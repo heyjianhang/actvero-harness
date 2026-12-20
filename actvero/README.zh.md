@@ -17,6 +17,10 @@ ACTVERO_PLATFORM_URL=http://127.0.0.1:5194 pnpm run actvero:dev
 
 账户开发使用 `apps/desktop/.desktop-build/actvero-account-baseline/{home,electron-user-data}` 和调试端口 19429、19422、19430，不读取旧 ACTVERO 配置，也不替换已安装应用。重新加载构建产物前，先退出正在运行的账户开发实例。
 
+## 官方连接器
+
+在桌面端选择侧栏的「插件」→「连接器」，可浏览和安装官方连接器，也可以添加自定义 MCP 服务。首次升级到 DSH 0.3.0-rc.4 时默认启用这个标签页。停用后重启会保留选择。各连接器需单独安装，按服务要求授权。ACTVERO「市场」仍管理原有应用、工作台和技能，两处不会自动同步连接信息。
+
 ## 官方基线
 
 ```sh

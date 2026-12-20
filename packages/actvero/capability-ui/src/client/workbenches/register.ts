@@ -1,3 +1,4 @@
+import type {} from '@deepseek-ai/dsh-api-workspace-files/remote'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { prepareCreation } from '../selection.ts'
 import { RemoteError, remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
@@ -35,7 +36,7 @@ import { WorkbenchToolbar } from './Toolbar.tsx'
 import { registerWorkbenchReferences } from './references.tsx'
 import { registerWorkbenchCommands } from './commands.ts'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     'actvero.workbenches': keyof typeof zh
   }
@@ -295,7 +296,7 @@ export async function registerWorkbenches(ctx: Context): Promise<void> {
   const runtime = new WorkbenchClientRuntime(ctx)
   ctx.effect(() => {
     let active = true
-    void ctx.remote.session.canOpenWorkspacePath().then((result) => {
+    void ctx.remote.desktopFiles.canOpen().then((result) => {
       if (active) update({ canOpenDirectory: result.ok && result.value })
     }).catch((error: unknown) => { ctx.logger.warn('Unable to inspect native file opening: %s', error) })
     return () => { active = false }
@@ -745,7 +746,7 @@ export async function registerWorkbenches(ctx: Context): Promise<void> {
         if (!instance) throw new Error('Workbench has no managed data directory')
         const environment = await ctx.remote.actveroWorkbench.environment({ instanceId: instance.instanceId })
         if (!environment.ok) throw environment.error
-        const opened = await ctx.remote.session.openWorkspacePath({ path: environment.value.dataDirectory })
+        const opened = await ctx.remote.desktopFiles.open({ path: environment.value.dataDirectory })
         if (!opened.ok) throw opened.error
       } catch (error) {
         ctx.logger.warn('Unable to open workbench data directory: %s', error)
@@ -1034,7 +1035,10 @@ export async function registerWorkbenches(ctx: Context): Promise<void> {
     children: { 'actvero.workbench.chat': { kind: 'single', scope: 'session' },
       'actvero.workbench.header': { kind: 'keyed', scope: 'root' } },
   }, OpenWorkbench))
-  ctx.slots.inject('actvero.workbench.chat', () => ctx.slots.register({ name: 'actvero.workbench.chat' }, WorkbenchChat))
+  ctx.slots.inject('actvero.workbench.chat', () => ctx.slots.register({
+    name: 'actvero.workbench.chat',
+    inject: () => ({ openWorkspace: ctx.uiWorkspace.openWorkspace.bind(ctx.uiWorkspace) }),
+  }, WorkbenchChat))
   if (examples.length) ctx.slots.inject('actvero.workbench.body', () => ctx.slots.register({
     name: 'actvero.workbench.body', key: 'builtin:project-checklist', locale: namespace,
   }, Example))

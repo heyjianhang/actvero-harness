@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
-import { IconNewChatOutlineMedium, IconNewChatOutlineRegular, ShortcutKeys, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconNewChatOutlineMedium, IconNewChatOutlineRegular, ShortcutKeys, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SidebarRootComponentProps } from './contract/slots.ts'
 import css from './SidebarRoot.module.css'
 

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "dsh": "0.2.2-rc.5"
+    "dsh": "0.3.0-rc.4"
   },
   "exports": {
     ".": "./lib/index.js",
@@ -29,6 +29,6 @@
   "peerDependencies": {
     "@actvero/dsh-capability-ui": "0.1.0",
     "@actvero/dsh-experts": "0.1.0",
-    "@deepseek-ai/dsh-tools": "0.2.2-rc.5"
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.4"
   }
 }

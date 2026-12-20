@@ -1,7 +1,7 @@
 /** Movable business previews and native AI windows with separate saved positions. */
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { Button, IconCloseOutlineRegular, IconFullscreenOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, IconCloseOutlineRegular, IconFullscreenOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { WorkbenchInstanceId } from '../../types.ts'
 import styles from './runtime.module.css'
 
@@ -122,7 +122,7 @@ export function FloatingPreview({ instanceId, children, enter, collapse, t, mode
       <Button size="sm" className={styles.iconButton} aria-label={t('collapse')}
         onClick={collapse}><IconCloseOutlineRegular /></Button>
     </div>}
-    {mode === 'preview' ? <div className={styles.previewCanvas} {...{ inert: '' }} aria-hidden="true"
+    {mode === 'preview' ? <div className={styles.previewCanvas} inert aria-hidden="true"
       style={{ ...viewport, transform: `scale(${scale})` }}>{children}</div> : children}
   </aside>
 }

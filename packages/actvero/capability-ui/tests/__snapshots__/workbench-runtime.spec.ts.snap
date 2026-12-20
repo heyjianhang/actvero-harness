@@ -327,9 +327,11 @@ exports[`workbench runtime > records the expert request and AI business action t
   },
   "system": [
     {
-      "text": "You are an AI agent powered by DeepSeek Harness.
-
-Workbench: 项目清单 (1.0.0)
+      "text": "You are an AI agent powered by DeepSeek Harness.",
+      "type": "text",
+    },
+    {
+      "text": "Workbench: 项目清单 (1.0.0)
 帮助用户整理待办、补充任务、更新完成状态。先读取项目清单，仅在用户要求时修改。准确报告工具结果；遇到并发修改先重新读取，不要覆盖用户的手动操作。
 Use workbench_read to inspect current business data, then workbench_action to change it. Never claim a change before its tool succeeds.
 Actions: add args={"text":"task description"}; complete args={"id":"item id from read","completed":true or false}. Read returns json (business document with items) and revision. import-legacy is reserved for initial UI migration.",

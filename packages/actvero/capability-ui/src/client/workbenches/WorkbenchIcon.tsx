@@ -1,6 +1,6 @@
 /** Native application mark shared by workbench navigation and controls. */
 import { useState } from 'react'
-import { IconAppsAddOutlineRegular, IconChecklistOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconAppsAddOutlineRegular, IconChecklistOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import styles from './artwork.module.css'
 
 /** Render the shared workbench mark.

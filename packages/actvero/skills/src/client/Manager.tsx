@@ -16,7 +16,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-input-trigger/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@actvero/dsh-capability-ui/client/contracts'
-import type { PropsRuntime, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsRuntime, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Button,
@@ -33,10 +33,10 @@ import {
   IconDownloadOutlineMedium,
   IconNewChatOutlineMedium,
   type MenuEntry,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Catalog, Category, Skill, SkillDetail, LocalState } from '../contracts.ts'
 import styles from './skills.module.css'
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     'actvero.skills': keyof typeof zh
   }

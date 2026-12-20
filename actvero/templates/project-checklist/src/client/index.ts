@@ -2,7 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@actvero/dsh-capability-ui/client/contracts'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import { createElement } from 'react'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import manifest from '../../package.json'
 import metadata from '../../workbench.json'
 import preview from './assets/project-checklist.png'
@@ -10,7 +10,7 @@ import completed from './assets/project-checklist-completed.png'
 import { Checklist } from './Checklist.tsx'
 import { en, zh } from './locales.ts'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     'actvero.template.checklist': keyof typeof zh
   }

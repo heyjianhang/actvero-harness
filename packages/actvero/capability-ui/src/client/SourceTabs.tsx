@@ -1,6 +1,6 @@
 /** Shared source filters for expert, skill and connector managers. */
 import type { JSX } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import styles from './sources.module.css'
 
 type Source = 'platform' | 'local'

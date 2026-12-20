@@ -11,7 +11,7 @@ import { HeroHeading, WorkingLabel } from './ConversationCopy.tsx'
 import type { AccountSnapshot } from '../protocol.ts'
 import { AccountMenu, AccountSection, BrandMark, BrandName, type Operations } from './Account.tsx'
 import { en, zh, type CopyKey } from './locales.ts'
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     'actvero.account': CopyKey
   }

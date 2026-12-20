@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import styles from './checklist.module.css'
 
 const items = ['scope', 'materials', 'review'] as const

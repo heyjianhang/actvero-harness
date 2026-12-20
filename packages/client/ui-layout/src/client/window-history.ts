@@ -1,6 +1,6 @@
 /** Per-window navigation shared by toolbar, keyboard and mouse commands. */
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
-import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { PanelHistory } from './panel-history.ts'
 import type { MainPanelId, PanelHistoryRegistry, PanelInfo, PanelRoutes } from './service.ts'
 

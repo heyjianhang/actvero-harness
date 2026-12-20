@@ -116,12 +116,12 @@ async function exercise(ctx) {
       '- insert:', '    - id: bundle-fixture', `      name: ${JSON.stringify(pathToFileURL(fixture).href)}`, '',
     ].join('\n'))
     const environment = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/KEY|TOKEN|SECRET|PASSWORD/u.test(name)))
-    host = new DesktopHostProcess(process.execPath, project, paths.profile, undefined, { ...environment, DSH_HOME: home, ACTVERO_DESKTOP: '1', DSH_PERMISSION_MODE: 'danger-full-access', DSH_TELEMETRY_MODE: 'DISABLED' },
-      undefined, undefined, { pnpm: join(pnpmDirectory, 'bin/pnpm.cjs'), nodeBin: dirname(process.execPath) }, undefined, undefined, (message) => {
+    host = new DesktopHostProcess(process.execPath, project, paths.profile, { environment: { ...environment, DSH_HOME: home, ACTVERO_DESKTOP: '1', DSH_PERMISSION_MODE: 'danger-full-access', DSH_TELEMETRY_MODE: 'DISABLED' },
+      packageManager: { pnpm: join(pnpmDirectory, 'bin/pnpm.mjs'), nodeBin: dirname(process.execPath) }, onCapabilityMessage: (message) => {
         if (message.type === 'actvero:mcp:request' || message.type === 'actvero:skills:request') {
           host?.sendCapabilityMessage({ type: message.type === 'actvero:mcp:request' ? 'actvero:mcp:result' : 'actvero:skills:result', id: message.id, value: [] })
         } else if (message.type === 'actvero:experts:request') host?.sendCapabilityMessage({ type: 'actvero:experts:result', id: message.id, error: 'expert_not_found' })
-      })
+      } })
     await host.start()
     await expect.poll(() => existsSync(report), { timeout: 25_000 }).toBe(true)
     const result = JSON.parse(readFileSync(report, 'utf8')) as Record<string, unknown>

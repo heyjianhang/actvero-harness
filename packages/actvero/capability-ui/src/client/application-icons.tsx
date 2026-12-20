@@ -1,8 +1,8 @@
 /** Keep each application recognizable across the market and both composer menus. */
 import { useEffect, useState, type ComponentProps } from 'react'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { RailIcon, type IconProps } from '@deepseek-ai/dsh-client-ui-primitives'
+import { RailIcon, type IconProps } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Application } from './application-directory.ts'
 import styles from './applications.module.css'
 

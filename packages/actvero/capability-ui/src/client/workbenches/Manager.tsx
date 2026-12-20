@@ -14,9 +14,9 @@ import {
   IconCloseOutlineMedium,
   IconCopyOutlineMedium,
   IconSearchOutlineMedium,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { workbenchArchiveSource, type PublishedWorkbench } from '@actvero/dsh-client-account/protocol'
-import type { PropsHooks, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsHooks, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { UiWorkspace } from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { workbenchCatalog, type ResolveText, type WorkbenchItem } from './catalog.ts'
 import type { WorkbenchAction } from './register.ts'
@@ -317,7 +317,7 @@ export function Manager({ t, market, useView, useWorkspaces, useSessions, action
   const source = market ? 'platform' : view.catalogSource
   const [detailSelection, setDetailSelection] = useState<{ source: 'platform' | 'local'; id: string; previewIndex: number }>()
   const fileInput = useRef<HTMLInputElement>(null)
-  const updateTarget = useRef<string>()
+  const updateTarget = useRef<string | undefined>(undefined)
   const [deleteData, setDeleteData] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [removeTarget, setRemoveTarget] = useState<WorkbenchItem>()

@@ -29,8 +29,8 @@ import {
   IconAgentPresetOutlineMedium,
   IconCopyOutlineMedium,
   type MenuEntry,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { expertCategories } from '../categories.ts'
 import { creatorSkillName } from '../creator-name.ts'
 import type { RemotePlan } from '../remote-contract.ts'
@@ -39,7 +39,7 @@ import { parseManifest } from '../schema.ts'
 import type { Bindings, DependencyCatalog, Expert as StoredExpert, ExpertManifest, ExpertSelection } from '../contracts.ts'
 import { normalizeExpertSelectionAvatar } from '../avatar.ts'
 import styles from './experts.module.css'
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     'actvero.experts': keyof typeof zh
   }
@@ -495,7 +495,7 @@ function Panel({ market, t, useExpert, createWithAI, loadLocalExperts, ctxResour
     [revision, setRevision] = useState(0),
     [loadedSource, setLoadedSource] = useState<'local' | 'platform'>()
   const initialized = useRef(false)
-  const sourceGeneration = useRef<number>()
+  const sourceGeneration = useRef<number | undefined>(undefined)
   const source = market ? 'platform' : preferredSource
   const [summoningId, setSummoningId] = useState<string>()
   const [updates, setUpdates] = useState<Record<string,{ from:string;to:string }>>({})

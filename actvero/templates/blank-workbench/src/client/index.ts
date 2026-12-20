@@ -2,7 +2,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@actvero/dsh-capability-ui/client/contracts'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { createElement } from 'react'
 import manifest from '../../package.json'
 import metadata from '../../workbench.json'
@@ -10,7 +10,7 @@ import metadata from '../../workbench.json'
 const zh = { empty: '空白工作台' }
 const en: Record<keyof typeof zh, string> = { empty: 'Blank workbench' }
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap { 'actvero.template.blank': keyof typeof zh }
 }
 

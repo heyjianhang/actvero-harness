@@ -7,12 +7,12 @@ import { type Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
-import type { PropsRuntime, PropsRenderFactories, PropsHooks, FactoryComponentPropsOf } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsRuntime, PropsRenderFactories, PropsHooks, FactoryComponentPropsOf } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { useCallback,useState } from 'react'
-import { RailIcon,Toast,IconWarningOutlineRegular,Button,IconChevronLeftOutlineMedium,IconAgentPresetOutlineMedium,IconSkillOutlineMedium,IconSkillOutlineRegular,IconLinkOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives'
+import { RailIcon,Toast,IconWarningOutlineRegular,Button,IconChevronLeftOutlineMedium,IconAgentPresetOutlineMedium,IconSkillOutlineMedium,IconSkillOutlineRegular,IconLinkOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { CapabilityTab,CapabilityBackNavigation,ConnectionDialog } from '../contracts.ts'
 import styles from './hub.module.css'
-declare module '@deepseek-ai/dsh-client-ui-slots'{interface LocaleNamespaceMap{ 'actvero.hub':keyof typeof zh }}
+declare module '@deepseek-ai/dsh-client-ui-slots/client'{interface LocaleNamespaceMap{ 'actvero.hub':keyof typeof zh }}
 function HomeIcon() {
   return <RailIcon name="home" />
 }
@@ -46,7 +46,7 @@ type CatalogPage = {
   notify(text: string, tone?: 'success'): void
 }
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface SlotFactoryMap {
     /** Shared manager host for the capability center and the market. */
     'actvero.catalog.page': {

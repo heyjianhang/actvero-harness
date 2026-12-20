@@ -1,7 +1,7 @@
 /** Native workbench navigation and actions; the host keeps its own return control. */
 import { useState } from 'react'
-import { ActionMenu, Button, Menu, IconChevronDownOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { FactoryComponentPropsOf } from '@deepseek-ai/dsh-client-ui-slots'
+import { ActionMenu, Button, Menu, IconChevronDownOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { FactoryComponentPropsOf } from '@deepseek-ai/dsh-client-ui-slots/client'
 import styles from './toolbar.module.css'
 
 /** Render author-owned navigation without moving content into the host through effects. */

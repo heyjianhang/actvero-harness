@@ -17,6 +17,10 @@ Market, Settings and the avatar appear in that order at the bottom of the sideba
 
 Account development uses `apps/desktop/.desktop-build/actvero-account-baseline/{home,electron-user-data}` and debug ports 19429, 19422 and 19430. It does not read old ACTVERO profiles or replace an installed application. Exit the existing account development instance before restarting with rebuilt artifacts.
 
+## Official connectors
+
+In Desktop, open **Plugins → Connectors** from the sidebar to browse and install official connectors or add a custom MCP server. The first upgrade to DSH 0.3.0-rc.4 enables the tab. Disabling it persists across restarts. Install each connector separately and authorize it when its service requires access. The ACTVERO market continues to manage existing applications, workbenches and skills. Connections are not synchronized between the two surfaces.
+
 ## Official baseline
 
 ```sh

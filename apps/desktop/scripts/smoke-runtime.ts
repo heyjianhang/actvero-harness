@@ -12,12 +12,12 @@ import { DesktopHostProcess, type DesktopHostReady } from '../src/host-process.t
 import { createPluginProfile } from '../src/project-manager.ts'
 import type { DesktopRuntimeDescriptor } from '../src/runtime-tree.ts'
 
-const OFFICE_SKILLS = ['office', 'office-docx', 'office-pptx', 'office-xlsx']
+const OFFICE_SKILLS = ['office']
 
 /**
- * Require each bundled Office skill to be listed and loaded with a nonempty body.
+ * Require the bundled `office` skill to be listed and loaded with a nonempty body.
  * @param results - Host probe results; `bytes` is the loaded body length, 0 when unlisted or not loaded.
- * @throws Error listing every result when a bundled Office skill is missing or empty.
+ * @throws Error listing every result when the bundled `office` skill is missing or empty.
  */
 export function assertOfficeSkillsLoadable(results: ReadonlyArray<{ readonly name: string; readonly bytes: number }>): void {
   if (!OFFICE_SKILLS.every(name => results.some(skill => skill.name === name && skill.bytes > 0))) {
@@ -50,9 +50,10 @@ export async function smokeDesktopRuntime(
   })
   const hostEnvironment = hostEnvironmentFor(home)
   const createHost = (profileHome: string) => new DesktopHostProcess(node, root,
-    join(profileHome, 'profiles', 'desktop'), undefined, hostEnvironmentFor(profileHome),
-    undefined, join(resourcesRuntime, 'primary-runtime'),
-    { pnpm: join(resourcesRuntime, 'primary-runtime', 'dependencies', 'pnpm', 'bin', 'pnpm.mjs'), nodeBin: join(resourcesRuntime, 'bin') })
+    join(profileHome, 'profiles', 'desktop'), {
+      environment: hostEnvironmentFor(profileHome), primaryRuntime: join(resourcesRuntime, 'primary-runtime'),
+      packageManager: { pnpm: join(resourcesRuntime, 'primary-runtime', 'dependencies', 'pnpm', 'bin', 'pnpm.mjs'), nodeBin: join(resourcesRuntime, 'bin') },
+    })
   const host = createHost(home)
   const peers: DesktopHostProcess[] = []
   try {
@@ -185,7 +186,7 @@ export function apply(ctx) {
     writeFileSync(join(profile, 'package.json'), JSON.stringify(manifest))
     // Exercise the shipped default; a port override would hide coinstalled-brand collisions.
     const ready = await startHost(host)
-    const cookie = await checkFrontend(ready.url)
+    const cookie = await checkFrontend(ready)
     const pluginResponse = await fetch(new URL('/desktop-smoke', ready.url), { headers: { cookie } })
     if (await pluginResponse.text() !== 'plugin route ready') throw new Error('desktop runtime: plugin HTTP route failed')
     const installation = await fetch(new URL('/desktop-smoke-install', ready.url), {
@@ -231,16 +232,16 @@ export function apply(ctx) {
     peers.push(peer)
     const peerReady = await startHost(peer)
     assertDifferentPorts(ready.url, peerReady.url)
-    await checkFrontend(peerReady.url)
+    await checkFrontend(peerReady)
     await host.stop()
-    await checkFrontend(peerReady.url)
+    await checkFrontend(peerReady)
     const restarted = createHost(home)
     peers.push(restarted)
     const restartedReady = await startHost(restarted)
     assertDifferentPorts(restartedReady.url, peerReady.url)
-    await checkFrontend(restartedReady.url)
+    await checkFrontend(restartedReady)
     await peer.stop()
-    await checkFrontend(restartedReady.url)
+    await checkFrontend(restartedReady)
     console.log('desktop runtime: concurrent isolated Hosts, independent shutdown and restart passed')
   } finally {
     const stopped = await Promise.allSettled([host, ...peers].map(instance => instance.stop()))
@@ -258,10 +259,7 @@ async function startHost(host: DesktopHostProcess): Promise<DesktopHostReady> {
   } finally { clearTimeout(timer) }
 }
 
-async function checkFrontend(url: string): Promise<string> {
-  const login = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000) })
-  const cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
-  await login.body?.cancel()
+async function checkFrontend({ url, authenticationCookie: cookie }: DesktopHostReady): Promise<string> {
   const response = await fetch(new URL('/', url), { headers: { cookie }, signal: AbortSignal.timeout(15_000) })
   if (response.status !== 200 || !(await response.text()).includes('<html')) {
     throw new Error('desktop runtime: packaged frontend smoke failed')

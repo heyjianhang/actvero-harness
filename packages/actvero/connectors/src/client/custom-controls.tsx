@@ -1,5 +1,5 @@
 import { useId, type ComponentProps, type ReactNode, type SelectHTMLAttributes } from 'react'
-import { Button, Input, IconChevronDownOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input, IconChevronDownOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import s from './custom.module.css'
 
 // DSH Input applies className to the outer span, which owns border and focus.
@@ -12,8 +12,12 @@ export function ChoiceSelect({ children, ...props }: SelectHTMLAttributes<HTMLSe
 }
 
 export function Segmented<T extends string>({ label, value, options, onChange, disabled, kind = 'radio' }: {
-  label: string; value: T; options: { value:T; label:ReactNode }[]
-  onChange: (value:T)=>void; disabled?: boolean; kind?: 'radio'|'tabs'
+  label: string
+  value: T
+  options: { value: T; label: ReactNode }[]
+  onChange: (value: T) => void
+  disabled?: boolean
+  kind?: 'radio' | 'tabs'
 }) {
   const id = useId()
   const tabs = kind === 'tabs'

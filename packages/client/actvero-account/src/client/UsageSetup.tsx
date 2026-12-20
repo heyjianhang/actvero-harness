@@ -2,9 +2,9 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import {
   Button, FileTypeIcon, IconArchiveCheckOutlineRegular, IconBranchOutlineRegular, IconCheckOutlineRegular,
   IconChevronLeftOutlineRegular, IconCodeOutlineRegular, IconFlatListOutlineRegular, IconListPenOutlineRegular, Modal,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
-import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { UsageChoice, WorkDetail } from './usage-choice.ts'
 import css from './UsageSetup.module.css'
 

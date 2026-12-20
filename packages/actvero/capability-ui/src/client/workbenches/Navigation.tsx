@@ -1,6 +1,6 @@
 /** Workbench catalog entry for the permanent navigation rail. */
-import { RailIcon, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsHooks, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { RailIcon, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsHooks, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { WorkbenchView } from './register.ts'
 import { WorkbenchIcon } from './WorkbenchIcon.tsx'
 import styles from './navigation.module.css'

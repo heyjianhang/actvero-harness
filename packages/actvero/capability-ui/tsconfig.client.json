@@ -21,6 +21,9 @@
   ],
   "references": [
     {
+      "path": "../../api/workspace-files/tsconfig.client.json"
+    },
+    {
       "path": "../../../vendor/cordis/tsconfig.json"
     },
     {
@@ -57,7 +60,7 @@
       "path": "../../client/resources/tsconfig.json"
     },
     {
-      "path": "../../client/ui-workspace/tsconfig.json"
+      "path": "../../client/ui-workspace/tsconfig.client.json"
     },
     {
       "path": "../../client/actvero-account/tsconfig.client.json"
@@ -81,7 +84,7 @@
       "path": "../../client/ui-settings/tsconfig.client.json"
     },
     {
-      "path": "../../client/ui-tool/tsconfig.json"
+      "path": "../../client/ui-tool/tsconfig.client.json"
     },
     {
       "path": "../../core/tools/tsconfig.json"

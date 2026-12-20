@@ -1,6 +1,6 @@
 import clsx from 'clsx'
-import { focusWithoutRing, IconPinFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsRenderFactories, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { focusWithoutRing, IconPinFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { InjectFace, PropsRenderFactories, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SidebarPanelMetadata, SidebarRootInjected, SidebarSectionOwnerProps } from './contract/slots.ts'
 import css from './SidebarRoot.module.css'
 

@@ -164,7 +164,7 @@ export class WorkbenchExpertBundle {
         continue
       }
       signal.throwIfAborted()
-      if (requirement.required) requiredTools.push(...tools.schemas(agent).map(item => item.name).filter(name => name.startsWith(`mcp__${serverName}__`)))
+      if (requirement.required) requiredTools.push(...tools.getAll(agent).map(item => item.name).filter(name => name.startsWith(`mcp__${serverName}__`)))
     }
     const commands: string[] = []
     for (const cli of bundle.dependencies.cli) {

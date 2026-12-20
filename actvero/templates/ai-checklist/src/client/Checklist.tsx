@@ -1,7 +1,7 @@
 /** Native resource updates are shared by manual controls and AI business tools. */
 import { useState } from 'react'
-import { Button, Checkbox, Input } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, Checkbox, Input } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { WorkbenchBodyProps, WorkbenchObjectId } from '@actvero/dsh-capability-ui/client/contracts'
 import type { WorkbenchModelCatalog } from '@actvero/dsh-capability-ui/types'
 import styles from './checklist.module.css'

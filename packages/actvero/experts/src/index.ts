@@ -77,7 +77,7 @@ export async function apply(ctx:Context){
     const assembly=await next(),agent=ctx.agents.list().find(a=>a===context.scope);if(!agent)return assembly
     const plan=await runtime(agent);if(!plan)return assembly
     return { ...assembly,
-      sections:[...assembly.sections,{ name:'actvero-expert',text:'{{actvero_expert}}' }],
+      sections:[...assembly.sections,{ order: 1000, name:'actvero-expert',text:'{{actvero_expert}}' }],
       variables:{ ...assembly.variables,actvero_expert:`Expert: ${plan.expert.name} (${plan.expert.version})\n${plan.expert.instructions}\n\n${plan.skills.filter(s=>s.load==='always').map(skill=>ctx.skills.renderContent(skill)).join('\n\n')}` },
     }
   })
