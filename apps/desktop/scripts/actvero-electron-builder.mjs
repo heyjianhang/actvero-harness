@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { officePackageDirectories } from '../../../scripts/libreoffice-packages.mjs'
 import { fileURLToPath } from 'node:url'
+import { sharedTextureAddonNames } from './verify-shared-texture.mjs'
 import { resolveDesktopTargetBuildPaths } from './desktop-build-paths.mjs'
 const appRoot = fileURLToPath(new URL('..', import.meta.url))
 
@@ -18,6 +19,7 @@ export function createActveroElectronBuilderConfig(product, directory, env = pro
   const platform = env.DSH_DESKTOP_TARGET_PLATFORM ?? process.platform
   const arch = env.DSH_DESKTOP_TARGET_ARCH ?? process.arch
   const compiler = env.ACTVERO_WORKBENCH_CLI_PAYLOAD
+  const native = `lib/native/${platform}-${arch}`
   const runtimeVersion = JSON.parse(readFileSync(join(appRoot, 'package.json'), 'utf8')).version
   const assertRuntime = async () => { const { verifyDesktopRuntime } = await import('../lib/types/runtime-tree.js'); await verifyDesktopRuntime(paths.dsh, runtimeVersion, { platform, arch }) }
   return {
@@ -27,10 +29,16 @@ export function createActveroElectronBuilderConfig(product, directory, env = pro
     extraMetadata: { version: product.version, dshDesktopAppId: product.applicationId, actveroBuildProduct: product },
     directories: { output: join(directory, 'artifacts', `${platform}-${arch}`) },
     asar: true, electronDist: paths.electron, electronFuses: { runAsNode: true },
-    files: ['lib/main.js', 'lib/actvero-build-product.json', 'lib/welcome/**/*', 'lib/preload-*.cjs', 'renderer/**/*', 'package.json',
+    files: ['lib/main.js', 'lib/operation-report-worker.js', 'lib/actvero-build-product.json', 'lib/welcome/**/*', 'lib/preload-*.cjs', 'renderer/**/*', 'package.json',
+      ...sharedTextureAddonNames(platform).map(name => `${native}/${name}.node`),
+      `${native}/frame-forwarding.json`, `${native}/frame-forwarding.LICENSE`,
       { from: paths.dsh, to: 'dsh', filter: ['**/*'] },
       { from: join(paths.dsh, 'node_modules'), to: 'dsh/node_modules', filter: ['**/*'] }],
     asarUnpack: ['**/*.{node,dylib,dll,so,exe}', '**/*.so.*', '**/spawn-helper', '**/@vscode/ripgrep-*/bin/rg',
+      `${native}/frame-forwarding.json`,
+      '**/node_modules/@deepseek-ai/dsh-cua-macos/native/bin/**/*',
+      '**/node_modules/@deepseek-ai/dsh-cua-windows/native/bin/**/*',
+      '**/node_modules/@deepseek-ai/dsh-cua-animations/native/bin/**/*',
       '**/node_modules/@deepseek-ai/libreoffice-kit/**/*',
       `**/node_modules/@deepseek-ai/libreoffice-kit-${platform}-${arch}/**/*`],
     extraResources: [{ from: paths.runtime, to: 'runtime' }, { from: join(directory, 'icon.png'), to: 'icon.png' },

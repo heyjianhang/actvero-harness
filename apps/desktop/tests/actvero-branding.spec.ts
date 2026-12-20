@@ -87,6 +87,12 @@ describe('ACTVERO build variants', () => {
     expect(!!tray).toBe(platform === 'win32')
     expect(packed.nsis.deleteAppDataOnUninstall).toBe(false)
     expect(packed.extraResources).toContainEqual({ from: cli, to: 'actvero-workbench' })
+    expect(packed.files).toContain('lib/operation-report-worker.js')
+    expect(packed.files).toContain(`lib/native/${platform}-x64/frame-forwarding.node`)
+    expect(packed.asarUnpack).toContain(`lib/native/${platform}-x64/frame-forwarding.json`)
+    expect(packed.asarUnpack).toContain('**/node_modules/@deepseek-ai/dsh-cua-animations/native/bin/**/*')
+    const provider = platform === 'darwin' ? 'macos' : 'windows'
+    expect(packed.asarUnpack).toContain(`**/node_modules/@deepseek-ai/dsh-cua-${provider}/native/bin/**/*`)
     expect(packed.asarUnpack).toContain('**/node_modules/@deepseek-ai/libreoffice-kit/**/*')
   })
   it('keeps official baseline copy unchanged and localizes the native product name', () => {

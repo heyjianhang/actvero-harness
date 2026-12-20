@@ -29,6 +29,7 @@ function fixture() {
 it('retains the last inventory and blocks mutations until a failed read recovers', async () => {
   const { actions, remote, latest } = fixture()
   await actions.refresh()
+  expect(remote.listBundles).toHaveBeenCalledWith({})
   remote.listBundles.mockRejectedValueOnce(new Error('offline'))
   await actions.refresh()
   expect(latest()).toMatchObject({ bundles: [bundle], inventoryFailed: true, refreshing: false })

@@ -3,7 +3,10 @@ import { apply as applyCapabilityHub, inject as capabilityHubDependencies } from
 import { registerWorkbenches } from './workbenches/register.ts'
 import remote from '@actvero/dsh-capability-ui/remote'
 
-export const inject = [...capabilityHubDependencies, 'remote.pluginManager', 'remote.session', 'resources', 'uiWorkspace', 'commandUi', 'sessions', 'inputTriggers', 'conversation', 'uiConversation']
+export const inject = [
+  ...capabilityHubDependencies, 'remote.pluginManager', 'remote.session', 'remote.desktopFiles',
+  'resources', 'uiWorkspace', 'inputTriggers', 'uiConversation',
+]
 
 /** Mount Actvero’s capability center and local workbench management.
  * @param ctx Client plugin scope.

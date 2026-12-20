@@ -60,7 +60,7 @@ make package TARGET=mac-arm64 FORMAT=dmg CONFIG=actvero/product.json OUT=dist
 
 快捷命令 `pnpm client:build <target>` 使用同一产品打包器，接受相同的打包选项。例如 `pnpm client:build mac-arm64 --check` 可在没有更新地址和存储配置时检查默认产品。更新默认关闭；普通安装包输出 `release.json`，`client:export` 则独立要求合格的更新构建文件与更新元数据。
 
-`actvero:check` 校验公开默认值、锁文件和图标。`actvero:build` 编译完整的桌面与客户端产物。`actvero:package` 准备目标运行时，包含 ACTVERO 账户与能力模块，校验运行时完整性并生成品牌包。安装包包含匹配目标架构的工作台 CLI 和离线编译器，打包时会验证该 CLI、归档中的 Main 导入、包内 Host、Office 转换和 Skill 发现。两个隔离的 Host 必须使用各自的默认端口同时提供前端，并通过独立退出、重启验证。`--dir` 生成解包后的测试应用；省略此参数，macOS 生成 DMG/ZIP，Windows 生成 NSIS 安装程序。这些命令不会发布或安装应用。
+`actvero:check` 校验公开默认值、锁文件和图标。`actvero:build` 编译完整的桌面与客户端产物。`actvero:package` 准备目标运行时，包含 ACTVERO 账户与能力模块，校验运行时完整性并生成品牌包。安装包包含匹配目标架构的工作台 CLI 和离线编译器，打包时会验证该 CLI、归档中的 Main 导入、包内 Host、Office 转换和 Skill 发现。两个隔离的 Host 必须使用各自的默认端口同时提供前端，并通过独立退出、重启验证。`--dir` 生成解包后的测试应用；省略此参数，macOS 生成 DMG/ZIP，Windows 生成 NSIS 安装程序。这些命令不会发布或安装应用。macOS 本地打包时会为目标架构编译「电脑操作」辅助程序，并用临时签名将它放在应用归档之外。
 
 图标、公开元数据和安装包位于 `apps/desktop/.desktop-build/actvero/products/<id>/<fingerprint>/`；安装包在该目录下的 `artifacts/<platform>-<arch>/`。配置或图标内容改变时，指纹也会改变。每次只构建一份配置：工作区编译文件和目标运行时准备目录由各构建共用。
 

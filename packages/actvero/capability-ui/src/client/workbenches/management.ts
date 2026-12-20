@@ -72,7 +72,7 @@ export function createWorkbenchManagement(
       while (requested && !disposed) {
         requested = false
         try {
-          const result = await remote.listBundles()
+          const result = await remote.listBundles({})
           if (!result.ok) { update({ inventoryFailed: true }); continue }
           update({ bundles: result.value, inventoryFailed: false })
         } catch (error) {

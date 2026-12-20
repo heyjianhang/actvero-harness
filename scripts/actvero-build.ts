@@ -61,6 +61,11 @@ async function main(): Promise<void> {
   const targetEnvironment = desktopElectronBuilderEnvironment({ ...environment,
     DSH_DESKTOP_TARGET_PLATFORM: target.platform, DSH_DESKTOP_TARGET_ARCH: target.arch }, true)
   if (!request.skipPrepare) {
+    if (target.platform === 'darwin') {
+      // Branded local builds use the matching source helper in place of the separately published macOS payload.
+      const arch = target.arch === 'x64' ? 'x86_64' : 'arm64'
+      await run(['--dir', 'packages/computer-use/cua-macos', 'run', 'build:native', '--arch', arch], targetEnvironment, root)
+    }
     await packageTarget({ target, directory: true, prepareOnly: true, unsigned: false,
       skipNotarization: false, check: false, requestedBuildVersion: undefined },
     targetEnvironment, undefined)
