@@ -1,5 +1,6 @@
 /** Application directory, connection controls and composer feedback. */
 export const applicationZh = {
+  appCreateServer: '接入自定义 MCP',
   media: '影音工具', cliConfigure: '设置', cliSetup: '本机设置', cliPending: '待设置',
   cliInstall: '安装 FFmpeg', cliInstallHint: '视频处理需要本机的 FFmpeg 命令行工具。已安装可直接检测。',
   cliInstructions: '安装指引', cliDownload: '打开 FFmpeg 下载页',
@@ -39,6 +40,7 @@ export const applicationZh = {
   appUnavailable: '请在桌面端接入应用。', appEdit: '管理自定义项', appBusy: '处理中…',
 }
 export const applicationEn: Record<keyof typeof applicationZh, string> = {
+  appCreateServer: 'Connect a custom MCP server',
   media: 'Media', cliConfigure: 'Set up', cliSetup: 'Device setup', cliPending: 'Setup required',
   cliInstall: 'Install FFmpeg', cliInstallHint: 'Video tools uses the FFmpeg command-line tool. If it’s already installed, check your device below.',
   cliInstructions: 'Installation guide', cliDownload: 'Open FFmpeg downloads',

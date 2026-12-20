@@ -1,4 +1,5 @@
 /** Shared directory discovery and atomic skill insertion for capability surfaces. */
+import { appendSpan } from './input-span.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type { ReferenceInsert } from '@deepseek-ai/dsh-client-ui-conversation/client'
@@ -95,16 +96,9 @@ export function insertReference(ctx: Context, sessionId: SessionId, reference: R
   const input = ctx.conversation.input.for(scope)
   const draft = input.state.getSnapshot()
   if (draft.draft && !/\s$/.test(draft.draft)) {
-    const end = draft.draft.length - draft.occurrences.reduce((sum, item) => sum + item.length - 1, 0)
-    if (!scope.bail(scope, 'slash/input-insert-text', { text: ' ', span: { start: end, end, draftRev: draft.draftRev } })) {
-      throw new Error('draft_busy')
-    }
+    if (!scope.bail(scope, 'slash/input-insert-text', { text: ' ', span: appendSpan(draft) })) throw new Error('draft_busy')
   }
-  const span = () => {
-    const { draft, occurrences, draftRev } = input.state.getSnapshot()
-    const end = draft.length - occurrences.reduce((sum, item) => sum + item.length - 1, 0)
-    return { start: end, end, draftRev }
-  }
+  const span = () => appendSpan(input.state.getSnapshot())
   if (!scope.bail(scope, 'slash/input-insert-reference', { span: span(), reference })) throw new Error('draft_busy')
   if (prompt) {
     const text = (/\s$/.test(input.state.getSnapshot().draft) ? '' : ' ') + prompt

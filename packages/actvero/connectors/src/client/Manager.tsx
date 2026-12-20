@@ -1,7 +1,6 @@
 import { CapabilityIdentity, SourceTabs, catalogStyles } from '@actvero/dsh-capability-ui/client/sources'
 import type { CustomView } from '../local-config.ts'
 import { zh, en } from './locales.ts'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { CatalogSkeleton } from '@actvero/dsh-capability-ui/client/loading'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
@@ -13,7 +12,6 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
-import { appendSpan } from './input-span.ts'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type { PropsRenderSlots, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { useEffect, useState, useRef } from 'react'
@@ -51,6 +49,7 @@ function errorText(error: unknown, t: PropsLocale<'actvero.connectors'>['t']): s
       {
         login_required: 'login',
         workspace_required: 'workspace',
+        connector_not_enabled: 'needsAttention',
         secure_storage_unavailable: 'cmStorageError',
         secure_storage_invalid: 'cmStorageInvalid',
       } as Record<string, keyof typeof zh>
@@ -77,15 +76,13 @@ function Panel({
   t,
   notify,
   useSessions,
-  append,
+  insertService,
   openConversation,
-  ensureConversation,
 }: PropsRuntime<'actvero.capability.content'> &
   PropsLocale<'actvero.connectors'> &
   PropsRenderSlots<'actvero.connector.brand.mark'> & {
-    append: (sessionId: string, text: string) => void
+    insertService: (id: string, prompt?: string) => Promise<void>
     openConversation: () => void
-    ensureConversation: () => Promise<string>
   }) {
   const [removeTarget, setRemoveTarget] = useState<CustomView>()
   const [disconnectTarget, setDisconnectTarget] = useState<Connector>()
@@ -260,21 +257,12 @@ function Panel({
       if (operationEpoch.current === epoch) setError(errorText(error, t))
     }
   }
-  const tryConnector = async (item: Connector) => {
-    const target = await ensureConversation()
-    await request('select', { id: item.id, sessionId: target, enabled: true })
-    close()
-    openConversation()
-  }
-  const insert = async (text: string) => {
-    if (!selected) return
-    const target = await ensureConversation()
-    await request('select', { id: selected.id, sessionId: target, enabled: true })
-    append(target, text)
+  const tryConnector = async (item: Connector, example?: string) => {
+    await insertService(item.id, example)
     close()
   }
-  if (connectionDialog && connectionDialog.kind !== 'platform') {
-    return <CustomMcp t={t} startInForm={connectionDialog.kind === 'create'} onClose={connectionDialog.close} />
+  if (connectionDialog?.kind === 'custom') {
+    return <CustomMcp key={connectionDialog.id ?? 'create'} t={t} startInForm market={connectionDialog} onClose={connectionDialog.close} />
   }
   const catalog = !connectionDialog && (
     <section className={styles.page}>
@@ -696,7 +684,7 @@ function Panel({
                     <Button
                       key={i}
                       disabled={busy || !!attempt || !local.added.includes(selected.id)}
-                      onClick={() => void run(() => insert(example))}
+                      onClick={() => void run(() => tryConnector(selected, example))}
                     >
                       <span>{example}</span>
                       <IconNewChatOutlineMedium size={20} />
@@ -749,28 +737,8 @@ export function apply(ctx: Context) {
         children: { 'actvero.connector.brand.mark': { kind: 'single', scope: 'root' } },
         locale: 'actvero.connectors',
         inject: () => ({
-          ensureConversation: async () => {
-            // Host and Client share the Cordis property name; use the public Client face here.
-            const sessions = ctx.sessions
-            const state = sessions.list.getSnapshot()
-            const id = Object.values(state.byId).find(s => (s.retainedBy.mainView ?? 0) > 0)?.id
-            if (!id || !state.byId[id]?.cwd) throw new Error('workspace_required')
-            return id
-          },
-          openConversation: () =>{  ctx.layout.selectPanel(null) },
-          append: (sessionId: string, text: string) => {
-            const scope = (ctx.sessions).scope(sessionId as SessionId)
-            if (!scope) throw new Error('session_unavailable')
-            {
-              const state = ctx.conversation.input.for(scope).state.getSnapshot()
-              const applied = scope.bail(scope, 'slash/input-insert-text', {
-                text: `\n${text}\n`,
-                span: appendSpan(state),
-              })
-              if (!applied) throw new Error('draft_busy')
-              ctx.layout.selectPanel(null)
-            }
-          },
+          insertService: ctx.capabilityHub.insertService,
+          openConversation: () => { ctx.layout.selectPanel(null) },
         }),
       },
       Panel,

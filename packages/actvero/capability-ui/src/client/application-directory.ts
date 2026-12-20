@@ -45,7 +45,7 @@ interface Connections {
   added: string[]
   enabled: string[]
   ready: string[]
-  rows?: { id: string; name: string; description: string; required: boolean; scope: string }[]
+  rows?: { id: string; name: string; description: string; icon?: string | null; required: boolean; scope: string }[]
 }
 
 /** Public details of a release. No executable configuration or connection secrets. */
@@ -227,7 +227,7 @@ export function createDirectory(ctx: Context, notify: CapabilityHub['notify']) {
     const result = await connectors.request('state', { sessionId }) as Connections
     return (result.rows ?? []).filter(row => (row.required || result.enabled.includes(row.id)) && result.ready.includes(row.id))
       .map(row => ({ kind: 'service', category: 'services', id: row.id, scope: row.scope, name: row.name,
-        description: row.description, examples: [], added: true }))
+        description: row.description, icon: row.icon, examples: [], added: true }))
   }
   const enabled = async (sessionId: SessionId) => {
     const results = await Promise.allSettled([packages(), connected(sessionId)])

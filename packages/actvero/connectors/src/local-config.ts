@@ -11,6 +11,8 @@ export interface CustomConfig {
   args: string[]
   cwd: string
   env: Record<string, string>
+  /** Explicit host variable names resolved only when a local command starts. */
+  envPassthrough?: string[]
   auth: AuthKind
   token: string
   headers: Record<string, string>
@@ -113,6 +115,14 @@ export function normalizeConfig(value: unknown): CustomConfig {
   }
   if (transport === 'stdio') {
     if (!result.command.trim()) return bad('command_required')
+    if (value.envPassthrough !== undefined) {
+      if (!Array.isArray(value.envPassthrough) || value.envPassthrough.length > 100) return bad()
+      const names = value.envPassthrough.map(key => text(key, 100))
+      const all = [...Object.keys(result.env), ...names]
+      if (new Set(all.map(key => key.toUpperCase())).size !== all.length) return bad()
+      dictionary(Object.fromEntries(names.map(key => [key, ''])))
+      if (names.length) result.envPassthrough = names
+    }
     result.url = ''
     result.auth = 'none'
     result.token = ''

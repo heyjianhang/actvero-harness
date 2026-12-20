@@ -219,9 +219,14 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 import type {} from '@deepseek-ai/dsh-client-ui-slots'
-/** Native connection editor launched from an application page. */
-export type ConnectionDialog = ({ kind: 'create' | 'manage' } | { kind: 'platform'; id: string }) & {
-  /** Dismiss the editor without replacing the application page. */
+/** Market destination for a custom server or a platform connection. */
+export type ConnectionDialog = ({
+  kind: 'custom'
+  id?: string
+  /** Open the saved server, or the catalog after removal or bulk import. */
+  finish(item?: { id: string; name: string }): void
+} | { kind: 'platform'; id: string }) & {
+  /** Return to the originating page. */
   close(): void
 }
 
@@ -230,7 +235,16 @@ export type CapabilityTab='experts'|'skills'|'connectors'
 /** Temporary back action supplied by a manager detail view. */
 export interface CapabilityBackNavigation { label:string; onBack():void }
 /** Client navigation and notifications shared by capability managers. */
-export interface CapabilityHub { open(tab:CapabilityTab):void;notify(text:string,tone?:'success'):void }
+export interface CapabilityHub {
+  open(tab: CapabilityTab): void
+  notify(text: string, tone?: 'success'): void
+  /** Enable a chosen service in the active workspace and insert its editable reference.
+   * @param id Connector selected in the manager.
+   * @param prompt Optional example to append to the draft.
+   * @returns Resolves after insertion, or rejects when no eligible conversation or connection exists.
+   */
+  insertService(id: string, prompt?: string): Promise<void>
+}
 declare module '@deepseek-ai/cordis' { interface Context { capabilityHub:CapabilityHub } }
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface ResourceProtocolMap { 'actvero-workbench': WorkbenchDocument }

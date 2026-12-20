@@ -3,7 +3,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ReferenceInsert } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { InputTriggerSource } from '@deepseek-ai/dsh-client-ui-input-trigger/client'
-import { applicationGlyph, ApplicationsGlyph } from './application-icons.tsx'
+import { applicationGlyph, ApplicationsGlyph, ApplicationReferenceIcon } from './application-icons.tsx'
 import type { CapabilityHub } from '../contracts.ts'
 import { applicationKey, applicationService, cliAvailable, type Application, type AppDirectory } from './application-directory.ts'
 import { insertReference, nativeSkills } from './selection.ts'
@@ -87,14 +87,22 @@ export function applicationSource(ctx: Context, directory: AppDirectory): InputT
   }
 }
 
-/** Register the @ menu and the Add menu. Only an explicit action in the app detail can enable a service.
+/** Register the @ menu and the Add menu. Only explicit user actions can enable a service.
  * @param ctx Client plugin scope.
  * @param directory Application metadata and connection authority.
  * @param notify Localized operation feedback.
- * @returns Action that prepares a draft in the foreground conversation.
+ * @returns Draft actions for app details and connector management.
  */
 export function registerApplicationInput(ctx: Context, directory: AppDirectory, notify: CapabilityHub['notify']) {
   const t = ctx.locale.bind('actvero.hub')
+  const resolve = async (sessionId: SessionId, ref: string) => {
+    const data = decode(ref)
+    if (!data || data[0] !== sessionId) return
+    return (await directory.suggest(sessionId)).find(app => applicationKey(app) === data[1] && revision(app) === data[2])
+  }
+  ctx.slots.inject('conversation.input.reference.icon', () => ctx.slots.register({
+    name: 'conversation.input.reference.icon', key: source, inject: () => ({ resolve }),
+  }, ApplicationReferenceIcon))
   ctx.effect(() => ctx.inputTriggers.registerSource(applicationSource(ctx, directory)))
   ctx.effect(() => ctx.commandUi.register({
     name: 'application', section: 'add', label: () => t('applications'), description: () => t('appHelp'),
@@ -114,20 +122,27 @@ export function registerApplicationInput(ctx: Context, directory: AppDirectory, 
       },
     },
   }))
-  return async (app: Application, prompt?: string) => {
-    const current = () => Object.values(ctx.sessions.list.getSnapshot().byId).find(item => item.retainedBy.mainView)?.id
-    const sessionId = current()
-    if (!sessionId || ctx.sessions.subagentAddress(sessionId) !== undefined) {
+  const current = () => Object.values(ctx.sessions.list.getSnapshot().byId).find(item => item.retainedBy.mainView)
+  const insertService = async (id: string, prompt?: string) => {
+    const session = current()
+    if (!session?.cwd || ctx.sessions.subagentAddress(session.id) !== undefined) throw new Error('workspace_required')
+    const service = await directory.enableService(session.id, id)
+    if (!service || current()?.id !== session.id) throw new Error('connector_not_enabled')
+    insertReference(ctx, session.id, reference(service, session.id), prompt)
+  }
+  const prepare = async (app: Application, prompt?: string) => {
+    const sessionId = current()?.id
+    if (!sessionId || ctx.sessions.subagentAddress(sessionId) !== undefined || (app.kind === 'service' && !current()?.cwd)) {
       notify(t('appWorkspace'))
       return
     }
     try {
+      if (app.kind === 'service') return await insertService(app.id, prompt)
       const serviceId = applicationService(app)
-      const service = serviceId ? await directory.enableService(sessionId, serviceId) : undefined
-      if (serviceId && !service) { notify(t('appNotReady')); return }
-      if (sessionId !== current()) return
-      const target = app.kind === 'service' && service ? service : app
-      insertReference(ctx, sessionId, reference(target, sessionId), prompt)
+      if (serviceId && !await directory.enableService(sessionId, serviceId)) { notify(t('appNotReady')); return }
+      if (sessionId !== current()?.id) return
+      insertReference(ctx, sessionId, reference(app, sessionId), prompt)
     } catch (_error) { notify(t(applicationService(app) ? 'appNotReady' : 'appDraft')) }
   }
+  return { prepare, insertService }
 }

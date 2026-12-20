@@ -200,6 +200,8 @@ export class ReferenceChipNode extends DecoratorNode<JSX.Element> {
   override decorate(editor: LexicalEditor): JSX.Element {
     return (
       <ReferenceChip
+        source={this.__source}
+        reference={this.__ref}
         onRemove={() => {
           editor.update(() => {
             const node = $getNodeByKey(this.__key)

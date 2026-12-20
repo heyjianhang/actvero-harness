@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render } from '@testing-library/react'
-import { ReferenceChip } from '../src/client/input/editor/ReferenceChip.tsx'
+import { ReferenceChip, ReferenceIconSlot } from '../src/client/input/editor/ReferenceChip.tsx'
 
 afterEach(cleanup)
 
@@ -17,6 +17,17 @@ describe('ReferenceChip', () => {
     expect(getByTitle('Research notes')).toBeTruthy()
     expect(container.querySelector('svg')).not.toBeNull()
     expect(container.textContent).toBe('Research notes')
+  })
+
+  it('uses the reference source for the inline mark and keeps the remove control', () => {
+    const { container, getByRole } = render(
+      <ReferenceIconSlot.Provider value={(_key, owner, options) =>
+        <span data-owner={options?.entryKey}>{JSON.stringify(owner)}</span>}>
+        <ReferenceChip source="apps" reference="notes" label="Notebook" appearance="skill" invalid={false} onRemove={() => {}} />
+      </ReferenceIconSlot.Provider>,
+    )
+    expect(container.querySelector('[data-owner="apps"]')?.textContent).toBe(JSON.stringify({ reference: 'notes', label: 'Notebook' }))
+    expect(getByRole('button', { name: 'Notebook ×' })).toBeTruthy()
   })
 
   it('falls back to the trigger marker without an appearance', () => {

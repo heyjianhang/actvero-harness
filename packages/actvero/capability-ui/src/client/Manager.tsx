@@ -88,7 +88,7 @@ export const inject=['slots','locale','layout','commandUi','sessions','conversat
 export function apply(ctx:Context){
   const scope=ctx
   {
-    const hub=new Hub(scope);scope.effect(()=>scope.reflect.provide('capabilityHub',hub))
+    const hub = new Hub(scope)
     scope.effect(()=>scope.locale.register('actvero.hub',{ zh,en }));const t=scope.locale.bind('actvero.hub')
     scope.inject(['panelHistory'], child => child.effect(() => child.panelHistory.register(['actvero-capabilities' as MainPanelId], {
       getSnapshot: hub.getSnapshot, subscribe: hub.subscribe, same: Object.is,
@@ -102,7 +102,10 @@ export function apply(ctx:Context){
       name: 'actvero.catalog.page', scope: 'root', locale: 'actvero.hub',
       children: { 'actvero.capability.content': { kind: 'keyed', scope: 'root' } },
     }, Catalog))
-    registerMarket(scope, hub.notify)
+    const insertService = registerMarket(scope, hub.notify)
+    scope.effect(() => scope.reflect.provide('capabilityHub', {
+      open: (tab: CapabilityTab) => hub.open(tab), notify: hub.notify, insertService,
+    }))
     scope.slots.inject('main',()=>scope.slots.register({ name:'main',key:'actvero-capabilities' as MainPanelId,locale:'actvero.hub',inject:()=>({ hooks:{ selected:{ getSnapshot:hub.getSnapshot,subscribe:hub.subscribe } },notify:hub.notify,open:(tab:CapabilityTab)=>hub.open(tab) }) },Panel))
   }
 }

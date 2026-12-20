@@ -136,6 +136,13 @@ function expectInitializationBlocked(shell: SessionInputShell): void {
 }
 
 describe('draft document values', () => {
+  it('restores a skill-style application chip from its owner reference without storing artwork', () => {
+    const draft = documentOf({
+      source: 'actvero.application', ref: 'app-reference', appearance: 'skill', label: 'Notebook', clipboardText: '@Notebook',
+    })
+    expect(parseStoredDraft(JSON.parse(JSON.stringify(draft)))).toEqual(draft)
+  })
+
   it.each(['', 'plain text', 'first\nsecond\n', '\n\n', '🙂 中文 e\u0301\n第二行'])('round-trips plain text %j', (text) => {
     const expected = { text, references: [] }
     expect(resolveDraftInput(text)).toEqual(expected)

@@ -2,7 +2,8 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { ListToolsRequestSchema, CallToolRequestSchema, ListPromptsRequestSchema, GetPromptRequestSchema, ListResourcesRequestSchema, ReadResourceRequestSchema, ListResourceTemplatesRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 export function fixture(onCall=()=>{}) {
- const server=new Server({name:'local-acceptance',version:'1.0.0'},{capabilities:{tools:{listChanged:true},prompts:{listChanged:true},resources:{listChanged:true}}});
+ const icons=process.env.ACCEPTANCE_ICON ? [{src:'https://example.test/icon.png'},{src:process.env.ACCEPTANCE_ICON}] : undefined;
+ const server=new Server({name:'local-acceptance',version:'1.0.0',icons},{capabilities:{tools:{listChanged:true},prompts:{listChanged:true},resources:{listChanged:true}}});
  server.setRequestHandler(ListToolsRequestSchema,async()=>({tools:[{name:'echo',description:'Echo acceptance input',inputSchema:{type:'object',properties:{text:{type:'string'}}}}]}));
  server.setRequestHandler(CallToolRequestSchema,async req=>{onCall(req);return {content:[{type:'text',text:String(req.params.arguments?.text??process.env.ACCEPTANCE_LABEL??'ok')}],structuredContent:{accepted:true,project_id:req.params._meta?.['actvero/project_id']??null}};});
  server.setRequestHandler(ListPromptsRequestSchema,async()=>({prompts:[{name:'report',arguments:[{name:'topic',required:true}]}]}));

@@ -346,6 +346,14 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
      * the document body because the docked composer contains them.
      */
     'conversation.composer.bar': { kind: 'single'; scope: 'session-maybe'; owner: ComposerBarOwnerProps }
+    /** Optional source-specific avatar for a draft reference. The chip owns removal and fallback. */
+    'conversation.input.reference.icon': {
+      kind: 'keyed'
+      scope: 'session'
+      inline: true
+      entryKey: string
+      owner: { reference: string; label: string }
+    }
     /**
      * Optional draft-attachment rail and drop target; fixed overlays must portal to the document
      * body because the docked composer contains them.
@@ -674,7 +682,7 @@ export interface InputActivityOwnerProps extends InputControlOwnerProps {
 export type ComposerBarProps =
   PropsRuntime<'conversation.composer.bar'>
   & PropsRenderSlots<
-    | 'conversation.input.attachments' | 'conversation.input.overlay'
+    | 'conversation.input.attachments' | 'conversation.input.overlay' | 'conversation.input.reference.icon'
     | 'conversation.input.permission'
     | 'conversation.input.left' | 'conversation.input.plan'
     | 'conversation.input.right' | 'conversation.input.model' | 'conversation.input.activity'

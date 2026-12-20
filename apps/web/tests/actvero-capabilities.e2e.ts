@@ -18,7 +18,7 @@ import { prepareDevelopmentProject } from '../../desktop/scripts/development-pro
 declare function applicationRequest(action: string, input: Record<string, unknown>): Promise<unknown>
 
 /** Renderer-only display fixtures, isolated from Main, grants and upstream calls. */
-function installDisplayFixtures(): void {
+function installDisplayFixtures(serviceIcon: string): void {
   const rejectRemoval = (kind: string): never => {
     document.documentElement.dataset[kind] = String(Number(document.documentElement.dataset[kind] ?? 0) + 1)
     throw new Error('fixture_removal_failed')
@@ -46,8 +46,8 @@ function installDisplayFixtures(): void {
     name: 'fixture-connector',
     display_name: 'Fixture connector',
     description: 'Tools, prompts and resources',
-    icon: null,
-    examples: [],
+    icon: serviceIcon,
+    examples: ['列出项目的待办事项'],
     auth_mode: 'none',
     credential_fields: [],
     connection: { status: 'connected', action: 'none', checked_at: null, error_code: null },
@@ -89,7 +89,7 @@ function installDisplayFixtures(): void {
     optionalOn = true,
     expertSelected = true
   const rows = [
-    { id: connector.id, name: connector.display_name, description: connector.description, required: true },
+    { id: connector.id, name: connector.display_name, description: connector.description, icon: connector.icon, required: true },
     {
       id: 'optional-fixture',
       name: 'Optional connector',
@@ -97,6 +97,7 @@ function installDisplayFixtures(): void {
       required: false,
     },
   ]
+  let custom: { id: string; name: string; transport: string; enabled: boolean; status: string } | undefined
   const connectorState = () => ({
     added: rows.map(r => r.id),
     enabled: optionalOn ? rows.map(r => r.id) : [connector.id],
@@ -169,13 +170,28 @@ function installDisplayFixtures(): void {
         }
       },
       request: async (action: string, input?: Record<string, unknown>) => {
+        if (action === 'localTest') {
+          document.documentElement.dataset.customTest = JSON.stringify(input?.config)
+          return
+        }
+        if (action === 'localSave') {
+          const config = input?.config as { name: string; transport: string }
+          custom = { ...config, id: 'local-sample', enabled: true, status: 'connected' }
+          return custom
+        }
+        if (custom && input?.id === custom.id) {
+          if (action === 'detail') return { ...connector, id: custom.id, display_name: custom.name, icon: null }
+          if (action === 'applicationDetail') return { skills: [], servers: [custom] }
+        }
         if (action === 'applicationDetail') return { skills: [], servers: [{
           name: connector.display_name, transport: 'http', status: 'connected',
         }] }
         if (action === 'localRemove') return rejectRemoval('connectorRemovals')
         if (action === 'state') {
           if (input?.sessionId) Object.assign(window, { actveroFixtureSessionId: input.sessionId })
-          return input?.sessionId ? connectorState() : { added: [connector.id], enabled: [], ready: [connector.id] }
+          return input?.sessionId ? connectorState() : {
+            added: custom ? [connector.id, custom.id] : [connector.id], enabled: [], ready: [connector.id],
+          }
         }
         if (action === 'select') {
           if (input?.id === 'optional-fixture') optionalOn = input.enabled === true
@@ -183,6 +199,7 @@ function installDisplayFixtures(): void {
         }
         if (action === 'localList')
           return [
+            ...(custom ? [custom] : []),
             {
               id: 'custom-fixture',
               name: 'Local fixture',
@@ -452,7 +469,8 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
           viewport: { width: 1440, height: 1000 },
         })
         await context.exposeFunction('applicationRequest', (action: string, input: Record<string, unknown>) => apps.dispatch(action, input))
-        await context.addInitScript(installDisplayFixtures)
+        const serviceIcon = 'data:image/png;base64,' + readFileSync(join(repository, 'apps/web/public/icon-192.png')).toString('base64')
+        await context.addInitScript(installDisplayFixtures, serviceIcon)
         const page = await context.newPage(),
           errors: string[] = [], messages: string[] = []
         page.setDefaultTimeout(10000)
@@ -508,11 +526,29 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             await expect.poll(() => input.evaluate(el => el === document.activeElement)).toBe(true)
             expect(await input.textContent()).toContain('原有草稿')
             expect(await input.textContent()).toContain('把这份会议记录整理成决议和待办清单。')
-            await page.getByRole('button', { name: '添加文件或调用指令', exact: true }).click()
-            await page.getByRole('option', { name: /^应用(?:\s|$)/ }).click()
-            await page.getByRole('option', { name: /Fixture connector/ }).click()
+            const option = page.getByRole('option', { name: /Fixture connector/ })
+            const openAppMenu = async () => {
+              await page.getByRole('button', { name: '添加文件或调用指令', exact: true }).click()
+              await page.getByRole('option', { name: /^应用(?:\s|$)/ }).click()
+              await option.locator('img').waitFor()
+            }
+            await openAppMenu()
+            await option.click()
             await expect.poll(() => chip.count()).toBe(2)
+            await expect.poll(() => chip.locator('img').evaluateAll(list => list.map(el => (el as HTMLImageElement).naturalWidth))).toEqual([192])
+            expect(await chip.locator('img').getAttribute('src')).toBe(serviceIcon)
+            await chip.locator('svg.ki-mic').waitFor()
+            await page.getByText('应用已接入', { exact: true }).waitFor({ state: 'hidden' })
+            await openAppMenu()
+            await page.mouse.move(0, 0)
+            await page.screenshot({ animations: 'disabled', path: join(repository, '.artifacts/market-custom-avatar.png') })
+            await page.keyboard.press('Escape')
+            await option.waitFor({ state: 'hidden' })
             await input.press('End')
+            await page.keyboard.insertText(' @Fixt')
+            await option.locator('img').waitFor()
+            await page.keyboard.press('Escape')
+            for (let i = 0; i < 6; i++) await input.press('Backspace')
             await page.keyboard.insertText(' @会议')
             await page.getByRole('option', { name: /会议纪要/ }).waitFor()
             await page.keyboard.press('Enter')
@@ -536,7 +572,8 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             await skills.getByText('SKILL.md').waitFor()
             await skills.locator('summary svg.ki-book-open').waitFor()
             await services.getByText('Fixture connector', { exact: true }).hover()
-            await services.locator('svg.ki-plug').waitFor()
+            await services.locator('img').waitFor()
+            expect(await services.locator('svg.ki-plug').count()).toBe(0)
             await page.mouse.move(0, 0)
             await page.screenshot({ path: join(repository, '.artifacts/market-app-combined.png') })
             await page.emulateMedia({ colorScheme: 'light' })
@@ -560,12 +597,61 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             await page.getByRole('dialog').getByRole('button', { name: '移除应用' }).click()
             await mine.waitFor({ state: 'hidden' })
             await sections.getByRole('button', { name: '应用', exact: true }).click()
+            await search.fill('待办')
             await page.getByRole('button', { name: '添加自定义项' }).click()
-            const form = page.getByRole('dialog', { name: '添加 MCP' })
-            await form.getByText('本地进程 · stdio', { exact: true }).click()
-            await form.getByText('启动命令', { exact: true }).waitFor()
-            await page.keyboard.press('Escape')
-            await form.waitFor({ state: 'hidden' })
+            const form = page.getByRole('region', { name: '接入自定义 MCP' })
+            await form.getByRole('radio', { name: 'STDIO', checked: true }).waitFor()
+            await history.getByRole('button', { name: /返回/ }).click()
+            expect(await search.inputValue()).toBe('待办')
+            await history.getByRole('button', { name: /前进/ }).click()
+            await form.getByPlaceholder('例如：项目知识库').fill('项目知识库')
+            await form.getByPlaceholder(/例如 npx/).fill('npx')
+            await form.getByRole('textbox', { name: '参数 1' }).fill('-y')
+            const argsGroup = form.getByRole('group', { name: '启动参数' })
+            const addArgument = argsGroup.getByRole('button', { name: '新增参数' })
+            const bounds = await addArgument.boundingBox()
+            const firstArg = await argsGroup.getByRole('textbox', { name: '参数 1' }).boundingBox()
+            expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(firstArg!.y)
+            expect(bounds!.x).toBeGreaterThan(firstArg!.x + firstArg!.width * 0.9)
+            await addArgument.click()
+            await expect.poll(() => argsGroup.getByRole('textbox', { name: '参数 2' }).evaluate(el => el === document.activeElement)).toBe(true)
+            await form.getByRole('textbox', { name: '参数 2' }).fill('example-mcp')
+            await form.getByRole('textbox', { name: '变量名 1' }).fill('PROJECT_HOME')
+            await page.emulateMedia({ colorScheme: 'dark' })
+            await page.mouse.move(0, 0)
+            await page.getByText('应用已移除', { exact: true }).waitFor({ state: 'hidden' })
+            await page.screenshot({ animations: 'disabled', path: join(repository, '.artifacts/market-custom-stdio.png') })
+            await form.getByRole('button', { name: '测试连接' }).click()
+            await form.getByText('连接测试成功').waitFor()
+            const tested = () => page.evaluate(() => JSON.parse(document.documentElement.dataset.customTest ?? '{}'))
+            expect(await tested()).toMatchObject({ transport: 'stdio', args: ['-y', 'example-mcp'], env: {}, envPassthrough: ['PROJECT_HOME'] })
+            await form.getByRole('radio', { name: 'Streamable HTTP' }).click()
+            await form.getByRole('textbox', { name: '服务地址' }).fill('https://example.com/mcp')
+            await form.getByRole('button', { name: '新增请求头' }).click()
+            await form.getByRole('button', { name: '删除此行 2' }).click()
+            await form.getByRole('textbox', { name: '自定义请求头 名称 1' }).fill('X-Project')
+            await form.getByLabel('自定义请求头 值 1').fill('demo')
+            await page.screenshot({ animations: 'disabled', path: join(repository, '.artifacts/market-custom-http.png') })
+            await form.getByRole('button', { name: '测试连接' }).click()
+            await form.getByText('连接测试成功').waitFor()
+            expect(await tested()).toMatchObject({ transport: 'http', headers: { 'X-Project': 'demo' } })
+            for (const key of ['command', 'args', 'env', 'envPassthrough', 'cwd']) expect(await tested()).not.toHaveProperty(key)
+            await form.getByRole('combobox').selectOption('oauth')
+            await form.getByRole('button', { name: '前往授权' }).waitFor()
+            await form.getByRole('radio', { name: 'STDIO' }).click()
+            expect(await form.getByRole('textbox', { name: '参数 2' }).inputValue()).toBe('example-mcp')
+            await page.emulateMedia({ colorScheme: 'light' })
+            await page.setViewportSize({ width: 390, height: 844 })
+            await expect.poll(() => form.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+            await page.screenshot({ path: join(repository, '.artifacts/market-custom-narrow.png') })
+            await page.setViewportSize({ width: 1440, height: 1000 })
+            await form.getByRole('button', { name: '保存并启用' }).click()
+            await page.getByRole('heading', { name: '项目知识库' }).waitFor()
+            await services.getByText('项', { exact: true }).waitFor()
+            await page.getByRole('button', { name: '管理自定义项' }).click()
+            const edit = page.getByRole('region', { name: '配置 MCP' })
+            expect(await edit.getByRole('textbox', { name: '变量名 1' }).inputValue()).toBe('PROJECT_HOME')
+            await sections.getByRole('button', { name: '应用', exact: true }).click()
             await page.setViewportSize({ width: 390, height: 844 })
             await row.waitFor()
             await expect.poll(() => row.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
@@ -637,6 +723,15 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
               await page.getByRole('option', { name: /视频处理/ }).waitFor()
               await page.keyboard.press('Escape')
             }
+            for (const [index, action] of ['去试试', '列出项目的待办事项'].entries()) {
+              if (!await sections.isVisible()) await market.click()
+              await sections.getByRole('button', { name: 'Fixture connector' }).click()
+              await page.getByRole('button', { name: '管理连接' }).click()
+              await page.getByRole('dialog').getByRole('button', { name: action, exact: true }).click()
+              await expect.poll(() => chip.locator('img').count()).toBe(2 + index)
+              expect(await chip.last().locator('img').getAttribute('src')).toBe(serviceIcon)
+            }
+            expect(await input.textContent()).toContain('列出项目的待办事项')
             expect(errors).toEqual([])
             expect(messages.filter(message => message.includes('did not activate'))).toEqual([])
             return

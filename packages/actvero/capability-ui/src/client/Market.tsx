@@ -14,17 +14,17 @@ import styles from './hub.module.css'
 
 const market = 'actvero-market' as MainPanelId
 const sections = ['applications', 'workbenches', 'skills'] as const
-type Page = { section: 'applications'; key?: string; title?: string } | { section: 'workbenches' | 'skills' | 'connectors' }
+type Page = { section: 'applications'; key?: string; title?: string } | { section: 'custom'; id?: string }
+  | { section: 'workbenches' | 'skills' | 'connectors' }
 type Selection = PropsHooks<{ page: ReturnType<typeof createSnapshotStore<Page>>; directory: AppDirectory['state'] }>
 type Locale = PropsLocale<'actvero.hub'>
 interface Navigation {
   open(page: Page): void
   detail(app: Application): void
 }
-type Dialog = { kind: 'create' | 'manage' } | { kind: 'platform'; id: string }
 type Panel = Selection & Locale & Navigation & PropsRenderFactories
   & Pick<CapabilityHub, 'notify'> & Pick<AppDirectory, 'watch' | 'reload' | 'change' | 'inspect' | 'link'>
-  & { prepare: ReturnType<typeof registerApplicationInput> }
+  & { prepare: ReturnType<typeof registerApplicationInput>['prepare'] }
 
 function MarketButton({ rail, t, usePanelInfo, show }: PropsRuntime<'sidebar.footer.action'> & Locale & { show(): void }) {
   const active = usePanelInfo(info => info.activePanelId === market)
@@ -42,7 +42,7 @@ function MarketSections({ t, usePage, useDirectory, open, detail }: Locale & Sel
   return <nav className={styles.market} aria-label={t('market')}>
     <h2>{t('market')}</h2>
     {sections.map(id =>
-      <Button key={id} aria-current={page.section === id && !(page.section === 'applications' && mine.some(app => applicationKey(app) === page.key)) ? 'page' : undefined}
+      <Button key={id} aria-current={(page.section === 'custom' ? id === 'applications' : page.section === id && !(page.section === 'applications' && mine.some(app => applicationKey(app) === page.key))) ? 'page' : undefined}
         onClick={() => open({ section: id })}>
         <RailIcon name={id} size={17} />{t(id)}
       </Button>)}
@@ -61,13 +61,29 @@ function MarketPanel({
 }: Panel) {
   const page = usePage(value => value)
   const directory = useDirectory(value => value)
-  const [dialog, setDialog] = useState<Dialog>()
+  const [dialog, setDialog] = useState<string>()
+  const [query, setQuery] = useState('')
   useEffect(watch, [watch])
+  useEffect(() => { setDialog(undefined) }, [page])
   const close = () => { setDialog(undefined); reload() }
+  if (page.section === 'custom') {
+    const show = (id?: string, title?: string) => open(id
+      ? { section: 'applications', key: 'service/' + id, ...(title ? { title } : {}) }
+      : { section: 'applications' })
+    return renderFactorySlot('actvero.catalog.page', {
+      selected: 'connectors', notify,
+      connectionDialog: {
+        kind: 'custom', ...(page.id ? { id: page.id } : {}),
+        close: () => show(page.id, directory.apps.find(app => app.kind === 'service' && app.id === page.id)?.name),
+        finish: (item) => { reload(); show(item?.id, item?.name) },
+      },
+    })
+  }
   if (page.section !== 'applications') return renderFactorySlot('actvero.catalog.page', { selected: page.section, notify })
-  const connectionDialog: ConnectionDialog | undefined = dialog && { ...dialog, close }
+  const connectionDialog: ConnectionDialog | undefined = dialog ? { kind: 'platform', id: dialog, close } : undefined
   return <>
     <Applications t={t} directory={directory} selected={page.key} reload={reload} change={change}
+      query={query} setQuery={setQuery} custom={id => open(id ? { section: 'custom', id } : { section: 'custom' })}
       detail={detail} inspect={inspect} link={link} prepare={prepare} configure={setDialog} back={() => open({ section: 'applications' })}
       allServices={() => open({ section: 'connectors' })} />
     {connectionDialog && renderFactorySlot('actvero.catalog.page', { selected: 'connectors', notify, connectionDialog })}
@@ -78,11 +94,12 @@ function MarketPanel({
  * Mount the market, its history, and the shared application selectors.
  * @param ctx - Owning client plugin scope.
  * @param notify - Capability operation feedback.
+ * @returns The connector manager action shared with the market.
  */
-export function registerMarket(ctx: Context, notify: CapabilityHub['notify']): void {
+export function registerMarket(ctx: Context, notify: CapabilityHub['notify']): CapabilityHub['insertService'] {
   const page = createSnapshotStore<Page>({ section: 'applications' })
   const directory = createDirectory(ctx, notify)
-  const prepare = registerApplicationInput(ctx, directory, notify)
+  const { prepare, insertService } = registerApplicationInput(ctx, directory, notify)
   const t = ctx.locale.bind('actvero.hub')
   const show = () => { ctx.layout.selectPanel(market) }
   const open = (target: Page) => { page.set(target); show() }
@@ -105,7 +122,10 @@ export function registerMarket(ctx: Context, notify: CapabilityHub['notify']): v
   }, MarketSections))
   ctx.inject(['panelHistory'], scope => scope.effect(() => scope.panelHistory.register([market], {
     getSnapshot: page.getSnapshot, subscribe: page.subscribe,
-    same: (a: Page, b: Page) => a.section === b.section && (a.section !== 'applications' || (b.section === 'applications' && a.key === b.key)),
-    getTitle: (target: Page) => target.section === 'applications' && target.title ? target.title : t(target.section), open,
+    same: (a: Page, b: Page) => a.section === 'custom' ? b.section === 'custom' && a.id === b.id
+      : a.section === b.section && (a.section !== 'applications' || (b.section === 'applications' && a.key === b.key)),
+    getTitle: (target: Page) => target.section === 'custom' ? t(target.id ? 'appEdit' : 'appCreateServer')
+      : target.section === 'applications' && target.title ? target.title : t(target.section), open,
   })))
+  return insertService
 }

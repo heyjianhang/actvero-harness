@@ -174,6 +174,7 @@ export class LocalConnectors {
    * @returns Saved state and connection status. Existing enabled connectors reconnect.
    */
   async authorSave(change: { config: object } | { id: string; revision: string; patch: object }): Promise<AuthorView> {
+    if (Object.hasOwn('config' in change ? change.config : change.patch, 'envPassthrough')) return bad('unsupported_config_fields')
     const id = 'id' in change ? change.id : undefined
     const row = await this.saveRecord(id, async (old) => {
       if ('config' in change) return this.candidate(change.config)
@@ -189,7 +190,8 @@ export class LocalConnectors {
       const destinationChanged = config.transport !== previous.transport || config.url !== previous.url
         || config.command !== previous.command || config.auth !== previous.auth || config.clientId !== previous.clientId
         || (config.transport === 'stdio' && (config.cwd !== previous.cwd || JSON.stringify(config.args) !== JSON.stringify(previous.args)))
-      const hasSecrets = previous.token || Object.values(previous.env).some(Boolean) || Object.values(previous.headers).some(Boolean)
+      const hasSecrets = previous.token || previous.envPassthrough?.length
+        || Object.values(previous.env).some(Boolean) || Object.values(previous.headers).some(Boolean)
       if (destinationChanged && (hasSecrets || old.oauth)) return bad('credential_review_required')
       if (config.auth === 'bearer' && !config.token) return bad('token_required')
       return { config, oauth: destinationChanged ? undefined : old.oauth }
@@ -209,7 +211,8 @@ export class LocalConnectors {
       name: r.config.name,
       display_name: r.config.name,
       description: '',
-      icon: null,
+      icon: this.live.get(id)?.client.getServerVersion()?.icons?.find(({ src }) =>
+        src.length <= 256 * 1024 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(src))?.src ?? null,
       examples: [],
       auth_mode: 'none',
       credential_fields: [],
@@ -279,10 +282,15 @@ export class LocalConnectors {
   private async transport(row: Saved, onOAuthChanged: () => Promise<void>) {
     const c = row.config
     if (c.transport === 'stdio') {
+      const inherited: Record<string, string> = {}
+      for (const name of c.envPassthrough ?? []) {
+        const value = process.env[name]
+        if (value !== undefined) inherited[name] = value
+      }
       const transport = new StdioClientTransport({
         command: c.command,
         args: c.args,
-        env: c.env,
+        env: { ...inherited, ...c.env },
         cwd: c.cwd || undefined,
         stderr: 'pipe',
       })
@@ -551,6 +559,7 @@ export class LocalConnectors {
     const { config: c } = await this.record(id)
     return this.template({
       ...c,
+      envPassthrough: undefined,
       token: '',
       env: Object.fromEntries(Object.keys(c.env).map(k => [k, ''])),
       headers: Object.fromEntries(Object.keys(c.headers).map(k => [k, ''])),

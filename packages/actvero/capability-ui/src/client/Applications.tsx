@@ -13,7 +13,10 @@ type Props = Locale & Pick<AppDirectory, 'change' | 'reload' | 'inspect' | 'link
   directory: Directory
   selected?: string
   prepare(app: Application, prompt?: string): Promise<void>
-  configure(dialog: { kind: 'create' | 'manage' } | { kind: 'platform'; id: string }): void
+  query: string
+  setQuery(value: string): void
+  custom(id?: string): void
+  configure(id: string): void
   detail(app: Application): void
   back(): void
   allServices(): void
@@ -36,9 +39,8 @@ function appStatus(app: Application) {
  * @returns App list, recovery view or detail page.
  */
 export function Applications({
-  directory, selected, t, change, reload, inspect, link, configure, detail, back, prepare, allServices,
+  directory, selected, t, change, reload, inspect, link, configure, detail, back, prepare, allServices, query, setQuery, custom,
 }: Props) {
-  const [query, setQuery] = useState('')
   const [busy, setBusy] = useState<string>()
   const [remove, setRemove] = useState<Application>()
   const [enable, setEnable] = useState<{ app: Application; prompt?: string }>()
@@ -52,7 +54,7 @@ export function Applications({
     try { await task() }
     finally { setBusy(undefined) }
   }
-  const manage = (app: Application) => configure(app.id.startsWith('local-') ? { kind: 'manage' } : { kind: 'platform', id: app.id })
+  const manage = (app: Application) => app.id.startsWith('local-') ? custom(app.id) : configure(app.id)
   const use = (app: Application, prompt?: string) => {
     if (applicationService(app)) setEnable({ app, prompt })
     else void perform(app, () => prepare(app, prompt))
@@ -87,7 +89,7 @@ export function Applications({
       <Input className={`ki-trigger ${styles.search}`} type="search" icon={<RailIcon name="search" size={16} />}
         aria-label={t('searchApps')}
         placeholder={t('searchApps')} value={query} onChange={event => setQuery(event.target.value)} />
-      <Button variant="primary" className={styles.primary} disabled={!directory.available} onClick={() => configure({ kind: 'create' })}>
+      <Button variant="primary" className={styles.primary} disabled={!directory.available} onClick={() => custom()}>
         <RailIcon name="add" size={17} />{t('customApp')}
       </Button>
     </div>

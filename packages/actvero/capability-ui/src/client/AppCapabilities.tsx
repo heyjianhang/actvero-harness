@@ -1,8 +1,9 @@
 /** The inspected release supplies both the skill sources and the MCP service descriptions. */
 import { useEffect, useState } from 'react'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, RailIcon } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { AppDirectory, Application, ApplicationDetail } from './application-directory.ts'
+import { Button, IconLinkOutlineMedium, RailIcon } from '@deepseek-ai/dsh-client-ui-primitives'
+import { AppIcon, ServiceAvatar } from './application-icons.tsx'
+import { applicationService, type AppDirectory, type Application, type ApplicationDetail } from './application-directory.ts'
 import styles from './applications.module.css'
 
 type Locale = PropsLocale<'actvero.hub'>
@@ -21,10 +22,10 @@ function status(value: string, t: Locale['t']) {
   }
 }
 
-function Service({ server, t }: Locale & { server: Server }) {
+function Service({ server, t, service }: Locale & { server: Server; service: Application | undefined }) {
   return <div className={styles.capability}>
-    <div className={`ki-trigger ${styles.line}`}>
-      <RailIcon name="services" size={18} />
+    <div className={styles.line}>
+      <ServiceAvatar name={server.name} icon={service?.kind === 'service' ? service.icon : undefined} small />
       <strong>{server.name}</strong>
       <span>{protocol[server.transport]}</span>
       <span className={styles.connection} data-ready={server.status === 'connected'}>{status(server.status, t)}</span>
@@ -52,6 +53,7 @@ export function AppCapabilities({ app, inspect, t, services, link, busy }: Local
   }, [app, inspect, revision])
   if (detail === undefined) return <p role="status">{t('appDetailLoading')}</p>
   if (!detail) return <p role="alert">{t('appDetailFailed')} <Button onClick={() => retry(value => value + 1)}>{t('appRetry')}</Button></p>
+  const service = app.kind === 'service' ? app : services.find(row => row.id === applicationService(app))
   return <>
     <section aria-label={t('skillSection')}>
       <h2>{t('skillSection')}<span>{detail.skills.length}</span></h2>
@@ -72,15 +74,17 @@ export function AppCapabilities({ app, inspect, t, services, link, busy }: Local
       </div>
       {detail.serviceUnavailable ? <p role="alert">{t('appLinkUnavailable')}</p>
         : detail.servers.length === 0 && <div className={styles.none}>{t('noServers')}</div>}
-      {detail.servers.map((server, index) => <Service key={index} server={server} t={t} />)}
+      {detail.servers.map((server, index) => <Service key={index} server={server} service={service} t={t} />)}
       {app.kind === 'package' && app.installation && !app.installation.serviceId && services.length > 0 &&
         <details className={styles.capability}>
           <summary className={styles.line}>
-            <RailIcon name="services" size={18} /><strong>{t('appLink')}</strong><RailIcon name="next" size={16} />
+            <IconLinkOutlineMedium size={18} /><strong>{t('appLink')}</strong><RailIcon name="next" size={16} />
           </summary>
           <div className={styles.linkOptions}>
             <div className={styles.none}>{t('appLinkHelp')}</div>
-            {services.map(item => <Button key={item.id} disabled={busy} onClick={() => link(item.id)}>{item.name}</Button>)}
+            {services.map(item => <Button key={item.id} disabled={busy} onClick={() => link(item.id)}>
+              <AppIcon app={item} small />{item.name}
+            </Button>)}
           </div>
         </details>}
     </section>
