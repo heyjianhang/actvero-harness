@@ -1,0 +1,43 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/actvero/mcp-apps/README.md
+/:
+  en: 7a60fed5ef33a95f
+  zh: ae4fdffe6983ac9b
+/mcp-apps-in-conversations:
+  en: 493a6cf531394c20
+  zh: cc438cf39dab35a5
+/mcp-apps-in-conversations/summary:
+  en: 41734a4f0e53b765
+  zh: 154ab13af3e6725d
+/mcp-apps-in-conversations/table-of-contents:
+  en: 1d8adb141d64c4d8
+  zh: 21c8a1cefecab777
+/mcp-apps-in-conversations/use-an-app:
+  en: 4b495e3fcd343bea
+  zh: 7b8e0f29ec2ff1e4
+/mcp-apps-in-conversations/server-integration:
+  en: 26ff17dbc67973da
+  zh: 9ac6c1d85de823b4
+/mcp-apps-in-conversations/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/mcp-apps-in-conversations/model-experience/app-messages-and-context:
+  en: 471d75ac73a8d1b9
+  zh: 088d430d6f48df14
+/mcp-apps-in-conversations/model-experience/app-messages-and-context/what-the-model-sees:
+  en: 1f26f69175a169f6
+  zh: 433ff956fe764ddc
+/mcp-apps-in-conversations/model-experience/app-messages-and-context/token-effect:
+  en: 20c41bc251ef4241
+  zh: 8625332534e30dce
+/mcp-apps-in-conversations/model-experience/app-messages-and-context/kv-cache-effect:
+  en: 78c8d4434d83dc42
+  zh: 1fd714be583c7ed5
+/mcp-apps-in-conversations/known-limitations-and-deferred-work:
+  en: fdc6b90be3ccc2ab
+  zh: b0a36a151f7cf0b1
+/mcp-apps-in-conversations/known-limitations-and-deferred-work/dev-note:
+  en: 88c0f82cd6d6a8be
+  zh: 0544bcb97f0e017b

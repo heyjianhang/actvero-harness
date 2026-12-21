@@ -25,6 +25,8 @@ kind: "package-reference"
 <a id="use-this-package"></a>
 ## 使用本包
 
+Web 和桌面端装载 [MCP 应用宿主](../../actvero/mcp-apps/README.zh.md)后，客户端在初始化时声明界面能力。工具声明的 `ui://` 资源由同一连接读取。仅对应用可见的工具不进入模型的工具列表。
+
 当模型需要像调用原生工具一样调用外部 MCP 服务器时，添加 `dsh-mcp-client`。为每台服务器指定唯一名称和传输方式。官方 SDK 优先选择可用的 2026-07-28 协议，并回退到支持的旧版协议。本地程序使用 stdio，远端服务使用 Streamable HTTP；stdio 协商会先启动临时探测进程，再启动实际服务进程。
 
 ### 最小配置

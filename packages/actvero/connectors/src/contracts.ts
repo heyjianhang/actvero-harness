@@ -41,6 +41,8 @@ export interface Catalog {
 }
 /** MCP capability metadata returned by discovery for tools, prompts and resources. */
 export interface Capability {
+  _meta?: Record<string, Json>
+  annotations?: Record<string, Json>
   name?: string
   description?: string
   inputSchema?: Record<string, Json>

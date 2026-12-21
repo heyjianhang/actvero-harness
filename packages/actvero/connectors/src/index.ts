@@ -1,7 +1,8 @@
 import type {} from '@actvero/dsh-capability-ui'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-agent'
-import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
+import type { McpAppSource, McpAppTool } from '@deepseek-ai/dsh-mcp-client'
+import type { ToolExecution, ToolDefinition } from '@deepseek-ai/dsh-tools'
 import { createHash, randomUUID } from 'node:crypto'
 import type { Inventory, Json } from './contracts.ts'
 export const name = 'actvero-connectors'
@@ -9,7 +10,7 @@ export const inject = ['tools', 'agents']
 declare module '@deepseek-ai/cordis' { interface Context {
   actveroMcp: { refresh():Promise<void>; names(sessionId:string):string[]; ids(sessionId:string):string[]; owns(name:string):boolean }
 }}
-type Snapshot = { id: string; inventory: Inventory; sessions: string[] }[]
+type Snapshot = { id: string; binding: string; inventory: Inventory; sessions: string[] }[]
 export function apply(ctx: Context) {
   if (!process.send) return // A standalone DSH profile has no desktop identity authority.
   const pending = new Map<
@@ -91,69 +92,76 @@ export function apply(ctx: Context) {
           const key = `${sessionId}:${row.id}`
           keep.add(key)
           const label = labels.get(key)
-          const signature = JSON.stringify([label, row.inventory])
+          const signature = JSON.stringify([label, row.binding, row.inventory])
           const old = registrations.get(key)
           if (old?.signature === signature && old.agent === agent) continue
           old?.dispose()
           registrations.delete(key)
           const off: (() => void)[] = []
           const names:string[]=[]
+          const apps = ctx.get('mcpApps')
+          const publicName = (suffix: string) => {
+            const hash = createHash('sha256').update(`${row.id}:${suffix}`).digest('hex').slice(0, 16)
+            return `mcp_${hash}_${suffix.replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 40)}`
+          }
+          const invoke = async (method: string, params: unknown, exec: ToolExecution) => {
+            if (exec.agent?.id !== sessionId) throw new Error('connector_not_enabled')
+            const selected = await ctx.get('actveroExpertPolicy')?.connectors(exec.agent)
+            if (selected !== undefined && !selected.includes(row.id)) throw new Error('expert_connector_denied')
+            return await request('call', { id: row.id, binding: row.binding, sessionId, method, params }, exec.signal) as Json
+          }
+          const tools = row.inventory.tools.map((tool) => {
+            if (!tool.name) throw new Error('connector_tool_name_missing')
+            return { ...tool, name: tool.name }
+          })
+          const source: McpAppSource = {
+            identity: JSON.stringify(['actvero', row.id, row.binding]), server: label || row.id, publicName, tools,
+            read: (uri, exec) => invoke('resources/read', { uri }, exec),
+            call: (name, args, exec) => invoke('tools/call', { name, arguments: args }, exec),
+          }
           const register = (
             suffix: string,
             description: string,
             parameters: ToolDefinition['parameters'],
             method: string,
             params: (args: unknown) => unknown,
+            tool?: McpAppTool,
           ) => {
-            const hash = createHash('sha256')
-              .update(`${row.id}:${suffix}`)
-              .digest('hex')
-              .slice(0, 16)
-            const toolName=`mcp_${hash}_${suffix.replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 40)}`
+            const toolName = publicName(suffix)
             names.push(toolName)
-            off.push(
-              agent.ctx.tools.register({
-                name: toolName,
-                description: label ? `@${label} · ${description}` : description,
-                parameters,
-                timeoutMs: 910000,
-                output: {
-                  schema: {},
-                  render: (_args, value) => [
-                    { type: 'text', text: JSON.stringify(value) },
-                  ],
-                },
-                async execute(args, exec) {
-                  if (exec.agent?.id !== sessionId)
-                    throw new Error('connector_not_enabled')
-                  const selected=await ctx.get('actveroExpertPolicy')?.connectors(exec.agent)
-                  if(selected!==undefined&&!selected.includes(row.id))throw new Error('expert_connector_denied')
-                  const value = (await request(
-                    'call',
-                    { id: row.id, sessionId, method, params: params(args) },
-                    exec.signal,
-                  )) as Json
-                  if (
-                    value &&
-                    typeof value === 'object' &&
-                    !Array.isArray(value) &&
-                    value.isError === true
-                  )
-                    throw new Error(JSON.stringify(value))
-                  return value
-                },
-              }),
-            )
+            const definition: ToolDefinition = {
+              name: toolName,
+              description: label ? `@${label} · ${description}` : description,
+              parameters,
+              timeoutMs: 910000,
+              output: {
+                schema: {},
+                render: (_args, value) => [
+                  { type: 'text', text: JSON.stringify(value) },
+                ],
+              },
+              async execute(args, exec) {
+                const value = await invoke(method, params(args), exec)
+                if (value && typeof value === 'object' && !Array.isArray(value)) {
+                  const { _meta: _private, ...publicValue } = value
+                  if (value.isError === true) throw new Error(JSON.stringify(publicValue))
+                  if (tool) await apps?.capture(exec, value)
+                  return publicValue
+                }
+                return value
+              },
+            }
+            off.push(agent.ctx.tools.register(tool && apps ? apps.bind(source, tool, definition) : definition))
           }
           try {
-            for (const tool of row.inventory.tools) {
-              if (!tool.name) throw new Error('connector_tool_name_missing')
+            for (const tool of tools) {
+              if (apps && !apps.visible(tool)) continue
               register(
                 tool.name,
                 tool.description ?? tool.name,
                 tool.inputSchema as ToolDefinition['parameters'],
                 'tools/call',
-                args => ({ name: tool.name, arguments: args }),
+                args => ({ name: tool.name, arguments: args }), tool,
               )
             }
             if (row.inventory.prompts.length) {

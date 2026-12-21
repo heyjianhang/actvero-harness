@@ -25,11 +25,14 @@ import { assertSupportedJsonSchema } from '@deepseek-ai/dsh-tools'
 import type { JsonSchemaNode } from '@deepseek-ai/dsh-tools'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import { describeError, McpLocalError, mcpRequestError, McpToolError } from './diagnostic.ts'
+import type { McpAppSource } from './apps.ts'
 import type { McpToolRegistrar } from './status.ts'
 import type { McpToolLoader } from './tool-loading.ts'
 
 /** Resolved options relevant to tool bridging. */
 export interface ToolBridgeOptions {
+  /** Server endpoint identity known only to the connection owner. */
+  appIdentity?: string
   serverName: string
   toolCallTimeoutMs: number
   /** Generation cancellation combined with each tool execution's signal. */
@@ -203,10 +206,25 @@ export async function syncTools(
   const response = client.getServerCapabilities()?.tools === undefined
     ? { tools: [] }
     : await client.listTools(undefined, { cacheMode: 'refresh', signal: opts.signal })
+  const apps = ctx.get('mcpApps')
+  const source: McpAppSource = {
+    identity: JSON.stringify(['mcp', opts.serverName, opts.appIdentity]),
+    server: opts.serverName,
+    tools: response.tools,
+    publicName: name => publicToolName(opts.serverName, name),
+    read: (uri, exec) => client.readResource({ uri }, {
+      signal: AbortSignal.any([exec.signal, opts.signal]), timeout: opts.toolCallTimeoutMs,
+    }),
+    async call(name, args, exec) {
+      const send = sends.get(name)
+      if (!send) throw new McpToolError('MCP tool unavailable', 'MCP_SERVER_UNAVAILABLE')
+      return send(args, exec)
+    },
+  }
   const outputValidators = new AjvJsonSchemaValidator()
   for (const tool of response.tools) {
     const publicName = publicToolName(opts.serverName, tool.name)
-    if (definitions.has(publicName)) {
+    if (sends.has(tool.name) || definitions.has(publicName)) {
       throw new Error(
         `mcp-client(${opts.serverName}): server listed tool "${tool.name}" more than once — invalid tool list`,
       )
@@ -254,7 +272,10 @@ export async function syncTools(
       return { isError: true, content: [{ type: 'text', text: opts.redact(extractText(result.content as JsonValue[], tool.name)) }] }
     }
     sends.set(tool.name, send)
-    definitions.set(publicName, { rawName: tool.name, definition: createMcpToolDefinition(ctx, {
+    const ui = tool._meta?.ui
+    if (ui && typeof ui === 'object' && 'visibility' in ui && Array.isArray(ui.visibility) && !ui.visibility.includes('model')) continue
+    if (apps && !apps.visible(tool)) continue
+    const definition = createMcpToolDefinition(ctx, {
       name: publicName,
       rawName: tool.name,
       description: tool.description ?? '',
@@ -263,13 +284,16 @@ export async function syncTools(
       taskRequired: tool.execution?.taskSupport === 'required',
       call: async (args, execution) => {
         try {
-          return await send(args, execution)
+          const result = await send(args, execution)
+          await apps?.capture(execution, result)
+          return result
         } catch (error) {
           if (!(error instanceof McpSessionRefused)) throw error
           return await sendAgain(tool.name, error, args, execution, opts.toolCallTimeoutMs)
         }
       },
-    }) })
+    })
+    definitions.set(publicName, { rawName: tool.name, definition: apps?.bind(source, tool, definition) ?? definition })
   }
 
   // Phase 2: swap generations — but only for a generation still entitled to

@@ -12,6 +12,7 @@
     "src/*.ts"
   ],
   "references": [
+    { "path": "../../mcp/mcp-client" },
     {
       "path": "../../../vendor/cordis/tsconfig.json"
     },

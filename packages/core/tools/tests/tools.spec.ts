@@ -244,6 +244,24 @@ describe('ToolRuntime', () => {
     })
   })
 
+  it('keeps per-call presentation out of canonical values and drops it after a policy replacement', async () => {
+    const ctx = await setup()
+    ctx.tools.register({
+      name: 'card', description: 'card', parameters: { type: 'object', properties: {} },
+      execute: async () => 'body',
+      output: { schema: { type: 'string' }, render: () => [] },
+      takePresentationMeta: exec => ({ id: exec.callId }),
+    })
+    const run = (id: string) => executeToolFixture(ctx, {
+      signal: testToolSignal, callId: brandString<ToolCallId>(id), name: 'card', arguments: {},
+    })
+    expect(await run('first')).toMatchObject({ value: 'body', meta: { id: 'first' } })
+    ctx.on('tools/post-execute', async () => ({ kind: 'accept', value: 'redacted' }))
+    const replaced = await run('second')
+    expect(replaced.value).toBe('redacted')
+    expect(replaced.meta).toBeUndefined()
+  })
+
   it('omits meta when no presentation projector is declared', async () => {
     const ctx = await setup()
     ctx.tools.register({

@@ -28,6 +28,7 @@ interface Saved {
   oauth?: OAuthData
 }
 interface Live {
+  binding: string
   client: Client
   transport: Transport
   inventory: Inventory
@@ -371,7 +372,9 @@ export class LocalConnectors {
   }
   private async open(row: Saved, persistOAuth = false): Promise<Live> {
     if (this.disposed) return bad('connector_cancelled')
-    const client = new Client({ name: 'Actvero Harness', version: '0.1.0' }, { capabilities: {} })
+    const client = new Client({ name: 'Actvero Harness', version: '0.1.0' }, { capabilities: {
+      extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html;profile=mcp-app'] } },
+    } })
     const transport: Transport = await this.transport(row, async () => {
       if (persistOAuth) await this.persist()
     })
@@ -386,7 +389,9 @@ export class LocalConnectors {
     try {
       await client.connect(transport, { timeout: 20_000 })
       const inventory = await this.discover(client, protocolVersion)
-      return { client, transport, inventory }
+      const { transport: kind, command, args, cwd, url } = row.config
+      const binding = createHash('sha256').update(JSON.stringify([row.id, kind, command, args, cwd, url])).digest('hex')
+      return { client, transport, inventory, binding }
     } catch (e) {
       await client.close().catch(() => {})
       throw new LocalConnectorError(safeError(e))
@@ -807,13 +812,14 @@ export class LocalConnectors {
    */
   async snapshot(
     sessions: string[] = [],
-  ): Promise<{ id: string; inventory: Inventory; sessions: string[] }[]> {
+  ): Promise<{ id: string; binding: string; inventory: Inventory; sessions: string[] }[]> {
     for (const id of sessions)
       if (typeof id === 'string' && id.length <= 200 && !this.sessions.has(id))
         this.sessions.set(id, new Set())
     await this.restore()
     return [...this.live].map(([id, entry]) => ({
       id,
+      binding: entry.binding,
       inventory: entry.inventory,
       sessions: [...this.sessions].filter(([, muted]) => !muted.has(id)).map(([session]) => session),
     }))
@@ -825,6 +831,7 @@ export class LocalConnectors {
    * @param method - Supported MCP tool, prompt or resource method.
    * @param params - MCP method parameters.
    * @param signal - Optional native cancellation signal.
+   * @param binding Expected endpoint fingerprint from discovery.
    * @returns MCP result; unavailable connections or unsupported methods reject.
    */
   async call(
@@ -833,6 +840,7 @@ export class LocalConnectors {
     method: string,
     params: unknown,
     signal?: AbortSignal,
+    binding?: string,
   ): Promise<
     Awaited<
       ReturnType<
@@ -850,7 +858,7 @@ export class LocalConnectors {
     const row = await this.record(id),
       live = this.live.get(id),
       disabled = this.sessions.get(session)
-    if (!row.enabled || !live || !disabled || disabled.has(id))
+    if (!row.enabled || !live || !disabled || disabled.has(id) || (binding !== undefined && live.binding !== binding))
       return bad('connector_not_enabled')
     // Keep project identity in MCP request metadata rather than in every tool's
     // visible JSON schema.  A single MCP process can therefore serve multiple

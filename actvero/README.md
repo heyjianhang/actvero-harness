@@ -21,6 +21,8 @@ Account development uses `apps/desktop/.desktop-build/actvero-account-baseline/{
 
 In Desktop, open **Plugins → Connectors** from the sidebar to browse and install official connectors or add a custom MCP server. The first upgrade to DSH 0.3.0-rc.4 enables the tab. Disabling it persists across restarts. Install each connector separately and authorize it when its service requires access. The ACTVERO market continues to manage existing applications, workbenches and skills. Connections are not synchronized between the two surfaces.
 
+When the assistant calls an enabled tool that supports [MCP Apps](../packages/actvero/mcp-apps/README.md), the App appears inline in the conversation. Hover over it and select the expand button at the upper right for a full-screen view. Review requests to read resources, invoke tools or send messages before granting access.
+
 ## Official baseline
 
 ```sh

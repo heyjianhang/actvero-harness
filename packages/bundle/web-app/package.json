@@ -241,6 +241,7 @@
     "@actvero/dsh-client-account": "workspace:*",
     "@actvero/dsh-capability-ui": "workspace:*",
     "@actvero/dsh-skills": "workspace:*",
+    "@actvero/dsh-mcp-apps": "workspace:*",
     "@actvero/dsh-connectors": "workspace:*",
     "@actvero/dsh-experts": "workspace:*",
     "@actvero/dsh-model-gateway": "workspace:*",

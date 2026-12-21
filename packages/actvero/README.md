@@ -26,6 +26,7 @@ Actvero packages connect the desktop workspace to platform models, experts, skil
 | [capability-ui](capability-ui/README.md) | Shared capability navigation and client pickers. |
 | [connectors](connectors/README.md) | Platform and local MCP discovery, connections and conversation selection. |
 | [experts](experts/README.md) | Expert editing, portable packages and exact conversation snapshots. |
+| [mcp-apps](mcp-apps/README.md) | Inline MCP Apps, saved snapshots and action confirmation. |
 | [model-gateway](model-gateway/README.md) | Platform model catalog and authorized chat generation. |
 | [skills](skills/README.md) | Platform installations, local imports and native skill discovery. |
 

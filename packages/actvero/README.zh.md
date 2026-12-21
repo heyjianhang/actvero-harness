@@ -26,6 +26,7 @@ Actvero 包将桌面工作区连接到平台模型、专家、技能和 MCP 服�
 | [capability-ui](capability-ui/README.zh.md) | 共享能力导航与客户端选择器。 |
 | [connectors](connectors/README.zh.md) | 平台与本地 MCP 发现、连接和会话选择。 |
 | [experts](experts/README.zh.md) | 专家编辑、可移植包及精确会话快照。 |
+| [mcp-apps](mcp-apps/README.zh.md) | 在对话中渲染 MCP 应用、保存快照并确认操作。 |
 | [model-gateway](model-gateway/README.zh.md) | 平台模型目录与授权后的聊天生成。 |
 | [skills](skills/README.zh.md) | 平台安装、本地导入与原生技能发现。 |
 

@@ -234,6 +234,8 @@ export function startConnection(
         // Closure waits for this task to take ownership, even if cancellation rejects its caller first.
         disposers = await syncTools(record.wire.client, ctx, {
           serverName: config.serverName,
+          appIdentity: JSON.stringify(config.transport === 'stdio'
+            ? [config.command, config.args, config.cwd] : [config.url]),
           toolCallTimeoutMs: config.toolCallTimeoutMs,
           signal,
           recovery: { refusal: error => refusal(record, error), publish: (next) => { sends = next } },
@@ -383,7 +385,7 @@ export function startConnection(
   async function connectGeneration(): Promise<void> {
     if (isStopped()) return
     const client = new Client({ name: 'dsh-mcp-client', version: '0.0.1' }, {
-      capabilities: {}, versionNegotiation: { mode: 'auto' },
+      capabilities: ctx.get('mcpApps')?.capabilities ?? {}, versionNegotiation: { mode: 'auto' },
       listChanged: { tools: { autoRefresh: false, debounceMs: 0, onChanged: () => { void refreshTools() } } },
     })
     const record: Generation = { wire: new McpGeneration(client, config.closeTimeoutMs, error => diagnostic(error, 'cleanup')) }

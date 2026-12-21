@@ -1,0 +1,133 @@
+.card {
+  margin: 8px 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Keep the frame mounted when its dialog enters the top layer. The action
+   uses the transcript gutter and never covers controls inside the App. */
+.surface {
+  --gutter: calc(var(--dsh-composer-side-clearance, 0px) + 8px);
+  position: relative;
+  inset: auto;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: calc(100% + var(--gutter));
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  padding-inline-end: 32px;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+}
+
+.surface > .action {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 0;
+  width: 28px;
+  padding: 0;
+  border-radius: 50%;
+  corner-shape: round;
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-bg-layer-2);
+  box-shadow: var(--dsw-elevation-soft);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .surface > .action {
+    opacity: 0;
+  }
+
+  .surface:hover > .action,
+  .surface > .action:focus-visible {
+    opacity: 1;
+  }
+
+  .surface > .action:hover {
+    color: var(--dsw-alias-label-primary);
+    box-shadow: var(--dsw-elevation-panel);
+  }
+}
+
+.surface > iframe {
+  width: 100%;
+  min-height: 0;
+  border: 0;
+}
+
+.surface:modal {
+  position: fixed;
+  inset: calc(var(--dsh-frame-top-clearance, 0px) + 52px) clamp(12px, 4vw, 64px) clamp(16px, 5vh, 56px);
+  width: auto;
+  height: auto;
+  margin-block: auto;
+  padding: 0;
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-base);
+  box-shadow: var(--dsw-elevation-prominent);
+}
+
+.surface:modal::backdrop {
+  background: color-mix(in srgb, var(--dsw-alias-bg-mask-photo) 80%, transparent);
+}
+
+.surface:modal > .action {
+  inset-block-start: -40px;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--dsw-radius-sm);
+  color: var(--dsw-static-neutral-bluish-00);
+  background: var(--dsw-alias-bg-mask-photo);
+  opacity: 1;
+}
+
+.surface:modal > iframe {
+  flex: 1;
+  border-radius: inherit;
+}
+
+.surface > div[role] {
+  padding: 8px 12px;
+}
+
+.dialog::backdrop {
+  background: var(--dsw-alias-bg-mask-3);
+}
+
+.dialog > footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.dialog {
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: 12px;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-base);
+  overflow-wrap: anywhere;
+  width: min(460px, 90vw);
+  max-height: 80dvh;
+  padding: 20px;
+}
+
+.dialog > div {
+  margin-top: 12px;
+}
+
+.dialog > pre {
+  max-height: 40dvh;
+  padding: 12px;
+  overflow: auto;
+  background: var(--dsw-alias-bg-l1);
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+}

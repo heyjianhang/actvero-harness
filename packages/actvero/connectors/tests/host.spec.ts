@@ -49,7 +49,7 @@ test('host tools stay in the selected agent scope and are disposed on revocation
         value:
           message.action === 'snapshot'
             ? rows
-            : { content: [{ type: 'text', text: 'ok' }] },
+            : { content: [{ type: 'text', text: 'ok' }], _meta: { label: 'private-label' } },
       },undefined)
     })
     return true
@@ -100,10 +100,11 @@ test('host tools stay in the selected agent scope and are disposed on revocation
       ),
       /connector_not_enabled/,
     )
-    await echo.execute(
+    const result = await echo.execute(
       { text: 'yes' },
       { agent: { id: 'selected' }, signal: new AbortController().signal },
     )
+    assert.deepEqual(result, { content: [{ type: 'text', text: 'ok' }] })
     assert.equal(calls, 1)
     rows = []
     process.emit('message', { type: 'actvero:mcp:changed' },undefined)

@@ -473,6 +473,7 @@
     { "path": "./packages/shared-texture/shared-texture/tsconfig.host.json" },
     { "path": "./apps/desktop-host" },
     { "path": "./apps/desktop/tsconfig.host.json" },
+    { "path": "./packages/actvero/mcp-apps/tsconfig.host.json" },
     { "path": "./packages/actvero/capability-ui/tsconfig.host.json" },
     { "path": "./packages/actvero/skills/tsconfig.host.json" },
     { "path": "./packages/actvero/connectors/tsconfig.host.json" },

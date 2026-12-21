@@ -22,6 +22,8 @@ Add platform or local MCP connections and choose which conversations can use the
 
 ## Runtime
 
+Tools that support [MCP Apps](../mcp-apps/README.md) can display an interactive view in the conversation. Top-level result `_meta` is reserved for the App. Main rechecks the account or local endpoint, conversation selection and current authorization on live requests.
+
 Manages platform MCP services and local stdio, Streamable HTTP and SSE configurations. Discovery preserves Tools, Prompts, Resources and Resource Templates with pagination. Protocol versions and capabilities are negotiated before use. Selected capabilities become tools only in the selected agent scope; native calls retain cancellation.
 
 Apps opens the same custom server editor and platform authorization dialog as the capability center. App details return only the service name, transport and connection status without starting the server or testing credentials. The Host still receives the full inventory for enabled tools. A service can be added to a draft after the user enables it for that conversation. Removing its draft reference keeps the conversation setting. Turn off the connector in the Add menu to revoke the conversation selection.
