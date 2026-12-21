@@ -19,13 +19,18 @@ export function appDocument(snapshot: Snapshot): string {
     'img-src data: blob: ' + resources, 'media-src data: blob: ' + resources, 'font-src data: ' + resources,
     'connect-src ' + (connections || "'none'"),
   ].join('; ')
+  // Keyboard events inside the opaque frame do not bubble to the host dialog.
+  const escape = `<script>window.addEventListener('keydown', event => {
+    if (event.isTrusted && event.key === 'Escape' && !event.isComposing && !event.defaultPrevented)
+      parent.postMessage('dsh:mcp-app:escape', '*');
+  });</script>`
   return '<!DOCTYPE html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="' +
-    policy + '">' + snapshot.html
+    policy + '">' + snapshot.html + escape
 }
 
 const relay = `<!DOCTYPE html><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'none'; script-src 'unsafe-inline' https:; style-src 'unsafe-inline' https:; img-src data: blob: https:; font-src data: https:; media-src data: blob: https:; connect-src https:; base-uri 'none'; form-action 'none'">
-<style>html,body,iframe{margin:0;border:0;width:100%;height:100%;display:block}</style>
+<style>:root{color-scheme:light dark}html,body,iframe{margin:0;border:0;width:100%;height:100%;display:block}</style>
 <body><script>
 const {port1,port2}=new MessageChannel();
 const view=document.createElement('iframe');
@@ -54,17 +59,28 @@ parent.postMessage({channel:'mcp-app',nonce:'__NONCE__'},'*',[port2]);
  * @param snapshot Saved HTML and data.
  * @param receive Messages originating from this document.
  * @param failed Navigation or relay failure.
+ * @param exitFullScreen Close only the sending view when Escape is unhandled.
  * @returns Dedicated transport and deterministic teardown.
  */
-export function connectFrame(frame: HTMLIFrameElement, snapshot: Snapshot, receive: (message: unknown) => void, failed: () => void) {
+export function connectFrame(
+  frame: HTMLIFrameElement,
+  snapshot: Snapshot,
+  receive: (message: unknown) => void,
+  failed: () => void,
+  exitFullScreen: () => void,
+) {
   const nonce = randomUUID()
   let port: MessagePort | undefined
   let loaded = false
-  function attach(event: MessageEvent) {
-    if (event.source !== frame.contentWindow || event.data?.channel !== 'mcp-app' || event.data?.nonce !== nonce || !event.ports[0]) return
+  function attach(event: MessageEvent<{ channel?: unknown; nonce?: unknown } | null>) {
+    if (event.source !== frame.contentWindow || event.data?.channel !== 'mcp-app' || event.data.nonce !== nonce || !event.ports[0]) return
     window.removeEventListener('message', attach)
     port = event.ports[0]
-    port.onmessage = ({ data }) => data.closed ? failed() : receive(data.rpc)
+    port.onmessage = ({ data }: MessageEvent<{ closed?: boolean; rpc?: unknown }>) => {
+      if (data.closed) failed()
+      else if (data.rpc === 'dsh:mcp-app:escape') exitFullScreen()
+      else receive(data.rpc)
+    }
     port.postMessage({ document: appDocument(snapshot) })
   }
   function navigation() {

@@ -77,11 +77,39 @@ it.skipIf(webSnapshotMode() === 'record')('keeps the same App in full screen and
     await view.getByText('private-label 42').waitFor({ timeout: 8000 })
     expect(await card.locator('iframe').getAttribute('sandbox')).toBe('allow-scripts')
     expect(await outer.locator('iframe').getAttribute('sandbox')).toBe('allow-scripts')
+    const expand = card.getByRole('button', { name: 'Full screen', exact: true })
+    const close = card.getByRole('button', { name: 'Exit full screen' })
+    const frame = card.locator('iframe')
+    expect((await card.innerText()).trim()).toBe('')
+    await page.mouse.move(0, 0)
+    await expect.poll(() => expand.evaluate(el => getComputedStyle(el).opacity)).toBe('0')
     await view.getByText('0', { exact: true }).click()
-    await card.getByRole('button', { name: 'Full screen', exact: true }).click()
-    await view.getByText('1', { exact: true }).waitFor()
-    await card.getByRole('button', { name: 'Exit full screen' }).click()
-    await view.getByText('1', { exact: true }).waitFor()
+    await expect.poll(() => expand.evaluate(el => getComputedStyle(el).opacity)).toBe('1')
+    const inline = (await frame.boundingBox())!
+    expect((await expand.boundingBox())!.x).toBeGreaterThanOrEqual(inline.x + inline.width)
+    await expand.click()
+    await close.waitFor()
+    const enlarged = (await frame.boundingBox())!
+    expect(enlarged.width).toBeGreaterThan(inline.width)
+    expect(enlarged.height).toBe(inline.height)
+    const exit = (await close.boundingBox())!
+    expect(exit.y + exit.height).toBeLessThanOrEqual(enlarged.y)
+    await view.getByText('1', { exact: true }).click()
+    await page.keyboard.press('Escape')
+    await expand.waitFor({ timeout: 3000 })
+    await view.getByText('2', { exact: true }).waitFor()
+    await page.mouse.move(0, 0)
+    await expand.focus()
+    await page.keyboard.press('Enter')
+    await close.waitFor()
+    await view.getByText('Details', { exact: true }).click()
+    const permission = page.getByRole('dialog', { name: 'Confirm app request' })
+    await permission.waitFor()
+    await page.keyboard.press('Escape')
+    await permission.waitFor({ state: 'hidden' })
+    await view.getByText('Unavailable').waitFor()
+    await close.click()
+    await view.getByText('2', { exact: true }).waitFor()
     for (const action of ['Cancel', 'Allow once']) {
       await view.getByText('Details', { exact: true }).click()
       await page.getByRole('dialog').getByRole('button', { name: action }).click()
@@ -93,7 +121,7 @@ it.skipIf(webSnapshotMode() === 'record')('keeps the same App in full screen and
     ] as const) {
       await view.locator('body').evaluate((body, request) => {
         body.removeAttribute('data-reply')
-        const receive = (event: MessageEvent) => {
+        const receive = (event: MessageEvent<{ id?: unknown; result?: unknown } | null>) => {
           if (event.data?.id !== 'action') return
           window.removeEventListener('message', receive)
           body.dataset.reply = JSON.stringify(event.data.result ?? null)
@@ -115,6 +143,12 @@ it.skipIf(webSnapshotMode() === 'record')('keeps the same App in full screen and
     await page.reload({ waitUntil: 'load' })
     await page.setViewportSize({ width: 390, height: 844 })
     await view.getByText('private-label 42').waitFor({ timeout: 8000 })
+    const narrow = (await expand.boundingBox())!
+    expect(narrow.x + narrow.width).toBeLessThanOrEqual(390)
+    await expand.click()
+    await close.waitFor()
+    await page.mouse.click(5, 5)
+    await expand.waitFor({ timeout: 3000 })
     await view.getByText('Details', { exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Allow once' }).click()
     await card.getByRole('alert').waitFor({ timeout: 5000 })

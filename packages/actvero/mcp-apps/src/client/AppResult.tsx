@@ -4,7 +4,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, IconCloseOutlineRegular, IconFullscreenOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { MAX_BYTES, snapshotSchema, type Marker } from '../types.ts'
 import { createBridge } from './bridge.ts'
 import { connectFrame } from './sandbox.ts'
@@ -21,8 +21,8 @@ interface Consent {
 
 function Confirm({ consent, server, t }: PropsLocale<'mcpApps'> & { consent: Consent; server: string }) {
   const modal = useRef<HTMLDialogElement>(null)
-  const decline = useCallback(() => consent.settle(false), [consent])
-  const accept = useCallback(() => consent.settle(true), [consent])
+  const decline = useCallback(() => { consent.settle(false) }, [consent])
+  const accept = useCallback(() => { consent.settle(true) }, [consent])
   useEffect(() => {
     const dialog = modal.current
     dialog?.showModal()
@@ -40,18 +40,24 @@ function Confirm({ consent, server, t }: PropsLocale<'mcpApps'> & { consent: Con
 }
 
 function Card({ marker, sessionId, api, t }: Props & { marker: Marker }) {
-  const container = useRef<HTMLElement>(null)
+  const container = useRef<HTMLDialogElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
   const [consent, setConsent] = useState<Consent>()
   const [expanded, setExpanded] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  const [height, setHeight] = useState(320)
+  const [inlineHeight, setInlineHeight] = useState(320)
+  const [contentHeight, setContentHeight] = useState<number>()
   const [state, setState] = useState<'loading' | 'loaded' | 'error'>('loading')
   const [failed, setFailed] = useState(false)
   const { id, server, tool } = marker
-  const toggle = useCallback(() => container.current?.togglePopover(), [])
+  const action = t(expanded ? 'collapse' : 'expand')
+  const toggle = useCallback(() => {
+    const dialog = container.current
+    if (dialog?.open) dialog.close()
+    else dialog?.showModal()
+  }, [])
   const retry = useCallback(() => {
-    setState('loading'); setFailed(false); setExpanded(false); setAttempt(value => value + 1)
+    setState('loading'); setFailed(false); setExpanded(false); setContentHeight(undefined); setAttempt(value => value + 1)
   }, [])
   useEffect(() => {
     const root = container.current
@@ -63,7 +69,7 @@ function Card({ marker, sessionId, api, t }: Props & { marker: Marker }) {
     let cancel: (() => void) | undefined
     function confirm(label: keyof typeof zh, detail: string) {
       return new Promise<boolean>((resolve) => {
-        cancel = () => resolve(false)
+        cancel = () => { resolve(false) }
         setConsent({ label, detail, settle(value) { setConsent(undefined); cancel = undefined; resolve(value) } })
       })
     }
@@ -71,30 +77,40 @@ function Card({ marker, sessionId, api, t }: Props & { marker: Marker }) {
       if (signal.aborted) return
       setState('error')
       setConsent(undefined)
-      if (root?.matches(':popover-open')) root.hidePopover()
+      root?.close()
       controller.abort()
       cancel?.()
       dispose()
     }
-    async function start(root: HTMLElement, element: HTMLIFrameElement) {
+    async function start(root: HTMLDialogElement, element: HTMLIFrameElement) {
       const opened = await api.open(sessionId, id, signal)
       if (signal.aborted) return
-      if (!opened.ok) return failure()
+      if (!opened.ok) {
+        failure()
+        return
+      }
       const snapshot = snapshotSchema.parse(JSON.parse(opened.value))
-      const full = () => root.matches(':popover-open')
       const bridge = createBridge(snapshot, {
         post: data => transport.post(data),
         context() {
           return {
-            displayMode: full() ? 'fullscreen' : 'inline', availableDisplayModes: ['inline', 'fullscreen'],
+            displayMode: root.open ? 'fullscreen' : 'inline', availableDisplayModes: ['inline', 'fullscreen'],
             theme: getComputedStyle(root).colorScheme.includes('dark') ? 'dark' : 'light',
             locale: document.documentElement.lang || navigator.language, platform: 'web',
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-            containerDimensions: { width: element.clientWidth, maxHeight: full() ? element.clientHeight : 760 },
+            containerDimensions: { width: element.clientWidth, maxHeight: root.open ? element.clientHeight : 760 },
           }
         },
-        height(value) { if (!full()) setHeight(Math.min(760, Math.max(96, Math.ceil(value)))) },
-        fullscreen(value) { if (full() !== value) root.togglePopover(value) },
+        height(value) {
+          const measured = Math.max(96, Math.ceil(value))
+          setContentHeight(measured)
+          if (!root.open) setInlineHeight(Math.min(760, measured))
+        },
+        fullscreen(value) {
+          if (cancel || value === root.open) return
+          if (value) root.showModal()
+          else root.close()
+        },
         async act(method, params) {
           setFailed(false)
           try {
@@ -111,7 +127,8 @@ function Card({ marker, sessionId, api, t }: Props & { marker: Marker }) {
             else {
               const result = await api.request(sessionId, id, method, payload, signal)
               if (!result.ok) throw new DOMException('Request unavailable', 'InvalidStateError')
-              return JSON.parse(result.value)
+              const response: unknown = JSON.parse(result.value)
+              return response
             }
             return {}
           } catch (error) {
@@ -120,16 +137,15 @@ function Card({ marker, sessionId, api, t }: Props & { marker: Marker }) {
           }
         },
       })
-      const transport = connectFrame(element, snapshot, (data) => { void bridge.receive(data) }, failure)
-      function update() { setExpanded(full()); bridge.update() }
+      const transport = connectFrame(element, snapshot, (data) => { void bridge.receive(data) }, failure, () => {
+        if (!cancel && root.open) root.close()
+      })
+      function update() { setExpanded(root.open); bridge.update() }
       const resize = new ResizeObserver(update)
       resize.observe(element)
       const themes = new MutationObserver(update)
       themes.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'lang'] })
       root.addEventListener('toggle', update, { signal })
-      root.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && full() && !cancel) root.hidePopover()
-      }, { signal })
       dispose = () => { themes.disconnect(); resize.disconnect(); bridge.dispose(); transport.dispose() }
       setState('loaded')
     }
@@ -137,18 +153,21 @@ function Card({ marker, sessionId, api, t }: Props & { marker: Marker }) {
     return () => { controller.abort(); cancel?.(); dispose() }
   }, [sessionId, id, api, attempt])
 
-  return <article className={css.card} ref={container} popover="manual" aria-label={t('view')}>
-    <header>
-      <strong>{server}</strong>
-      <span>{tool}</span>
-      {state === 'loaded' && <Button onClick={toggle}>{t(expanded ? 'collapse' : 'expand')}</Button>}
-    </header>
-    {state === 'loading' && <div role="status">{t('loading')}</div>}
-    {state === 'error' && <div role="alert">{t('unavailable')} <Button onClick={retry}>{t('retry')}</Button></div>}
-    {failed && <div role="alert">{t('failed')}</div>}
-    <iframe key={attempt} ref={frame} hidden={state !== 'loaded'} title={server + ' · ' + tool} sandbox="allow-scripts"
-      referrerPolicy="no-referrer" style={{ height }} />
-    {consent && <Confirm t={t} consent={consent} server={server} />}
+  return <article className={css.card} aria-label={t('view')} style={{ minHeight: state === 'loaded' ? inlineHeight : undefined }}>
+    <dialog ref={container} className={css.surface} closedby="any" role={expanded ? 'dialog' : 'presentation'}
+      aria-label={expanded ? server : undefined} style={{ maxHeight: expanded && !failed ? contentHeight : undefined }}>
+      {state === 'loaded' && <Tooltip label={action} side="left" delayMs={350}>
+        <Button className={css.action} size="sm" aria-label={action} onClick={toggle}>
+          {expanded ? <IconCloseOutlineRegular /> : <IconFullscreenOutlineRegular />}
+        </Button>
+      </Tooltip>}
+      {state === 'loading' && <div role="status">{t('loading')}</div>}
+      {state === 'error' && <div role="alert">{t('unavailable')} <Button onClick={retry}>{t('retry')}</Button></div>}
+      {failed && <div role="alert">{t('failed')}</div>}
+      <iframe key={attempt} ref={frame} hidden={state !== 'loaded'} title={server + ' · ' + tool} sandbox="allow-scripts"
+        referrerPolicy="no-referrer" style={{ height: inlineHeight }} />
+      {consent && <Confirm t={t} consent={consent} server={server} />}
+    </dialog>
   </article>
 }
 

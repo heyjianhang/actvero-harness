@@ -23,7 +23,7 @@ Open interactive MCP tool results in Web and Desktop conversations, approve App 
 
 ## Use an App
 
-Enable a [connector](../connectors/README.md) for this conversation or configure the [MCP client](../../mcp/mcp-client/README.md). Ask the assistant to call a tool with a UI. Its App appears in the conversation. Select Full screen to enlarge it. Returning to the inline view preserves the current state. Reloading the page restores the initial tool result.
+Enable a [connector](../connectors/README.md) for this conversation or configure the [MCP client](../../mcp/mcp-client/README.md). Ask the assistant to call a tool with a UI. Hover over the inline App and select Full screen at the upper right to enlarge it. You can also press Tab to focus the button, then press Enter. On touchscreens the button stays visible. Use the close button above the App, click the backdrop or press Esc to return to the conversation without losing the current state. Reloading the page restores the initial tool result.
 
 Check the server and payload before allowing a tool call, resource read, external HTTPS link, embedded file download, message or context update. Allow once applies to the current request. A message starts a follow-up turn. Context updates wait for the next model step.
 
