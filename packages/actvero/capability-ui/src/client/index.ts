@@ -1,3 +1,4 @@
+import { registerLibrary } from './library/register.tsx'
 import type { Context } from '@deepseek-ai/cordis'
 import { apply as applyCapabilityHub, inject as capabilityHubDependencies } from './Manager.tsx'
 import { registerWorkbenches } from './workbenches/register.ts'
@@ -13,6 +14,7 @@ export const inject = [
  */
 export async function apply(ctx: Context): Promise<() => Promise<void>> {
   applyCapabilityHub(ctx)
+  ctx.inject(['sidebarRight', 'remote.workspaceFiles', 'capabilityHub'], registerLibrary)
   const unmount = await ctx.remote.$mount(remote)
   const ui = ctx.inject(['remote.actveroWorkbench', 'remote.actveroWorkbenchPlatform', 'remote.actveroWorkbenchMaintenance'], child => registerWorkbenches(child))
   try { await ui } catch (error) { await ui.dispose(); await unmount(); throw error }

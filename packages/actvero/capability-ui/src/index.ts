@@ -6,6 +6,7 @@ import type {} from '@deepseek-ai/dsh-skill'
 import { fileURLToPath } from 'node:url'
 import type {} from '@deepseek-ai/dsh-storage-domain'
 import { workbenchProjection } from './workbench-projection.ts'
+import { libraryProjection } from './library-projection.ts'
 import { WorkbenchRuntime, type WorkbenchRuntimeConfig } from './workbench-runtime.ts'
 import { workbenchDomain } from './workbench-storage.ts'
 import { checklistProvider } from './checklist.ts'
@@ -62,6 +63,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     child.effect(() => () => provider.dispose())
   })
   const projection = await ctx.sessionProjections.register(workbenchProjection)
+  await ctx.sessionProjections.register(libraryProjection(ctx))
   const domain = await ctx.storageDomain.open(workbenchDomain)
   ctx.effect(function* () {
     // Keep storage available until runtime calls and provider scopes have stopped.

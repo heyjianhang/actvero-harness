@@ -17,7 +17,8 @@
     "src/workbench-protocol.ts",
     "src/workbench-version.ts",
     "src/workbench-reference.ts",
-    "src/workbench-result.ts"
+    "src/workbench-result.ts",
+    "src/library.ts"
   ],
   "references": [
     {
@@ -91,6 +92,21 @@
     },
     {
       "path": "../../client/store/tsconfig.json"
+    },
+    {
+      "path": "../../api/session-controller/tsconfig.client.json"
+    },
+    {
+      "path": "../../client/ui-sidebar-right/tsconfig.json"
+    },
+    {
+      "path": "../../util/text-search/tsconfig.json"
+    },
+    {
+      "path": "../../util/workspace-path/tsconfig.json"
+    },
+    {
+      "path": "../../context/file-reference/tsconfig.json"
     }
   ]
 }
