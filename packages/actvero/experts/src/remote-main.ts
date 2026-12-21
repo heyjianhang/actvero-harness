@@ -433,9 +433,10 @@ export class RemoteExperts {
    * @param method - Supported MCP operation.
    * @param params - Operation-specific request parameters.
    * @param signal - Optional request cancellation signal.
+   * @param binding Expected account fingerprint from discovery.
    * @returns MCP response; wrong-account or denied capabilities reject.
    */
-  async call(id:string,sessionId:string,method:string,params:unknown,signal?:AbortSignal): Promise<unknown> {const row=this.instances.get(id);if(!row||row.scope!==this.context().identity.key)fail('expert_connector_unavailable')
+  async call(id:string,sessionId:string,method:string,params:unknown,signal?:AbortSignal,binding?:string): Promise<unknown> {const row=this.instances.get(id);if(!row||row.scope!==this.context().identity.key)fail('expert_connector_unavailable')
     const ref=row.envelope.dependency_refs.connectors.find(r=>r.key===row.key)??fail('expert_remote_invalid');if(method==='tools/call'&&ref.tools!=null&&!ref.tools.includes(String((params as { name?:unknown })?.name)))fail('expert_tool_denied')
-    const scoped=method==='tools/call'&&params&&typeof params==='object'&&!Array.isArray(params)?{ ...(params as Record<string,unknown>),_meta:{ ...(((params as Record<string,unknown>)._meta as Record<string,unknown>|undefined)??{}),'actvero/project_id':sessionId } }:params;return row.client.call(row.service,sessionId,method,scoped,signal)}
+    const scoped=method==='tools/call'&&params&&typeof params==='object'&&!Array.isArray(params)?{ ...(params as Record<string,unknown>),_meta:{ ...(((params as Record<string,unknown>)._meta as Record<string,unknown>|undefined)??{}),'actvero/project_id':sessionId } }:params;return row.client.call(row.service,sessionId,method,scoped,signal,binding)}
 }

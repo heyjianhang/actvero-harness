@@ -1,5 +1,5 @@
 import { LocalConnectors, type LocalOptions } from './local-mcp.ts'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import type { Catalog, Connector, Identity, Inventory, ResourceToken, LocalView } from './contracts.ts'
 /** Platform MCP failure carrying a safe code and optional HTTP/request metadata. */
 export class ConnectorError extends Error {
@@ -95,6 +95,9 @@ export class Connectors {
     await this.restoring
     this.check(epoch)
     return { identity, epoch, signal: this.abort.signal }
+  }
+  private accountBinding(id: string) {
+    return createHash('sha256').update(JSON.stringify([this.key, id])).digest('hex')
   }
   private persist() {
     const key = this.key,
@@ -402,7 +405,7 @@ export class Connectors {
     const { epoch } = await this.context()
     const initialized = (await this.rpc(id, 'initialize', {
       protocolVersion: '2025-11-25',
-      capabilities: {},
+      capabilities: { extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: ['text/html;profile=mcp-app'] } } },
       clientInfo: { name: 'DS', version: '0.1.0' },
     })) as { protocolVersion: string; capabilities: Record<string, unknown> }
     if (!['2025-11-25', '2025-06-18', '2025-03-26'].includes(initialized.protocolVersion))
@@ -536,6 +539,7 @@ export class Connectors {
    * @param method - Supported MCP operation.
    * @param params - Operation-specific request parameters.
    * @param signal - Optional request cancellation signal.
+   * @param binding Expected account or local endpoint fingerprint from discovery.
    * @returns MCP response; missing authorization or unsupported methods reject.
    */
   async call(
@@ -544,9 +548,11 @@ export class Connectors {
     method: string,
     params: unknown,
     signal?: AbortSignal,
+    binding?: string,
   ): Promise<unknown> {
-    if (id.startsWith('local-') && this.local) return this.local.call(id, sessionId, method, params, signal)
+    if (id.startsWith('local-') && this.local) return this.local.call(id, sessionId, method, params, signal, binding)
     await this.context()
+    if (binding !== undefined && binding !== this.accountBinding(id)) throw new ConnectorError('account_changed')
     if (!this.added.has(id) || !this.enabled.get(sessionId)?.has(id) || !methodNames.has(method))
       throw new ConnectorError('connector_not_enabled')
     const inventory = this.inventories.get(id)
@@ -653,7 +659,7 @@ export class Connectors {
    */
   async hostSnapshot(
     sessions: string[] = [],
-  ): Promise<{ id: string; inventory: Inventory; sessions: string[] }[]> {
+  ): Promise<{ id: string; binding: string; inventory: Inventory; sessions: string[] }[]> {
     const local = (await this.local?.snapshot(sessions)) ?? []
     if (!this.options.identity()?.available) {
       if (this.key) this.invalidate()
@@ -668,6 +674,7 @@ export class Connectors {
     return local.concat(
       [...this.inventories].map(([id, inventory]) => ({
         id,
+        binding: this.accountBinding(id),
         inventory,
         sessions: [...this.enabled].filter(([, ids]) => ids.has(id)).map(([session]) => session),
       })),

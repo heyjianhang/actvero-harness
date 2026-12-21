@@ -215,6 +215,7 @@
     { "path": "./packages/client/web" },
     { "path": "./packages/context/file-reference" },
     { "path": "./apps/web" },
+    { "path": "./packages/actvero/mcp-apps/tsconfig.client.json" },
     { "path": "./packages/actvero/capability-ui/tsconfig.client.json" },
     { "path": "./packages/actvero/skills/tsconfig.client.json" },
     { "path": "./packages/actvero/connectors/tsconfig.client.json" },

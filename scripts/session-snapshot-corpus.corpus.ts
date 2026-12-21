@@ -26,6 +26,7 @@ const corpusRoot = join(repoRoot, 'snapshots')
 const profiles = ['acp', 'sdk', 'session', 'web'] as const
 const snapshotAdapters = [
   'apps/web/tests/actvero-local-capabilities.snapshot.ts',
+  'apps/web/tests/actvero-mcp-apps.snapshot.ts',
   'apps/web/tests/actvero-workbench-lifecycle.snapshot.ts',
   'apps/web/tests/actvero-workbench-object.snapshot.ts',
   'apps/web/tests/actvero-workbench-reference.snapshot.ts',

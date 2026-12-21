@@ -392,7 +392,7 @@ export class ToolExecutionPipeline {
       const tool = this.capturedDefinition(exec)
       state.bodyInvoked = true
       const returned = await tool.execute(exec.arguments, exec)
-      const result = this.createSuccessResult(exec, tool, returned)
+      const result = this.createSuccessResult(exec, tool, returned, tool.takePresentationMeta?.(exec))
       return isAborted(signal)
         ? toolAbortedResult(result)
         : result
@@ -668,7 +668,7 @@ export class ToolExecutionPipeline {
   }
 
   /** Snapshot, validate, render, and optionally project one successful body value. */
-  private createSuccessResult(exec: ToolExecution, tool: ToolDefinition, candidate: unknown): ToolExecutionSuccess {
+  private createSuccessResult(exec: ToolExecution, tool: ToolDefinition, candidate: unknown, prepared?: JsonValue): ToolExecutionSuccess {
     const detached = snapshotToolValue(tool.name, candidate)
     const violations = validateJsonSchemaValue(tool.output.schema, detached, 'value')
     if (violations.length > 0) throw new ToolOutputError(tool.name, violations)
@@ -680,8 +680,8 @@ export class ToolExecutionPipeline {
       throw projectionError(tool.name, 'render', error)
     }
     const content = snapshotProjection(tool.name, 'render', rendered)
-    let meta: JsonValue | undefined
-    if (tool.output.presentationMeta !== undefined) {
+    let meta = prepared === undefined ? undefined : snapshotProjection(tool.name, 'presentationMeta', prepared)
+    if (meta === undefined && tool.output.presentationMeta !== undefined) {
       let projected: JsonValue
       try {
         projected = tool.output.presentationMeta(exec.arguments, value)

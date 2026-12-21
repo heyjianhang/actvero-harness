@@ -97,6 +97,8 @@ ctx.tools.register(defineTool({
 
 工具的 `projectContent` 在执行后策略之前安装执行期间准备的图文内容。策略仍可替换或阻止这些内容；`finalizeContent` 保留为策略之后的最终内容处理。
 
+`takePresentationMeta(exec)` 可为本次成功执行提供独立的持久化展示数据。工具运行时在执行后策略生效前取出一次，不向程序返回这些数据。策略替换规范值后，运行时会丢弃原展示数据并用替换值重新投影。`registered(name, scope)` 按作用域解析实际注册的工具，包含仅供程序使用的工具。
+
 ### 在执行主机上运行工具
 
 `ctx.tools.setHosts(registry)` 为发起调用的作用域及其下没有自己 host registry 的作用域选中一个执行主机注册表。`ctx.tools` 把各查询作用域选中的根（每次查询时解析）include 给它，因此它始终位于作用域选中的任何根之上，包括之后加载或重新加载的根；查找、声明和调用都经过它；它不得读取 `ctx.tools`。它派生的条目在 `origin` 中指明来源，并带有 `resolveHost(args, exec)`：准备阶段在参数快照之后、`tools/pre-execute` 之前调用它一次，选出一个 `ToolHostTarget`，即主机 `id` 和该主机上的工作目录 `cwd`；抛错则拒绝该调用。程序内的调用不绑定，而是继承以其 `parent` 令牌标识的调用的目标。`exec.host` 把目标交给策略、审批、工具体和结果观察者。工具声明 `host: 'bound'` 表示在选定的目标上运行，声明 `'explicit'` 表示它在自己的参数里接收主机，声明 `'independent'` 表示其调用不接收目标机器，因为调用效果不依赖任何机器，或者工具自行找到它读取的机器；`'explicit'` 和 `'independent'` 工具的调用从不指向任何主机。目标为某个主机的调用，除非其工具声明了 `'bound'`，都会在策略之前以 `HOST_UNSUPPORTED` 失败，不会回退到本地主机。[`@deepseek-ai/dsh-tool-exec-host`](../../experimental/tool-exec-host/README.zh.md) 为 `ctx.execHosts` 中的主机提供 host registry。

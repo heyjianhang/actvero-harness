@@ -1,0 +1,100 @@
+.card,
+.dialog {
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: 12px;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-base);
+  overflow-wrap: anywhere;
+}
+
+.card {
+  position: relative;
+  inset: auto;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  margin: 8px 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.card:popover-open {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 12px;
+}
+
+.card::backdrop,
+.dialog::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.card > header,
+.dialog > footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card > header,
+.card > div {
+  padding: 8px 12px;
+}
+
+.card > header {
+  border-bottom: 0.5px solid var(--dsw-alias-border-l3);
+}
+
+.card > header > span,
+.card > header > strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.card > header > span {
+  flex: 1;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.card > iframe {
+  width: 100%;
+  min-height: 0;
+  border: 0;
+}
+
+.card:popover-open > iframe {
+  flex: 1;
+}
+
+.dialog {
+  width: min(460px, 90vw);
+  max-height: 80dvh;
+  padding: 20px;
+}
+
+.dialog > div {
+  margin-top: 12px;
+}
+
+.dialog > pre {
+  max-height: 40dvh;
+  padding: 12px;
+  overflow: auto;
+  background: var(--dsw-alias-bg-l1);
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+}
+
+.dialog > footer {
+  justify-content: flex-end;
+}

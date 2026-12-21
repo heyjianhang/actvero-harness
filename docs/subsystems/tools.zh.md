@@ -39,6 +39,13 @@ interface ToolDefinition extends ToolSchema {
    */
   execute(args: unknown, exec: ToolRunContext): Promise<unknown>
   /**
+   * Consume a private presentation prepared by this exact execution, before post-execute policy.
+   * A replacement value, failure or cancellation discards it. Never included in program results.
+   * @param exec - successful tool body invocation.
+   * @returns durable presentation data, or undefined to use the output's pure projector.
+   */
+  takePresentationMeta?(exec: Readonly<ToolExecution>): JsonValue | undefined
+  /**
    * Install execution-prepared content before `tools/post-execute` policies.
    * The callback is captured when the call starts and runs once for a
    * normalized outcome entering post-execute. Policy replacements remain
