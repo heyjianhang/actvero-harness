@@ -384,8 +384,8 @@
 
 .header .back {
   flex: none;
-  gap: 4px;
-  font-size: 13px;
+  width: 28px;
+  padding: 0;
 }
 
 .pageHeading {

@@ -25,7 +25,9 @@ declare module '@deepseek-ai/dsh-api-session-controller/client' {
 
 function Notice({ failed, onBack, t }: Copy & { failed: boolean; onBack: () => void }) {
   return <div className={css.notice}>
-    <Button size="sm" onClick={onBack}><IconChevronLeftOutlineRegular size={16} />{t('back')}</Button>
+    <Button size="sm" aria-label={t('back')} onClick={onBack}>
+      <IconChevronLeftOutlineRegular size={18} aria-hidden="true" />
+    </Button>
     <span role={failed ? 'alert' : 'status'}>{t(failed ? 'unavailable' : 'opening')}</span>
   </div>
 }

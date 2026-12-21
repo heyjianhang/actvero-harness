@@ -74,8 +74,8 @@ export function PreviewFrame({
       {banner}
       <div className={css.header} data-document-page={page ? '' : undefined}>
         {page ? <>
-          <Button size="sm" className={css.back} onClick={page.onBack}>
-            <IconChevronLeftOutlineRegular size={16} aria-hidden="true" />{page.backLabel}
+          <Button size="sm" className={css.back} aria-label={page.backLabel} onClick={page.onBack}>
+            <IconChevronLeftOutlineRegular size={18} aria-hidden="true" />
           </Button>
           <span className={css.pageHeading}>
             {viewer ?? <FileTypeIcon path={page.path} size={20} />}

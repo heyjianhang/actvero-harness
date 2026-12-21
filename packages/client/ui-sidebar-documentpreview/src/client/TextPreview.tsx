@@ -417,18 +417,20 @@ export function TextPreview({
           </span>
           {/* Preview and file-tree refresh controls own different reload lifecycles and locale namespaces. */}
           {/* jscpd:ignore-start */}
-          <Tooltip label={t('reload')} shortcutKeys={tab.refreshShortcut?.keys} side="bottom" delayMs={500}>
-            <button
-              type="button"
-              className={css.tool}
-              aria-label={t('reload')}
-              data-textpreview-tool="reload"
-              aria-keyshortcuts={tab.refreshShortcut?.aria}
-              onClick={reload}
-            >
-              <IconRefreshOutlineRegular />
-            </button>
-          </Tooltip>
+          {!page && (
+            <Tooltip label={t('reload')} shortcutKeys={tab.refreshShortcut?.keys} side="bottom" delayMs={500}>
+              <button
+                type="button"
+                className={css.tool}
+                aria-label={t('reload')}
+                data-textpreview-tool="reload"
+                aria-keyshortcuts={tab.refreshShortcut?.aria}
+                onClick={reload}
+              >
+                <IconRefreshOutlineRegular />
+              </button>
+            </Tooltip>
+          )}
           {/* jscpd:ignore-end */}
         </>
       )}

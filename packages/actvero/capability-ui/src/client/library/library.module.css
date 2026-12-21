@@ -13,6 +13,7 @@
 }
 :global([data-platform='darwin']) .reader { padding-top: var(--dsh-frame-top-clearance, 0px); }
 .notice { display: flex; gap: 12px; padding: 12px; align-items: center; }
+.notice button { flex: none; width: 28px; padding: 0; }
 
 .library {
   display: flex;
