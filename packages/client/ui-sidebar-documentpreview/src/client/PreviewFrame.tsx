@@ -15,7 +15,7 @@ import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-files/client'
 import type { ContextMenuTriggerProps } from '@deepseek-ai/dsh-client-ui-context-menu/client'
 import type { DocumentPage } from './DocumentView.tsx'
-import { Button, IconChevronLeftOutlineRegular, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, FileTypeIcon, IconChevronLeftOutlineRegular, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import css from './TextPreview.module.css'
 
 /** The inputs both navigator Factory positions render from. */
@@ -41,13 +41,16 @@ const NavigatorToggleSeat = memo(function NavigatorToggleSeat({ useTabInfo, rend
  * data or injected member carries them.
  */
 export type PreviewFrameProps = NavigatorSeatProps & {
-  /** The path the header shows. */
+  /** Standalone title and navigation in place of the Sidebar path. */
   readonly page?: DocumentPage | undefined
+  /** The path the header shows. */
   readonly path: string
   /** Context menu handlers bound to the header path. */
   readonly pathTrigger: ContextMenuTriggerProps
   /** A notice above the header. */
   readonly banner?: ReactNode
+  /** Viewer choice, shown as the file icon on standalone pages. */
+  readonly viewer?: ReactNode
   /** Controls between the path and the file handoff. */
   readonly tools?: ReactNode
   /** The contributions that hand the file to the Host, in the same position in every state, before the navigator toggle. */
@@ -64,7 +67,7 @@ export type PreviewFrameProps = NavigatorSeatProps & {
  * @returns the preview root.
  */
 export function PreviewFrame({
-  page, path, pathTrigger, banner, tools, handoff, children, useTabInfo, renderFactorySlot, ...data
+  page, path, pathTrigger, banner, viewer, tools, handoff, children, useTabInfo, renderFactorySlot, ...data
 }: PreviewFrameProps): ReactNode {
   return (
     <div className={css.preview} {...data}>
@@ -74,8 +77,12 @@ export function PreviewFrame({
           <Button size="sm" className={css.back} onClick={page.onBack}>
             <IconChevronLeftOutlineRegular size={16} aria-hidden="true" />{page.backLabel}
           </Button>
-          <span className={css.pageTitle} title={page.title}>{page.title}</span>
+          <span className={css.pageHeading}>
+            {viewer ?? <FileTypeIcon path={page.path} size={20} />}
+            <span className={css.pageTitle} title={page.title}>{page.title}</span>
+          </span>
         </> : <PathLabel path={path} className={css.path} data-textpreview-path {...pathTrigger} />}
+        {!page && viewer}
         {tools}
         <div className={css.externalActions}>{handoff}</div>
         {!page && <NavigatorToggleSeat useTabInfo={useTabInfo} renderFactorySlot={renderFactorySlot} />}

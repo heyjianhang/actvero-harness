@@ -357,26 +357,32 @@ export function TextPreview({
             </button>
           </p>
         )}
+      viewer={candidates.length > 1 ? (
+        <Menu
+          open={menuOpen}
+          anchor={(
+            <button
+              type="button"
+              className={clsx(css.tool, page ? css.fileTool : css.viewerTool)}
+              aria-label={t('openWith')}
+              title={page ? t('openWith') : selected.title()}
+              data-document-viewer-menu
+              onClick={() => { setMenuOpen(value => !value) }}
+            >
+              {page ? <FileTypeIcon path={page.path} size={20} /> : selected.title()}
+            </button>
+          )}
+          items={candidates.map(candidate => ({ id: candidate.id, label: candidate.title() }))}
+          selectedId={selected.id}
+          onSelect={selectViewer}
+          onClose={closeViewerMenu}
+          align={page ? 'start' : 'end'}
+          portal
+          dense
+        />
+      ) : undefined}
       tools={(
         <>
-          {candidates.length > 1
-            && (
-              <Menu
-                open={menuOpen}
-                anchor={(
-                  <button type="button" className={clsx(css.tool, css.viewerTool)} aria-label={t('openWith')} title={selected.title()} data-document-viewer-menu onClick={() => { setMenuOpen(value => !value) }}>
-                    {selected.title()}
-                  </button>
-                )}
-                items={candidates.map(candidate => ({ id: candidate.id, label: candidate.title() }))}
-                selectedId={selected.id}
-                onSelect={selectViewer}
-                onClose={closeViewerMenu}
-                align="end"
-                portal
-                dense
-              />
-            )}
           {selected.wrap === true && (
             // The tooltip names the action while the stable aria name and
             // `aria-pressed` expose the control and its current state.

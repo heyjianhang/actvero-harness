@@ -388,9 +388,26 @@
   font-size: 13px;
 }
 
-.pageTitle {
-  flex: 1 1 80px;
+.pageHeading {
+  display: flex;
+  flex: 1 1 100px;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
   margin-inline: 8px;
+}
+
+.tool.fileTool {
+  padding: 4px;
+  margin-inline: -4px;
+}
+
+.fileTool svg {
+  width: 20px;
+  height: 20px;
+}
+
+.pageTitle {
   font-size: 14px;
   font-weight: 500;
   min-width: 0;
