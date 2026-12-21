@@ -1,15 +1,14 @@
 /** Personal library seat in the ACTVERO navigation rail. */
 import type { Context } from '@deepseek-ai/cordis'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
-import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type {} from '@deepseek-ai/dsh-api-workspace-files/remote'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
-import { fileAddressFor } from '@deepseek-ai/dsh-util-workspace-path'
 import { formatFileMention } from '@deepseek-ai/dsh-file-reference/grammar'
 import { flushSync } from 'react-dom'
 import { FolderOpen } from 'kineticons'
-import { Library, type LibraryActions } from './Library.tsx'
-import { mark, readPreferences, type Section } from './catalog.ts'
+import { LibraryDocument } from './Document.tsx'
+import { Library, type LibraryActions, type LibraryLocation } from './Library.tsx'
+import { mark, readPreferences } from './catalog.ts'
 import { zh, en } from './locales.ts'
 import type { AccountSnapshot } from '@actvero/dsh-client-account/protocol'
 
@@ -27,7 +26,7 @@ function LibraryIcon() {
 export function registerLibrary(ctx: Context): void {
   ctx.effect(() => ctx.locale.register(namespace, { zh, en }))
   const t = ctx.locale.bind(namespace)
-  const section = createSnapshotStore<Section>('all')
+  const location = createSnapshotStore<LibraryLocation>({ section: 'all' })
   const preferences = createSnapshotStore(readPreferences(null))
   const warn = (error: unknown) => {
     ctx.logger.warn('Library preferences unavailable: %s', error)
@@ -64,12 +63,12 @@ export function registerLibrary(ctx: Context): void {
   const open: LibraryActions['open'] = (item, action) => {
     const { sessionId, path } = item
     try {
-      // The conversation seat adopts its sidebar and composer during the navigation commit.
-      flushSync(() => { ctx.uiWorkspace.openSession(sessionId) })
       if (action === 'preview') {
-        if (ctx.sidebarRight.mounted.getSnapshot() !== sessionId) throw new Error('Session not displayed')
-        ctx.sidebarRight.openResource(fileAddressFor(sessionId, undefined, path))
-      } else if (action === 'ask') {
+        location.set({ section: location.getSnapshot().section, file: { key: item.key, title: item.title } })
+      } else {
+        flushSync(() => { ctx.uiWorkspace.openSession(sessionId) })
+      }
+      if (action === 'ask') {
         const mention = formatFileMention({ path, kind: 'file' }, false)
         const scope = ctx.sessions.scope(sessionId)
         if (!scope || !mention) throw new Error('File reference unavailable')
@@ -86,22 +85,37 @@ export function registerLibrary(ctx: Context): void {
     }
   }
   const actions: LibraryActions = {
-    open, update, select: (value) => { section.set(value) },
+    open, update, select: (section) => { location.set({ section }) },
+    back() {
+      const history = ctx.get('panelHistory')
+      if (history?.availability.getSnapshot().back) history.go(-1)
+      else location.set({ section: location.getSnapshot().section })
+    },
+    retain(sessionId) {
+      try { return ctx.sessions.retain(sessionId, { source: 'actveroLibrary' }) }
+      catch (error) { ctx.logger.warn('Library document unavailable: %s', error); return undefined }
+    },
     refresh: id => ctx.sessions.refreshProjections(id),
     readSite: async (sessionId, path, signal) => {
       const result = await ctx.remote.workspaceFiles.read(sessionId, path, { limit: 120 }, signal)
       return result.ok ? result.value.text : undefined
     },
   }
-  ctx.inject(['panelHistory'], child => child.effect(() => child.panelHistory.register<Section>([panel], {
-    getSnapshot: () => section.getSnapshot(), subscribe: listener => section.subscribe(listener), same: Object.is,
-    getTitle: current => t(current), open: (current) => { section.set(current); ctx.layout.selectPanel(panel) },
+  ctx.inject(['panelHistory'], child => child.effect(() => child.panelHistory.register<LibraryLocation>([panel], {
+    getSnapshot: () => location.getSnapshot(), subscribe: listener => location.subscribe(listener),
+    same: (a, b) => a.section === b.section && a.file?.key === b.file?.key,
+    getTitle: current => current.file?.title ?? t(current.section),
+    open: (current) => { location.set(current); ctx.layout.selectPanel(panel) },
   })))
   ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
     name: 'sidebar.panellist', id: panel, order: -5, label: () => t('library'),
   }, LibraryIcon))
   ctx.slots.inject('main', () => ctx.slots.register({
     name: 'main', key: panel, locale: namespace,
-    inject: () => ({ hooks: { catalog: ctx.sessions.list, section, preferences }, actions }),
+    children: { 'actvero.library.document': { kind: 'single', scope: 'session' } },
+    inject: () => ({ hooks: { catalog: ctx.sessions.list, location, preferences }, actions }),
   }, Library))
+  ctx.slots.inject('actvero.library.document', () => ctx.slots.register({
+    name: 'actvero.library.document', locale: namespace,
+  }, LibraryDocument))
 }

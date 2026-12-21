@@ -18,7 +18,7 @@ import { apply, inject } from '../src/client/index.ts'
 import { OfficeFontAction } from '../src/client/office/OfficeFontAction.tsx'
 import { OfficeBody } from '../src/client/office/OfficeBody.tsx'
 import { SummaryPreview, SummaryTitle } from '../src/client/SummaryPreview.tsx'
-import { TextPreview } from '../src/client/TextPreview.tsx'
+import { DocumentTab, DocumentView } from '../src/client/DocumentView.tsx'
 import { TextTitle } from '../src/client/TextTitle.tsx'
 import { TextBody } from '../src/client/text/TextBody.tsx'
 import { PLAIN_BODY_ID } from '../src/client/text/index.ts'
@@ -61,6 +61,7 @@ async function boot(values: SyncedConfigValues = { office: OFFICE_DEFAULTS, exce
   const registered: Recorded[] = []
   const slots = {
     inject: vi.fn((_name: string, register: () => () => void) => register()),
+    registerFactory: (options: Omit<Recorded, 'component'>, component: unknown) => slots.register(options, component),
     register: vi.fn((options: Omit<Recorded, 'component'>, component: unknown) => {
       const entry: Recorded = { ...options, component }
       registered.push(entry)
@@ -89,7 +90,7 @@ async function boot(values: SyncedConfigValues = { office: OFFICE_DEFAULTS, exce
 }
 
 describe('ui-sidebar-documentpreview apply', () => {
-  it('registers the type, its dictionaries, and the body and title seats under the type\'s id, the body with a store and a face', async () => {
+  it('registers the type, its dictionaries, and the body and title seats under the type\'s id, the shared viewer with a store and a face', async () => {
     const { tabs, registered, dictionaries } = await boot()
     expect(tabs.get(TEXTPREVIEW_KIND)?.priority).toBe('fallback')
     expect(tabs.get(TEXTPREVIEW_KIND)?.id).toBe(TEXTPREVIEW_ID)
@@ -98,7 +99,8 @@ describe('ui-sidebar-documentpreview apply', () => {
     // The seat key is the implementation's id, not the kind: an extension may
     // take the kind over, and the seat must still find this body.
     expect(registered.map(entry => [entry.name, entry.key, entry.locale, entry.component])).toEqual([
-      ['sidebar.right.pane.tab', TEXTPREVIEW_ID, 'sidebarDocumentPreview', TextPreview],
+      ['document.preview', undefined, 'sidebarDocumentPreview', DocumentView],
+      ['sidebar.right.pane.tab', TEXTPREVIEW_ID, undefined, DocumentTab],
       ['sidebar.right.pane.tab.title', TEXTPREVIEW_ID, undefined, TextTitle],
       ['sidebar.right.tab.document', PLAIN_BODY_ID, undefined, TextBody],
       ['sidebar.right.tab.document', MARKDOWN_BODY_ID, 'documentMarkdown', MarkdownBody],
@@ -136,7 +138,7 @@ describe('ui-sidebar-documentpreview apply', () => {
 
   it('publishes whether the file browser is registered to take a directory', async () => {
     const { tabs, registered } = await boot()
-    const registration = registered.find(entry => entry.component === TextPreview)
+    const registration = registered.find(entry => entry.component === DocumentView)
     if (registration === undefined) throw new Error('missing preview registration')
     const instance = (registration.store as TextStore).create()
     const inject = registration.inject as (sessionId: SessionId, actions: typeof instance.actions) => TextPreviewInjected
@@ -192,7 +194,7 @@ describe('ui-sidebar-documentpreview apply', () => {
 
   it('injects paged and byte Remote reads independently of resource metadata', async () => {
     const { registered, read, readBytes } = await boot()
-    const registration = registered.find(entry => entry.component === TextPreview)
+    const registration = registered.find(entry => entry.component === DocumentView)
     if (registration === undefined) throw new Error('missing preview registration')
     const instance = (registration.store as TextStore).create()
     const face = (registration.inject as ReturnType<typeof textFace>)(SESSION, instance.actions)

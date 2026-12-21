@@ -34,6 +34,7 @@ import type { TextInjected } from './face.ts'
 import { revealableDirectory } from './directory-handoff.ts'
 import { emptyFailureRecourse, failureLine, namesDirectory } from './failure-line.ts'
 import { LoadingIndicator } from './LoadingIndicator.tsx'
+import type { DocumentPage } from './DocumentView.tsx'
 import { PreviewFrame } from './PreviewFrame.tsx'
 import { selectSessionDirectory } from '@deepseek-ai/dsh-api-session-controller/client/directories'
 import { hostFileOf } from './rpc.ts'
@@ -62,6 +63,7 @@ export interface TextPreviewInjected extends TextInjected {
 /** The body's composed props: the tab, its navigation, the shared store and face, and copy. */
 export type TextPreviewProps =
   & PropsRuntime<'sidebar.right.pane.tab'>
+  & { page?: DocumentPage | undefined }
   & PropsRenderSlots<
     | 'sidebar.right.tab.document' | 'sidebar.right.tab.document.action' | 'sidebar.right.tab.document.actions'
     | 'sidebar.right.tab.document.unpreviewable'
@@ -79,7 +81,7 @@ export type TextPreviewProps =
 export function TextPreview({
   useTabInfo, useResource, useStore, actions, loadPage, reloadPages,
   loadAll, reloadAll, prepareRenderer, useDocumentPreviews, renderSlot, renderFactorySlot, t,
-  addResource, setResources, useContextMenu, sessionId, useDirectoryPreviews, useSessions,
+  addResource, setResources, useContextMenu, sessionId, useDirectoryPreviews, useSessions, page,
 }: TextPreviewProps): ReactNode {
   const { tab, panel } = useTabInfo()
   const { getTriggerProps } = useContextMenu()
@@ -226,7 +228,7 @@ export function TextPreview({
     setMenuOpen(false)
   }, [actions, tab.id])
   const closeViewerMenu = useCallback((): void => { setMenuOpen(false) }, [])
-  useEffect(() => tab.actions.bindCommands({ refresh: reload }), [tab.actions, reload])
+  useEffect(() => page ? undefined : tab.actions.bindCommands({ refresh: reload }), [tab.actions, reload, page])
   // A link may name a directory, which the Host refuses to read as a file: the
   // tab hands its place to the file browser, which reveals that folder. When
   // the browser is already open, the open focuses it and this tab closes. A
@@ -237,7 +239,7 @@ export function TextPreview({
   const directory = namesDirectory(meta.failure) || namesDirectory(current?.failure)
   const cwd = useSessions(sessions => selectSessionDirectory(sessions, sessionId))
   const browsable = useDirectoryPreviews(registered => registered)
-  const handOver = directory && browsable && revealableDirectory(file, sessionId, cwd)
+  const handOver = !page && directory && browsable && revealableDirectory(file, sessionId, cwd)
   useEffect(() => {
     if (!handOver) return
     tab.actions.openTab('files', { params: { path: file.path }, replaceTab: true })
@@ -264,6 +266,7 @@ export function TextPreview({
   }, [mode, loaded, current?.complete, current?.eof, current?.loadRevision, rendererReload, actions, tab.id])
 
   const frame = {
+    page,
     path: displayPath,
     pathTrigger: getTriggerProps({ kind: 'file', value: { sessionId, path: displayPath, paneId: panel.id, ...(line === undefined ? {} : { line }) } }),
     useTabInfo,

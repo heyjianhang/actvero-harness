@@ -1,29 +1,33 @@
 /** File-first personal catalog; changing views never starts a model turn. */
 import { type ChangeEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Archive, ArrowDown, ArrowUp, FileText, Globe, Image, LayoutGrid, List, Star, Trash2 } from 'kineticons'
-import type { PropsHooks, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { PropsHooks, PropsLocale, PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
-import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionListState, SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { ActionMenu, Button, FileTypeIcon, IconPanelLeftOutlineRegular, IconSearchOutlineRegular, ImageLightbox, Input, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { TextSearchIndex } from '@deepseek-ai/dsh-util-text-search'
 import { fileMediaUrl } from '@deepseek-ai/dsh-util-workspace-path'
 import { CatalogSkeleton } from '../loading.ts'
 import { catalog, type Item, type Preferences, type Section } from './catalog.ts'
+import { Reader } from './Document.tsx'
 import css from './library.module.css'
 
 type Locale = PropsLocale<'actvero.library'>
 type Mode = 'grid' | 'list'
+export interface LibraryLocation { section: Section; file?: { key: string; title: string } }
 export interface LibraryActions {
+  back: () => void
+  retain(sessionId: SessionId): SessionReference | undefined
   open(item: Item, action: 'ask' | 'conversation' | 'preview'): void
   update(item: Item, action: 'favorites' | 'recent' | 'trash'): void
   select(section: Section): void
   readSite: (sessionId: SessionId, path: string, signal: AbortSignal) => Promise<string | undefined>
   refresh(session: SessionId): Promise<void>
 }
-type Props = Locale & PropsHooks<{
+type Props = Locale & PropsRenderSlots<'actvero.library.document'> & PropsHooks<{
   catalog: ObservableSnapshot<SessionListState>
-  section: ObservableSnapshot<Section>
+  location: ObservableSnapshot<LibraryLocation>
   preferences: ObservableSnapshot<Preferences>
 }> & { actions: LibraryActions }
 const icons = { all: Archive, documents: FileText, sites: Globe, images: Image, favorites: Star, trash: Trash2 }
@@ -136,9 +140,9 @@ function emptyLabel(section: Section, search: string) {
  * @param props Session summaries, personal marks and navigation supplied by the plugin.
  * @returns The responsive catalog.
  */
-export function Library({ t, actions, useCatalog, usePreferences, useSection }: Props) {
+export function Library({ t, actions, useCatalog, usePreferences, useLocation, SessionProvider, renderSlot }: Props) {
   const state = useCatalog(value => value)
-  const section = useSection(value => value)
+  const { section, file } = useLocation(value => value)
   const preferences = usePreferences(value => value)
   const [photo, setPhoto] = useState<{ item: Item; src: string }>()
   const closePhoto = useCallback(() => { setPhoto(undefined) }, [])
@@ -205,7 +209,8 @@ export function Library({ t, actions, useCatalog, usePreferences, useSection }: 
       <IconPanelLeftOutlineRegular size={16} aria-hidden="true" />
     </Button>
   </Tooltip>
-  return <section className={css.library} aria-label={t('library')} data-collapsed={collapsed}>
+  const reading = file && all.find(item => item.key === file.key)
+  const collection = <section className={css.library} aria-label={t('library')} data-collapsed={collapsed} inert={!!file}>
     {photo && <ImageLightbox src={photo.src} alt={photo.item.name} labels={{ dialog: photo.item.name, close: t('close') }} onClose={closePhoto} />}
     <nav className={css.nav} aria-label={t('library')}>
       <div className={css.brand}><h2>{t('library')}</h2>{!collapsed && toggle}</div>
@@ -252,4 +257,9 @@ export function Library({ t, actions, useCatalog, usePreferences, useSection }: 
       </div>
     </div>
   </section>
+  return <div className={css.root}>
+    {collection}
+    {file && <Reader key={JSON.stringify([file.key, reading?.sessionId])} item={reading} actions={actions} t={t}
+      SessionProvider={SessionProvider} renderSlot={renderSlot} />}
+  </div>
 }

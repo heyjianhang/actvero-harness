@@ -19,6 +19,7 @@ it('finds delivered files, saves personal marks, previews the source and continu
     const seed = await readFile(new URL('../../../snapshots/web/present/session.v3.jsonl', import.meta.url), 'utf8')
     await writeFile(join(cwd, 'report.txt'), 'CURRENT_LIBRARY_TEXT')
     await writeFile(join(cwd, '说明.txt'), 'Second document')
+    await writeFile(join(cwd, '销售订单.csv'), '订单号,客户,商品名称,金额\nORD-2026-001,乙工作室,无线鼠标,128\nORD-2026-002,甲公司,机械键盘,289\n')
     await writeFile(join(cwd, 'orders.html'), '<h1>Sales orders</h1><p>Monthly totals</p><script>parent.postMessage("library-site-script", "*")</script>')
     await writeFile(join(cwd, 'workflow.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="90"><rect width="160" height="80" fill="teal" /></svg>')
     const uploaded = await scaffold.ctx.attachments.saveFile({ name: 'Budget.xlsx', data: Buffer.from('test upload') })
@@ -34,7 +35,7 @@ it('finds delivered files, saves personal marks, previews the source and continu
       }
       if (!line.includes('"type":"deliverables/presented"')) return line
       const event = JSON.parse(line) as { data: { files: { path: string }[] } }
-      event.data.files.push({ path: 'orders.html' }, { path: 'workflow.svg' })
+      event.data.files.push({ path: 'orders.html' }, { path: 'workflow.svg' }, { path: '销售订单.csv' })
       return JSON.stringify(event)
     }).join('\n')
     await seedSession(scaffold, recording, 'actvero-library-delivery')
@@ -56,6 +57,7 @@ it('finds delivered files, saves personal marks, previews the source and continu
         "说明.txt",
         "orders.html",
         "workflow.svg",
+        "销售订单.csv",
         "Budget.xlsx",
         "Blue.png",
       ]
@@ -67,7 +69,7 @@ it('finds delivered files, saves personal marks, previews the source and continu
     await expect.poll(() => library.locator('[data-kind]').count()).toBe(1)
     await search.fill('')
     await button('Documents').click()
-    await expect.poll(() => library.locator('[data-kind]').count()).toBe(3)
+    await expect.poll(() => library.locator('[data-kind]').count()).toBe(4)
     await button('report.txt').hover()
     await expect.poll(() => button('More actions · report').evaluate((element) => {
       let node: Element | null = element
@@ -112,11 +114,19 @@ it('finds delivered files, saves personal marks, previews the source and continu
     await page.keyboard.press('Escape')
     await button('orders.html').click()
     await page.frameLocator('[data-html-preview]').getByRole('heading', { name: 'Sales orders' }).waitFor()
-    await launch.click()
+    const back = page.locator('[data-document-page]').getByRole('button', { name: 'Back', exact: true })
+    expect(await library.isVisible()).toBe(false)
+    expect(await page.locator('[data-sidebar-right-open]:visible').count()).toBe(0)
+    await back.click()
+    expect(await button('Sites').getAttribute('aria-current')).toBe('page')
     await library.getByText('Recently opened').waitFor()
     await page.setViewportSize({ width: 620, height: 720 })
     await button('Documents').click()
     expect(await library.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await button('report.txt').click()
+    await page.getByRole('region', { name: 'report.txt' }).getByText('CURRENT_LIBRARY_TEXT', { exact: true }).first().waitFor()
+    await back.click()
+    await button('销售订单.csv').waitFor()
     await page.setViewportSize({ width: 1180, height: 815 })
     const columns = await library.locator('[data-kind]').first().evaluate((row) => {
       const header = row.parentElement?.previousElementSibling
@@ -125,8 +135,25 @@ it('finds delivered files, saves personal marks, previews the source and continu
       return Math.abs(header.lastElementChild.getBoundingClientRect().left - label.getBoundingClientRect().left)
     })
     expect(columns).toBeLessThan(1)
+    await search.fill('销售订单')
+    await button('销售订单.csv').hover()
+    await button('More actions · 销售订单').click()
+    await menu('Open preview')
+    const excel = page.locator('[data-excel-preview]')
+    await expect.poll(() => excel.locator('.fortune-fx-input').innerText()).toBe('订单号')
+    expect(await page.locator('[data-sidebar-right-open]:visible').count()).toBe(0)
+    expect(await library.isVisible()).toBe(false)
+    await back.click()
+    expect(await search.inputValue()).toBe('销售订单')
+    expect(await button('Documents').getAttribute('aria-current')).toBe('page')
+    expect(await page.locator('[data-composer-input]:visible').count()).toBe(0)
+    await search.fill('')
     await button('report.txt').click()
     await page.getByText('CURRENT_LIBRARY_TEXT', { exact: true }).first().waitFor()
+    await page.locator('[data-window-history] button').first().click()
+    await button('report.txt').hover()
+    await button('More actions · report').click()
+    await menu('View conversation')
     const composer = page.locator('[data-composer-input]').first()
     await writeComposerDraft(page, composer, 'Keep this draft')
     await launch.click()
@@ -142,8 +169,17 @@ it('finds delivered files, saves personal marks, previews the source and continu
     await zh.locator('[data-navigation-column] nav').getByRole('button', { name: '资料库', exact: true }).click()
     const personal = zh.getByRole('region', { name: '资料库', exact: true })
     await personal.getByText('我上传的').first().waitFor()
+    await personal.getByRole('button', { name: '销售订单.csv', exact: true }).click()
+    await zh.locator('[data-excel-preview] canvas').first().waitFor()
+    expect(await personal.isVisible()).toBe(false)
+    expect(await zh.locator('[data-sidebar-right-open]:visible').count()).toBe(0)
+    await zh.locator('[data-document-page]').getByRole('button', { name: '返回', exact: true }).click()
     await zh.setViewportSize({ width: 390, height: 780 })
     expect(await personal.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await personal.getByRole('button', { name: '销售订单.csv', exact: true }).click()
+    await zh.locator('[data-excel-preview] canvas').first().waitFor()
+    await zh.locator('[data-document-page]').getByRole('button', { name: '返回', exact: true }).click()
+    await personal.getByRole('button', { name: '销售订单.csv', exact: true }).waitFor()
     await zh.close()
     expect(log.pageErrors).toEqual([])
   } finally {

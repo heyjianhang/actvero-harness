@@ -14,7 +14,7 @@ export const inject = [
  */
 export async function apply(ctx: Context): Promise<() => Promise<void>> {
   applyCapabilityHub(ctx)
-  ctx.inject(['sidebarRight', 'remote.workspaceFiles', 'capabilityHub'], registerLibrary)
+  ctx.inject(['remote.workspaceFiles', 'capabilityHub'], registerLibrary)
   const unmount = await ctx.remote.$mount(remote)
   const ui = ctx.inject(['remote.actveroWorkbench', 'remote.actveroWorkbenchPlatform', 'remote.actveroWorkbenchMaintenance'], child => registerWorkbenches(child))
   try { await ui } catch (error) { await ui.dispose(); await unmount(); throw error }

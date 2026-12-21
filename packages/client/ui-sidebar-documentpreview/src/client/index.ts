@@ -22,7 +22,7 @@ import type {} from '@deepseek-ai/dsh-api-gateway/client'
 import type {} from '@deepseek-ai/dsh-api-workspace-files/remote'
 import type { WorkspaceFileParams } from '@deepseek-ai/dsh-api-workspace-files/client'
 import { SummaryPreview, SummaryTitle } from './SummaryPreview.tsx'
-import { TextPreview } from './TextPreview.tsx'
+import { DocumentTab, DocumentView, documentChildren } from './DocumentView.tsx'
 import type { TextPreviewInjected } from './TextPreview.tsx'
 import { TextTitle } from './TextTitle.tsx'
 import { TEXTPREVIEW_ID, textDefinition } from './definition.ts'
@@ -32,7 +32,6 @@ import { createReadPage } from './rpc.ts'
 import { createTextStore } from './store.ts'
 import { en, ja, es, fr, de, ru, pt, zh } from './locales.ts'
 import { DocumentPreviewRegistry } from './document/registry.ts'
-import { documentTabInfoFactory } from './document/contract.ts'
 import { apply as registerText } from './text/index.ts'
 import { apply as registerMarkdown } from './markdown/index.ts'
 import { apply as registerHtml } from './html/index.ts'
@@ -116,21 +115,12 @@ export function apply(ctx: ClientContext, config: SyncedConfig<DocumentPreviewCo
     subscribe: (listener: () => void) => ctx.sidebarRightTabs.subscribe(listener),
   }
   const hooks = { documentPreviews: source, directoryPreviews: directorySource }
+  ctx.effect(() => ctx.slots.registerFactory({
+    name: 'document.preview', scope: 'session', locale: NS, store, children: documentChildren,
+    inject: (sessionId, actions): TextPreviewInjected => ({ ...face(sessionId, actions), hooks }),
+  }, DocumentView), 'ui-sidebar-documentpreview: shared document view')
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(
-    {
-      name: 'sidebar.right.pane.tab', key: TEXTPREVIEW_ID, locale: NS, store,
-      children: {
-        'sidebar.right.tab.document': { kind: 'keyed', scope: 'session', inject: { hooks: { tabInfo: documentTabInfoFactory } } },
-        'sidebar.right.tab.document.actions': { kind: 'list', scope: 'session' },
-        'sidebar.right.tab.document.unpreviewable': { kind: 'list', scope: 'session' },
-        'sidebar.right.tab.document.action': { kind: 'keyed', scope: 'session', inject: { hooks: { tabInfo: documentTabInfoFactory } } },
-      },
-      inject: (sessionId, actions): TextPreviewInjected => ({
-        ...face(sessionId, actions),
-        hooks,
-      }),
-    },
-    TextPreview,
+    { name: 'sidebar.right.pane.tab', key: TEXTPREVIEW_ID }, DocumentTab,
   )), 'ui-sidebar-documentpreview: text body')
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register(
     { name: 'sidebar.right.pane.tab.title', key: TEXTPREVIEW_ID },

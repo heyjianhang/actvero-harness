@@ -14,7 +14,8 @@ import type { ReactNode } from 'react'
 import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-files/client'
 import type { ContextMenuTriggerProps } from '@deepseek-ai/dsh-client-ui-context-menu/client'
-import { PathLabel } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { DocumentPage } from './DocumentView.tsx'
+import { Button, IconChevronLeftOutlineRegular, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import css from './TextPreview.module.css'
 
 /** The inputs both navigator Factory positions render from. */
@@ -41,6 +42,7 @@ const NavigatorToggleSeat = memo(function NavigatorToggleSeat({ useTabInfo, rend
  */
 export type PreviewFrameProps = NavigatorSeatProps & {
   /** The path the header shows. */
+  readonly page?: DocumentPage | undefined
   readonly path: string
   /** Context menu handlers bound to the header path. */
   readonly pathTrigger: ContextMenuTriggerProps
@@ -62,20 +64,25 @@ export type PreviewFrameProps = NavigatorSeatProps & {
  * @returns the preview root.
  */
 export function PreviewFrame({
-  path, pathTrigger, banner, tools, handoff, children, useTabInfo, renderFactorySlot, ...data
+  page, path, pathTrigger, banner, tools, handoff, children, useTabInfo, renderFactorySlot, ...data
 }: PreviewFrameProps): ReactNode {
   return (
     <div className={css.preview} {...data}>
       {banner}
-      <div className={css.header}>
-        <PathLabel path={path} className={css.path} data-textpreview-path {...pathTrigger} />
+      <div className={css.header} data-document-page={page ? '' : undefined}>
+        {page ? <>
+          <Button size="sm" className={css.back} onClick={page.onBack}>
+            <IconChevronLeftOutlineRegular size={16} aria-hidden="true" />{page.backLabel}
+          </Button>
+          <span className={css.pageTitle} title={page.title}>{page.title}</span>
+        </> : <PathLabel path={path} className={css.path} data-textpreview-path {...pathTrigger} />}
         {tools}
         <div className={css.externalActions}>{handoff}</div>
-        <NavigatorToggleSeat useTabInfo={useTabInfo} renderFactorySlot={renderFactorySlot} />
+        {!page && <NavigatorToggleSeat useTabInfo={useTabInfo} renderFactorySlot={renderFactorySlot} />}
       </div>
       <div className={css.content} data-textpreview-content>
         {children}
-        <NavigatorSeat useTabInfo={useTabInfo} renderFactorySlot={renderFactorySlot} />
+        {!page && <NavigatorSeat useTabInfo={useTabInfo} renderFactorySlot={renderFactorySlot} />}
       </div>
     </div>
   )

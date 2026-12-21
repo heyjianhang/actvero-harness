@@ -1,6 +1,6 @@
 /** Personal library navigation and file actions. */
 export const zh = {
-  library: '资料库', close: '关闭', all: '全部', documents: '文档', sites: '站点', images: '图片', favorites: '收藏',
+  library: '资料库', back: '返回', opening: '正在打开资料…', close: '关闭', all: '全部', documents: '文档', sites: '站点', images: '图片', favorites: '收藏',
   recent: '最近打开', trash: '回收站', search: '搜索资料', grid: '网格视图', list: '列表视图',
   title: '名称', source: '来源', updated: '最近更新', upload: '我上传的', assistant: 'AI 助手',
   more: '更多操作', star: '添加收藏', unstar: '取消收藏', remove: '移到回收站', restore: '恢复',
@@ -15,7 +15,7 @@ export const zh = {
 
 /** English labels for the same actions. */
 export const en: Record<keyof typeof zh, string> = {
-  library: 'Library', close: 'Close', all: 'All', documents: 'Documents', sites: 'Sites', images: 'Images', favorites: 'Favorites',
+  library: 'Library', back: 'Back', opening: 'Opening file…', close: 'Close', all: 'All', documents: 'Documents', sites: 'Sites', images: 'Images', favorites: 'Favorites',
   recent: 'Recently opened', trash: 'Trash', search: 'Search library', grid: 'Grid view', list: 'List view',
   title: 'Name', source: 'Source', updated: 'Last updated', upload: 'Uploaded by me', assistant: 'AI assistant',
   more: 'More actions', star: 'Add to favorites', unstar: 'Remove from favorites', remove: 'Move to trash', restore: 'Restore',

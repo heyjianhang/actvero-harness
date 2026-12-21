@@ -374,3 +374,27 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+.header[data-document-page] {
+  min-height: 50px;
+  height: auto;
+  padding: 6px 12px;
+  flex-wrap: wrap;
+}
+
+.header .back {
+  flex: none;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.pageTitle {
+  flex: 1 1 80px;
+  margin-inline: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
