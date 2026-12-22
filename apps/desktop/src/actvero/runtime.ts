@@ -42,6 +42,7 @@ export function installAccount(options: Options): NativeAccount | undefined {
     for (const window of options.windows())
       if (window && !window.isDestroyed()) window.webContents.send(ACCOUNT_IPC.state, snapshot)
     if (snapshot.phase === 'waiting' || snapshot.phase === 'exchanging') browserLogin = true
+    if (snapshot.phase === 'error' || snapshot.phase === 'restoring') browserLogin = false
     if (snapshot.phase === 'signed-out' || snapshot.phase === 'logout-pending') {
       browserLogin = false
       if (hadAccount && !enteringLocal) {
@@ -64,14 +65,18 @@ export function installAccount(options: Options): NativeAccount | undefined {
     if (options.ams) {
       const api = new AmsClient(options.baseUrl, options.ams)
       const storage = new SecureJsonFile()
-      const path = join(app.getPath('userData'), 'ams-' + api.service + '.enc')
+      const root = app.getPath('userData')
+      const path = (service: string) => join(root, 'ams-' + service + '.enc')
+      const settings = join(root, 'ams-server.enc')
       return new AmsAccount({
         api,
         brand: options.defaultBrand ?? { name: 'Harness' },
         open: openExternal,
         changed,
-        read: () => storage.read<unknown>(path, null),
-        save: value => storage.save(path, value),
+        readServer: () => storage.read<unknown>(settings, null),
+        saveServer: value => storage.save(settings, value),
+        read: service => storage.read<unknown>(path(service), null),
+        save: (value, service) => storage.save(path(service), value),
       })
     }
     return new AccountController({
@@ -85,7 +90,7 @@ export function installAccount(options: Options): NativeAccount | undefined {
   }
   const controller = options.enabled ? create() : undefined
   const legacy = controller instanceof AmsAccount ? undefined : controller
-  const authorize = (event: IpcMainInvokeEvent): void => {
+  const authorize = (event: IpcMainInvokeEvent, welcomeOnly: boolean): void => {
     const window = options
       .windows()
       .find(candidate => candidate && !candidate.isDestroyed() && candidate.webContents === event.sender)
@@ -95,7 +100,7 @@ export function installAccount(options: Options): NativeAccount | undefined {
     const welcomePage =
       url.protocol === 'file:' &&
       url.pathname === pathToFileURL(join(app.getAppPath(), 'renderer', 'welcome.html')).pathname
-    if (!appPage && !welcomePage) throw new Error('account: unauthorized origin')
+    if (!welcomePage && (welcomeOnly || !appPage)) throw new Error('account: unauthorized origin')
   }
   const handlers: [string, (value: unknown) => unknown][] = [
     [ACCOUNT_IPC.snapshot, () => controller?.snapshot() ?? null],
@@ -138,6 +143,13 @@ export function installAccount(options: Options): NativeAccount | undefined {
     [ACCOUNT_IPC.quota, () => controller?.quota()],
     [ACCOUNT_IPC.logout, () => controller?.logout(() => options.confirmLogout())],
     [
+      ACCOUNT_IPC.configureAms,
+      (value) => {
+        if (!(controller instanceof AmsAccount)) throw new Error('account: AMS unavailable')
+        return controller.configure(value)
+      },
+    ],
+    [
       ACCOUNT_IPC.configure,
       (value) => {
         if (typeof value !== 'string') throw new Error('account: invalid address')
@@ -177,7 +189,7 @@ export function installAccount(options: Options): NativeAccount | undefined {
   ]
   for (const [channel, action] of handlers)
     ipcMain.handle(channel, (event, value: unknown) => {
-      authorize(event)
+      authorize(event, channel === ACCOUNT_IPC.configureAms)
       return action(value)
     })
   app.on('will-quit', () => {

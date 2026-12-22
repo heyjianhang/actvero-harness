@@ -55,6 +55,12 @@ describe('Main-owned account confirmation', () => {
     expect(() => fake.handlers.get(ACCOUNT_IPC.continueAccount)!(event)).toThrow('not ready')
     expect(enter).not.toHaveBeenCalled()
   })
+  it('limits AMS server changes to the top-level welcome page', () => {
+    const { event, sender } = mount()
+    sender.mainFrame.url = 'dsh-app://app/'
+    expect(() => fake.handlers.get(ACCOUNT_IPC.configureAms)!(event)).toThrow('unauthorized origin')
+    expect(() => fake.handlers.get(ACCOUNT_IPC.snapshot)!(event)).not.toThrow()
+  })
   it('rejects subframes and requires an active organization', () => {
     const { enter, event } = mount()
     expect(() => fake.handlers.get(ACCOUNT_IPC.switchAccount)!({ ...event, senderFrame:{ ...event.senderFrame } })).toThrow('unauthorized sender')

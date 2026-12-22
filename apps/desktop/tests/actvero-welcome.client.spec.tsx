@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ActveroWelcome } from '../src/client/ActveroWelcome.tsx'
@@ -6,7 +9,9 @@ import { resolveDesktopLocale } from '../src/locale.ts'
 import type { WelcomeApi } from '../src/welcome-api.ts'
 import type { AccountBridge, AccountSnapshot } from '@actvero/dsh-client-account/protocol'
 
-afterEach(cleanup)
+const flow = vi.hoisted(() => ({ close: vi.fn(), setSpeed: vi.fn() }))
+vi.mock('@actvero/login-atmosphere', () => ({ mountAtmosphere: vi.fn(() => flow) }))
+afterEach(() => { cleanup(); vi.clearAllMocks() })
 const organization = { tenantId: 'alpha', memberId: 'member', name: '测试组织', status: 'active', needsLogin: false }
 const initial: AccountSnapshot = { phase: 'ready', baseUrl: 'https://example.test', brand: { name: 'ACTVERO' },
   user: { id: 'user', name: '测试用户', email: 'user@example.test' }, organization, organizations: [organization], quota: { phase: 'idle', windows: [] } }
@@ -15,6 +20,7 @@ function mount(snapshot = initial, language = 'zh-CN') {
   const bridge = { snapshot: vi.fn(async () => snapshot), subscribe: (listener) => { receive = listener; return () => {} },
     login: vi.fn(async () => {}), continueAccount: vi.fn(async () => {}), switchAccount: vi.fn(async () => {}),
     cancel: vi.fn(async () => {}), reopen: vi.fn(async () => {}), refresh: vi.fn(async () => {}), quota: vi.fn(async () => {}),
+    configureAms: vi.fn<NonNullable<AccountBridge['configureAms']>>(async () => null),
     logout: vi.fn(async () => {}), configure: vi.fn(async () => {}), selectOrganization: vi.fn(async () => {}),
     personalCenter: vi.fn(async () => {}), local: vi.fn(async () => {}), show: vi.fn(async () => {}) } satisfies AccountBridge
   const api = resolveDesktopLocale(language) as WelcomeApi
@@ -129,29 +135,126 @@ describe('ACTVERO account confirmation', () => {
   })
 })
 
+const server = { baseUrl: 'https://ams.example.test', issuer: 'https://sso.example.test', clientId: 'harness-desktop', portal: 'https://ams.example.test/account' }
+const signedOut: AccountSnapshot = {
+  phase: 'signed-out', baseUrl: server.baseUrl, brand: { name: '测试企业' }, organizations: [], quota: { phase: 'idle', windows: [] },
+  ams: { connection: { current: server, defaults: server } },
+}
+
 it('shows the enterprise welcome text, browser sign-in and a local workspace without a password field', async () => {
-  const { bridge,view } = mount({ phase:'signed-out',baseUrl:'https://ams.example.test',
-    brand:{ name:'测试企业' },organizations:[],quota:{ phase:'idle',windows:[] },
-    ams:{ appearance:{ welcome:'欢迎加入',eyebrow:'企业空间',headline:'协作\n从这里开始',subtitle:'一起工作',
+  const { bridge,view } = mount({ ...signedOut,
+    ams:{ ...signedOut.ams, appearance:{ welcome:'欢迎加入',eyebrow:'企业空间',headline:'协作\n从这里开始',subtitle:'一起工作',
       speed:'still',layout:'split',background:'flow',accent:'#2456DD' } } })
   await act(async () => {})
   expect(view.container.querySelector('input')).toBeNull()
-  const copy = Array.from(view.container.querySelectorAll('strong,h1,h2,p,button')).map(row=>row.textContent).join('\n')
+  expect(screen.getByRole('img', { name: '测试企业' }).textContent).toBe('A')
+  expect(view.container.textContent).not.toContain(server.baseUrl)
+  expect(screen.getByRole('button', { name: '服务器设置' }).querySelector('svg')).toBeTruthy()
+  const copy = Array.from(view.container.querySelectorAll('strong,h1,h2,p,button,.ams-divider'))
+    .map(row => row.getAttribute('aria-label') ?? row.textContent).join('\n')
   expect(copy).toMatchInlineSnapshot(`
-    "测试企业
-    企业空间
+    "企业空间
     协作
     从这里开始
     一起工作
+    服务器设置
     欢迎加入
-    在浏览器中使用企业账号登录 Harness。
-    企业账号登录
-    暂不登录，使用本地工作区"
+    登录后继续使用 Harness
+    使用企业账号登录
+    或
+    使用本地工作区"
   `)
-  fireEvent.click(screen.getByRole('button',{ name:'企业账号登录' }))
+  fireEvent.click(screen.getByRole('button',{ name:'使用企业账号登录' }))
   await act(async () => {})
   expect(bridge.login).toHaveBeenCalledOnce()
-  fireEvent.click(screen.getByRole('button',{ name:'暂不登录，使用本地工作区' }))
+  fireEvent.click(screen.getByRole('button',{ name:'使用本地工作区' }))
   await act(async () => {})
   expect(bridge.local).toHaveBeenCalledOnce()
+})
+
+it('allows the rail gear styles in the welcome window without allowing arbitrary inline styles', async () => {
+  mount(signedOut)
+  await act(async () => {})
+  const html = readFileSync(join(import.meta.dirname, '../renderer/welcome.html'), 'utf8')
+  const policy = html.match(/style-src [^;]+/)?.[0]
+  expect(policy).not.toContain("'unsafe-inline'")
+  const styles = document.head.querySelectorAll('style[data-precedence="kineticons"]')
+  expect(styles.length).toBeGreaterThan(0)
+  for (const style of styles) {
+    const digest = createHash('sha256').update(style.textContent ?? '').digest('base64')
+    expect(policy).toContain(`'sha256-${digest}'`)
+  }
+})
+
+it('checks the draft with its own endpoints, leaves rejected edits open and restores build defaults', async () => {
+  const { bridge } = mount(signedOut)
+  await act(async () => {})
+  fireEvent.click(screen.getByRole('button', { name: '服务器设置' }))
+  fireEvent.change(screen.getByLabelText('服务器地址'), { target: { value: 'https://team.example.test' } })
+  expect((screen.getByLabelText('认证地址') as HTMLInputElement).value).toBe('https://team.example.test')
+  expect((screen.getByLabelText('个人中心地址') as HTMLInputElement).value).toBe('https://team.example.test/account')
+  fireEvent.change(screen.getByLabelText('客户端 ID'), { target: { value: 'team-desktop' } })
+  bridge.configureAms.mockResolvedValueOnce('invalid_client')
+  fireEvent.click(screen.getByRole('button', { name: '验证并保存' }))
+  await act(async () => {})
+  expect(bridge.configureAms).toHaveBeenCalledWith({
+    baseUrl: 'https://team.example.test', issuer: 'https://team.example.test',
+    clientId: 'team-desktop', portal: 'https://team.example.test/account',
+  })
+  expect(screen.getByRole('alert').textContent).toContain('未登记')
+  fireEvent.click(screen.getByRole('button', { name: '恢复默认' }))
+  expect((screen.getByLabelText('认证地址') as HTMLInputElement).value).toBe(server.issuer)
+  fireEvent.click(screen.getByRole('button', { name: '验证并保存' }))
+  await act(async () => {})
+  expect(bridge.configureAms).toHaveBeenLastCalledWith(server)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.queryByLabelText('服务器地址')).toBeNull()
+  expect(bridge.login).not.toHaveBeenCalled()
+})
+
+it('keeps the current server when dismissing the editor and locks edits during authentication', async () => {
+  const { bridge, receive } = mount(signedOut)
+  await act(async () => {})
+  fireEvent.click(screen.getByRole('button', { name: '服务器设置' }))
+  const address = screen.getByLabelText('服务器地址')
+  fireEvent.change(address, { target: { value: 'https://other.example.test' } })
+  fireEvent.keyDown(address, { key: 'Escape' })
+  expect(screen.queryByLabelText('服务器地址')).toBeNull()
+  expect(screen.queryByText(server.baseUrl)).toBeNull()
+  expect(bridge.configureAms).not.toHaveBeenCalled()
+  receive({ ...signedOut, phase: 'waiting' })
+  expect(screen.queryByRole('button', { name: '服务器设置' })).toBeNull()
+  receive({ ...initial, ams: signedOut.ams! })
+  expect(screen.queryByRole('button', { name: '服务器设置' })).toBeNull()
+})
+
+it('shows a custom destination and opens registration details from the sign-in error', async () => {
+  const current = { ...server, baseUrl: 'https://staging.example.test:9200' }
+  const { bridge } = mount({ ...signedOut, baseUrl: current.baseUrl, phase: 'error',
+    error: { code: 'invalid_client', retryable: true }, ams: { connection: { current, defaults: server } } })
+  await act(async () => {})
+  expect(screen.getByText('staging.example.test:9200')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '检查服务器设置' }))
+  expect(document.querySelector('details')?.open).toBe(true)
+  expect(document.activeElement).toBe(screen.getByLabelText('服务器地址'))
+  fireEvent.click(screen.getByRole('button', { name: '返回登录' }))
+  expect(screen.getByRole('button', { name: '使用企业账号登录' })).toBeTruthy()
+  expect(bridge.configureAms).not.toHaveBeenCalled()
+})
+
+it('keeps the AMS artwork on the left through settings and updates the mounted flow speed', async () => {
+  const appearance = { welcome: '欢迎', eyebrow: '', headline: '企业空间', subtitle: '', speed: 'slow',
+    layout: 'center', background: 'flow', accent: '#246BFF' } as const
+  const { view, receive } = mount({ ...signedOut, ams: { ...signedOut.ams, appearance } })
+  await act(async () => {})
+  const artwork = view.container.querySelector('aside [data-actvero-atmosphere]')
+  expect(artwork).toBeTruthy()
+  expect(screen.getByText('企业空间').closest('aside')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '服务器设置' }))
+  expect(view.container.querySelector('aside [data-actvero-atmosphere]')).toBe(artwork)
+  receive({ ...signedOut, ams: { ...signedOut.ams, appearance: { ...appearance, speed: 'fast' } } })
+  expect(flow.setSpeed).toHaveBeenLastCalledWith('fast')
+  receive({ ...signedOut, ams: { ...signedOut.ams, appearance: { ...appearance, background: 'plain' } } })
+  expect(flow.close).toHaveBeenCalledOnce()
+  expect(view.container.querySelector('[data-actvero-atmosphere]')).toBeNull()
 })

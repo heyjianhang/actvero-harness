@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { createHash } from 'node:crypto'
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { it, expect, vi, onTestFinished } from 'vitest'
+import type { AmsServer } from '@actvero/dsh-client-account/protocol'
 import { AmsClient, type AmsSession } from '../src/actvero/ams-client.ts'
 import { AmsAccount } from '../src/actvero/ams-account.ts'
 
@@ -29,6 +30,10 @@ async function fixture() {
     badState: 0,
     badIssuer: 0,
     invalidGrant: false,
+    rejectClient: false,
+    wrongProbeState: false,
+    failStorage: false,
+    probe: new URLSearchParams(),
   }
   const server = createServer(async (req, res) => {
     const json = (value: unknown, status = 200) => {
@@ -36,6 +41,16 @@ async function fixture() {
       res.end(JSON.stringify(value))
     }
     const url = new URL(req.url!, origin)
+    if (url.pathname === '/authorize') {
+      config.probe = url.searchParams
+      if (req.headers.authorization || req.headers.cookie || config.probe.get('prompt') !== 'none') return json({}, 403)
+      const location = config.rejectClient || config.probe.get('client_id') !== clientId
+        ? origin + '/oauth2/fallbacks/error?error=invalid_client'
+        : config.probe.get('redirect_uri') + '?error=login_required&state=' + (config.wrongProbeState ? 'wrong' : config.probe.get('state'))
+      res.writeHead(302, { location })
+      res.end()
+      return
+    }
     if (url.pathname === '/api/v1/branding')
       return json({
         schema_version: 1,
@@ -151,6 +166,8 @@ async function fixture() {
   origin = 'http://127.0.0.1:' + address.port
   const api = new AmsClient(origin, { issuer: origin, clientId, portal: origin + '/account' })
   let saved: AmsSession | null = null
+  let settings: AmsServer | null = null
+  const read = vi.fn(async (_service: string) => saved)
   const open = vi.fn(async (url: string) => {
     const params = new URL(url).searchParams
     if (
@@ -173,7 +190,12 @@ async function fixture() {
       brand: { name: 'Harness' },
       open,
       changed: () => {},
-      read: async () => saved,
+      read,
+      readServer: async () => settings,
+      saveServer: async (value) => {
+        if (config.failStorage) throw new Error('secure_storage_unavailable')
+        settings = value
+      },
       save: async (value) => {
         saved = structuredClone(value)
       },
@@ -201,12 +223,14 @@ async function fixture() {
       )
       .then(() => text)
   }
-  return { account, config, create, open, login, chat, saved: () => saved }
+  return { account, api, config, create, open, login, chat, read, saved: () => saved, settings: () => settings }
 }
 
 it('binds PKCE to the desktop callback, resolves a member model and reads billed usage after streaming', async () => {
-  const { account, config, login, chat, saved } = await fixture()
+  const { account, config, login, chat, saved, open } = await fixture()
   await login()
+  const browser = new URL(open.mock.calls[0]![0]).searchParams
+  for (const key of ['nonce', 'state', 'code_challenge']) expect(config.probe.get(key)).not.toBe(browser.get(key))
   expect(config.badState).toBe(400)
   expect(config.badIssuer).toBe(400)
   expect(saved()?.refresh).toContain('refresh-proof')
@@ -311,4 +335,64 @@ it('stops the loopback callback when a member continues locally', async () => {
   ).rejects.toThrow()
   expect(account.snapshot().phase).toBe('signed-out')
   expect(saved()).toBeNull()
+})
+
+it('reports an unregistered client before opening a browser and preserves the active account on a failed switch', async () => {
+  const { account, config, open, login, saved } = await fixture()
+  config.rejectClient = true
+  await account.login()
+  await vi.waitFor(() => expect(account.snapshot().error?.code).toBe('invalid_client'))
+  expect(open).not.toHaveBeenCalled()
+  config.rejectClient = false
+  await login()
+  const previous = saved()
+  config.rejectClient = true
+  account.switchAccount()
+  await vi.waitFor(() => expect(account.snapshot().error?.code).toBe('invalid_client'))
+  expect(open).toHaveBeenCalledOnce()
+  expect(account.snapshot().user?.id).toBe('alice')
+  expect(saved()).toEqual(previous)
+})
+
+it('validates a new server before saving and restores only its own service on restart', async () => {
+  const first = await fixture()
+  const second = await fixture()
+  const next = second.api.server
+  const initial = first.account.snapshot()
+  expect(initial.brand.logoUrl).toBeUndefined()
+  expect(await first.account.configure({ ...next, clientId: 'missing' })).toBe('invalid_client')
+  expect(first.settings()).toBeNull()
+  second.config.wrongProbeState = true
+  expect(await first.account.configure(next)).toBe('untrusted_authorization')
+  expect(first.settings()).toBeNull()
+  second.config.wrongProbeState = false
+  first.config.failStorage = true
+  expect(await first.account.configure(next)).toBe('storage_unavailable')
+  expect(first.account.snapshot()).toEqual(initial)
+  first.config.failStorage = false
+  expect(await first.account.configure(next)).toBeNull()
+  expect(first.settings()).toEqual(next)
+  expect(first.account.snapshot().baseUrl).toBe(next.baseUrl)
+  expect(first.account.snapshot().ams?.connection).toEqual({ current: next, defaults: first.api.server })
+  expect(first.open).not.toHaveBeenCalled()
+  const restarted = first.create()
+  await restarted.restore()
+  expect(first.read).toHaveBeenLastCalledWith(second.api.service)
+  expect(restarted.snapshot().baseUrl).toBe(next.baseUrl)
+  expect(await restarted.configure(first.api.server)).toBeNull()
+  expect(first.settings()).toBeNull()
+})
+
+it('rejects unsafe connection values, extra fields and reconfiguration during sign-in or a session', async () => {
+  const { account, api, settings, login } = await fixture()
+  for (const changes of [
+    { baseUrl: 'https://example.test/path' }, { issuer: 'http://example.test' },
+    { portal: 'https://user@example.test' }, { issuer: api.baseUrl + '?redirect=1' },
+    { baseUrl: 'https://example.test' }, { portal: 'file:///tmp' }, { clientId: 'invalid client' }, { access: 'value' },
+  ]) expect(await account.configure({ ...api.server, ...changes })).toBe('invalid_service')
+  const pending = login()
+  expect(await account.configure(api.server)).toBe('already_signed_in')
+  await pending
+  expect(await account.configure(api.server)).toBe('already_signed_in')
+  expect(settings()).toBeNull()
 })

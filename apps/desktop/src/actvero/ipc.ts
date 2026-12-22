@@ -16,6 +16,7 @@ export const ACCOUNT_IPC = {
   quota: 'actvero-account:quota',
   logout: 'actvero-account:logout',
   configure: 'actvero-account:configure',
+  configureAms: 'actvero-account:configure-ams',
   selectOrganization: 'actvero-account:organization',
   personalCenter: 'actvero-account:personal-center',
   local: 'actvero-account:local',

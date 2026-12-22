@@ -1,14 +1,16 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import type { AccountSnapshot } from '@actvero/dsh-client-account/protocol'
+import type { AccountSnapshot, AmsServer } from '@actvero/dsh-client-account/protocol'
 import { AmsClient, savedSession, type AmsSession } from './ams-client.ts'
 import { AccountError } from './policy.ts'
 
 interface Options {
   api: AmsClient
   brand: AccountSnapshot['brand']
-  read(): Promise<unknown>
-  save(session: AmsSession | null): Promise<void>
+  readServer(): Promise<unknown>
+  saveServer(server: AmsServer | null): Promise<void>
+  read(service: string): Promise<unknown>
+  save(session: AmsSession | null, service: string): Promise<void>
   open(url: string): Promise<void>
   changed(snapshot: AccountSnapshot): void
 }
@@ -24,8 +26,7 @@ function failure(error: unknown) {
 const idle = (): AccountSnapshot['quota'] => ({ phase: 'idle', windows: [] })
 const invalid = (error: AccountError) =>
   ['invalid_grant', 'invalid_credential', 'harness_access'].includes(error.code) ||
-  error.status === 401 ||
-  error.status === 403
+  (error.code !== 'invalid_client' && (error.status === 401 || error.status === 403))
 
 /** Native AMS sessions never issue legacy resource tokens, including to installed plugins. */
 export class AmsAccount {
@@ -40,7 +41,8 @@ export class AmsAccount {
   private renewal: Promise<string> | undefined
   private meter: Promise<void> | undefined
   private suspended = false
-  private readonly api: AmsClient
+  private api: AmsClient
+  private configuring = false
   private brand: AccountSnapshot['brand']
   private appearance: NonNullable<AccountSnapshot['ams']>['appearance']
 
@@ -56,7 +58,10 @@ export class AmsAccount {
       brand: this.brand,
       organizations: [],
       quota: idle(),
-      ams: this.appearance ? { appearance: this.appearance } : {},
+      ams: {
+        connection: { current: this.api.server, defaults: this.options.api.server },
+        ...(this.appearance ? { appearance: this.appearance } : {}),
+      },
     }
   }
   private publish(state: AccountSnapshot) {
@@ -73,7 +78,8 @@ export class AmsAccount {
     this.meter = undefined
   }
   private store(value: AmsSession | null) {
-    const write = this.writes.then(() => this.options.save(value))
+    const service = this.api.service
+    const write = this.writes.then(() => this.options.save(value, service))
     this.writes = write.catch(() => undefined)
     return write
   }
@@ -82,7 +88,7 @@ export class AmsAccount {
     const write = this.writes.then(async () => {
       signal.throwIfAborted()
       const value = update()
-      await this.options.save(value)
+      await this.options.save(value, value.service)
       signal.throwIfAborted()
       this.session = value
     })
@@ -162,13 +168,43 @@ export class AmsAccount {
       })
   }
 
-  async restore() {
-    this.suspended = false
-    this.reset()
+  /** Change the server only from a signed-out welcome screen.
+   * @param raw Public connection details supplied by the welcome screen.
+   * @returns An actionable error code, or null after saving the server.
+   */
+  async configure(raw: unknown): Promise<string | null> {
+    if (this.configuring || this.session || this.suspended || !['signed-out', 'error'].includes(this.state.phase))
+      return 'already_signed_in'
+    this.configuring = true
     const signal = this.lifetime.signal
-    this.publish(this.empty('restoring'))
+    try {
+      const candidate = AmsClient.fromServer(raw)
+      const result = await candidate.checkServer(AbortSignal.any([signal, AbortSignal.timeout(15_000)]))
+      const defaults = this.options.api
+      const useDefault = candidate.service === defaults.service && candidate.registration.portal === defaults.registration.portal
+      const write = this.writes.then(() => {
+        signal.throwIfAborted()
+        return this.options.saveServer(useDefault ? null : candidate.server)
+      })
+      this.writes = write.catch(() => undefined)
+      await write
+      signal.throwIfAborted()
+      this.reset()
+      this.api = candidate
+      this.brand = result.brand
+      this.appearance = result.appearance
+      this.publish(this.empty('signed-out'))
+      return null
+    } catch (error) {
+      return failure(error).code
+    } finally {
+      this.configuring = false
+    }
+  }
+
+  private loadBrand(signal: AbortSignal) {
     void this.api
-      .brand(AbortSignal.any([signal, AbortSignal.timeout(4500)]), this.options.brand)
+      .brand(AbortSignal.any([signal, AbortSignal.timeout(4500)]))
       .then((result) => {
         if (signal.aborted) return
         this.brand = result.brand
@@ -181,9 +217,27 @@ export class AmsAccount {
         })
       })
       .catch(() => undefined)
+  }
+
+  async restore() {
+    this.suspended = false
+    this.reset()
+    const signal = this.lifetime.signal
+    this.publish(this.empty('restoring'))
     try {
       await this.writes
-      const raw = await this.options.read()
+      signal.throwIfAborted()
+      const settings = await this.options.readServer()
+      signal.throwIfAborted()
+      const api = settings === null ? this.options.api : AmsClient.fromServer(settings)
+      if (api.service !== this.api.service) {
+        this.session = undefined
+        this.brand = this.options.brand
+        this.appearance = undefined
+      }
+      this.api = api
+      this.loadBrand(signal)
+      const raw = await this.options.read(api.service)
       signal.throwIfAborted()
       if (raw === null) {
         this.publish(this.empty('signed-out'))
@@ -259,11 +313,11 @@ export class AmsAccount {
     if (this.suspended) return this.restore()
   }
   login() {
-    if (!this.session && !['waiting', 'exchanging', 'restoring'].includes(this.state.phase)) this.begin(false)
+    if (!this.configuring && !this.session && !['waiting', 'exchanging', 'restoring'].includes(this.state.phase)) this.begin(false)
     return Promise.resolve()
   }
   switchAccount() {
-    this.begin(true)
+    if (!this.configuring) this.begin(true)
   }
   private begin(switching: boolean) {
     this.reset()

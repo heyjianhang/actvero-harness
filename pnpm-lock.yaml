@@ -888,6 +888,9 @@ importers:
       '@actvero/dsh-client-account':
         specifier: workspace:*
         version: link:../../packages/client/actvero-account
+      '@actvero/login-atmosphere':
+        specifier: file:vendor/actvero-login-atmosphere-1.0.0.tgz
+        version: file:apps/desktop/vendor/actvero-login-atmosphere-1.0.0.tgz
       '@deepseek-ai/dsh-app-boot':
         specifier: workspace:*
         version: link:../../packages/boot/app-boot
@@ -1822,7 +1825,7 @@ importers:
         version: link:../../../vendor/schemastery
       kineticons:
         specifier: 0.4.1
-        version: 0.4.1(react@18.3.1)
+        version: 0.4.1(react@19.3.1)
       semver:
         specifier: ^7.8.5
         version: 7.8.5
@@ -7405,7 +7408,7 @@ importers:
         version: 0.18.7
       kineticons:
         specifier: 0.4.1
-        version: 0.4.1(react@18.3.1)
+        version: 0.4.1(react@19.3.1)
       mdast-util-from-markdown:
         specifier: ^2.1.0
         version: 2.1.0(supports-color@9.4.0)
@@ -26144,6 +26147,10 @@ importers:
 
 packages:
 
+  '@actvero/login-atmosphere@file:apps/desktop/vendor/actvero-login-atmosphere-1.0.0.tgz':
+    resolution: {integrity: sha512-JvqYPW0Qa1dBbb1LKvEpgUtUsTxibHKNYnFBLI3cT1C0dQFMKBcNx7/a+B93CRbB4bjMWY3Mg0/HCmBcxGP19A==, tarball: file:apps/desktop/vendor/actvero-login-atmosphere-1.0.0.tgz}
+    version: 1.0.0
+
   '@agentclientprotocol/sdk@1.4.0':
     resolution: {integrity: sha512-/eufudw+aFY1LKLolT6yFE6UMmYRl7fMJ/DEONSIyR6wI3slHWITBsANRGqXEY8FRzqUxwh7QEaGiZHcJPVThg==}
     peerDependencies:
@@ -28520,6 +28527,9 @@ packages:
 
   '@panzoom/panzoom@4.6.2':
     resolution: {integrity: sha512-Zn3B5/hwa6eYIPRSKX0xf2clv8nviTX8AnAU5kU/EugiTDhG41ya2wlBqYrZJYCWQROr/5XkWObZhIkepi89qw==}
+
+  '@paper-design/shaders@0.0.84':
+    resolution: {integrity: sha512-Ujcxv+nMB6Mvp7Ew3fRWU/QtEXSxR4KOZTKrgMkVV7Q66EEuDlhpFasbMcmIs9Qd2mzfnIGDxpYCTS0Q1gdQxA==}
 
   '@peculiar/asn1-schema@2.9.4':
     resolution: {integrity: sha512-GjzePcT9Iw8NzeOPf73iNS9xM+TBhd/FilAfP+RQGkTMQJTVWtytN3JHJACCjf/ABNau5S7mS3g+DcuxmRgYEg==}
@@ -34342,6 +34352,10 @@ packages:
 
 snapshots:
 
+  '@actvero/login-atmosphere@file:apps/desktop/vendor/actvero-login-atmosphere-1.0.0.tgz':
+    dependencies:
+      '@paper-design/shaders': 0.0.84
+
   '@agentclientprotocol/sdk@1.4.0(zod@4.6.6)':
     dependencies:
       zod: 4.6.6
@@ -36750,6 +36764,8 @@ snapshots:
     optional: true
 
   '@panzoom/panzoom@4.6.2': {}
+
+  '@paper-design/shaders@0.0.84': {}
 
   '@peculiar/asn1-schema@2.9.4':
     dependencies:
@@ -40313,10 +40329,10 @@ snapshots:
 
   khroma@2.1.0: {}
 
-  kineticons@0.4.1(react@18.3.1):
+  kineticons@0.4.1(react@19.3.1):
     dependencies:
       '@kineticons/core': 0.4.1
-      react: 18.3.1
+      react: 19.3.1
 
   koffi@3.1.1:
     optionalDependencies:

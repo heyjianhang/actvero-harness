@@ -6,6 +6,13 @@ export interface Organization {
   status: string
   needsLogin: boolean
 }
+/** Public AMS endpoints and the desktop application's registered public client ID. */
+export interface AmsServer {
+  baseUrl: string
+  issuer: string
+  clientId: string
+  portal: string
+}
 /** Sanitized native state shared by the welcome, settings and sidebar. */
 export interface AccountSnapshot {
   phase:
@@ -23,6 +30,7 @@ export interface AccountSnapshot {
   baseUrl: string
   /** Enterprise metadata only. Sign-in proofs and API credentials stay in Main. */
   ams?: {
+    connection?: { current: AmsServer; defaults: AmsServer }
     appearance?: {
       accent: string
       layout: 'split' | 'center'
@@ -33,6 +41,7 @@ export interface AccountSnapshot {
       background: 'image' | 'plain' | 'flow'
       speed: 'still' | 'slow' | 'normal' | 'fast'
       image?: string
+      darkLogoUrl?: string
     }
     plan?: { name: string; rpm: number; tpm: number; duration: string }
     gatewayReady?: boolean
@@ -149,6 +158,8 @@ export interface AccountBridge {
   quota(): Promise<void>
   logout(): Promise<void>
   configure(baseUrl: string): Promise<void>
+  /** Validate and save the signed-out welcome screen's server. Returns an error code on failure. */
+  configureAms?(server: AmsServer): Promise<string | null>
   selectOrganization(tenantId: string): Promise<void>
   personalCenter(): Promise<void>
   local(): Promise<void>

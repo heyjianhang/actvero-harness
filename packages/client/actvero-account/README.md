@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use the sidebar avatar to sign in, switch enterprise accounts or sign out. AMS settings show billed usage and budget in USD, RPM and TPM limits, and a refresh control. The original platform retains organization selection, quota windows and address settings.
+Use the sidebar avatar to sign in, switch enterprise accounts or sign out. Signed-out users can change the AMS server with the gear in the upper right of the sign-in screen. Changes take effect after verification. Main checks client registration and the system browser handles password sign-in. AMS settings show billed usage and budget in USD, RPM and TPM limits, and a refresh control. The original platform retains organization selection, quota windows and address settings.
 
 On first entry, office users can choose a compact conversation view. Selecting development also enables coding tools and detailed usage, and offers a choice of work detail. Reopen the guide from Settings → General → Workspace use. Cancelling a review preserves the current preferences. Skipping first-run setup preserves explicit settings. Choices belong to this desktop profile and do not install plugins.
 

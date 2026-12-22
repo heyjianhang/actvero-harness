@@ -68,6 +68,7 @@
     "@actvero/dsh-model-gateway": "workspace:*"
   },
   "devDependencies": {
+    "@actvero/login-atmosphere": "file:vendor/actvero-login-atmosphere-1.0.0.tgz",
     "@deepseek-ai/dsh-shared-texture": "workspace:*",
     "@deepseek-ai/dsh-brand": "workspace:*",
     "@deepseek-ai/dsh-app-boot": "workspace:*",

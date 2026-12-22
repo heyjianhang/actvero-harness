@@ -29,6 +29,7 @@ export function exposeAccountBridge(): void {
     quota: () => invoke(ACCOUNT_IPC.quota),
     logout: () => invoke(ACCOUNT_IPC.logout),
     configure: value => invoke(ACCOUNT_IPC.configure, value),
+    configureAms: value => ipcRenderer.invoke(ACCOUNT_IPC.configureAms, value),
     selectOrganization: value => invoke(ACCOUNT_IPC.selectOrganization, value),
     personalCenter: () => invoke(ACCOUNT_IPC.personalCenter),
     local: () => invoke(ACCOUNT_IPC.local),

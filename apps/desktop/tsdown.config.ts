@@ -36,6 +36,17 @@ if (clientVersion === undefined) throw new Error('desktop build: the client envi
 /** Inline the one public build value the Node entry reads; every other variable stays a runtime lookup. */
 const actveroBranding = await prepareProductBranding(REPOSITORY_ROOT, process.env.ACTVERO_PRODUCT_CONFIG)
 const actveroProduct = actveroBranding.assembly.config
+// Browser receipts cannot load files from the app, so embed the same AMS assets under their CSP hashes.
+const flowImage = readFileSync(new URL(import.meta.resolve('@actvero/login-atmosphere/atmosphere.webp')))
+const flowBuild = await build({
+  configFile: false,
+  root: fileURLToPath(new URL('.', import.meta.url)),
+  logLevel: 'error',
+  build: { write: false, lib: { entry: 'src/client/callback-flow.ts', formats: ['iife'], name: 'CallbackFlow' } },
+})
+const flowBundle = Array.isArray(flowBuild) ? flowBuild[0] : flowBuild
+if (!flowBundle || !('output' in flowBundle)) throw new Error('desktop build: missing login animation')
+const flowScript = flowBundle.output[0].code
 const clientVersionDefine = { 'process.env.ACTVERO_BUILD_PRODUCT': JSON.stringify(JSON.stringify(actveroBranding.product)),
   'process.env.ACTVERO_ICON_PATH': JSON.stringify(fileURLToPath(new URL(`./.desktop-build/actvero/products/${actveroProduct.product.id}/${actveroBranding.fingerprint}/icon.png`, import.meta.url))), 'process.env.DSH_CLIENT_VERSION': JSON.stringify(clientVersion),
   'process.env.ACTVERO_PLATFORM_DEFAULT': JSON.stringify(actveroProduct.platform.defaultUrl),
@@ -45,8 +56,8 @@ const clientVersionDefine = { 'process.env.ACTVERO_BUILD_PRODUCT': JSON.stringif
   'process.env.ACTVERO_PRODUCT_PROTOCOL': JSON.stringify(actveroBranding.product.protocolScheme),
   'process.env.ACTVERO_PRODUCT_LOGO': JSON.stringify(actveroBranding.product.logoDataUrl),
   'process.env.ACTVERO_PRODUCT_WORDMARK': JSON.stringify(actveroBranding.product.wordmarkDataUrl ?? ''),
-  'process.env.ACTVERO_FLOW_IMAGE': JSON.stringify('data:image/webp;base64,' + readFileSync(new URL('./renderer/assets/actvero-login-atmosphere.webp', import.meta.url)).toString('base64')),
-  'process.env.ACTVERO_FLOW_SCRIPT': JSON.stringify(readFileSync(new URL('./renderer/assets/actvero-flow.js', import.meta.url), 'utf8')),
+  'process.env.ACTVERO_FLOW_IMAGE': JSON.stringify('data:image/webp;base64,' + flowImage.toString('base64')),
+  'process.env.ACTVERO_FLOW_SCRIPT': JSON.stringify(flowScript),
 }
 
 export default defineConfig([
@@ -81,6 +92,7 @@ export default defineConfig([
         plugins: [{
           name: 'desktop-shell-assets',
           async generateBundle() {
+            this.emitFile({ type: 'asset', fileName: 'actvero-login-atmosphere.webp', source: flowImage })
             for (const name of ['design-platform.css', 'brand-font.css', 'montserrat-regular.woff2', 'montserrat-light.woff2', 'montserrat-medium.woff2', 'Montserrat-OFL.txt']) {
               this.emitFile({
                 type: 'asset',

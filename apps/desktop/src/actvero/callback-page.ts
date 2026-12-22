@@ -25,7 +25,7 @@ h1{margin:0;font-size:20px;font-weight:400;line-height:32px}.description{margin:
 .return{display:flex;align-items:center;justify-content:center;width:100%;max-width:360px;min-height:44px;margin:48px 0 0;padding:10px 16px;border-radius:12px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary-inverted);font-size:14px;font-weight:500;line-height:24px;text-decoration:none;transition:background-color .2s}
 .return:hover{background:var(--dsw-alias-button-primary-hover)}.return:focus-visible{outline:2px solid var(--dsw-alias-label-primary);outline-offset:4px}
 aside{color-scheme:light;position:relative;grid-column:1;grid-row:1;min-width:0;display:flex;flex-direction:column;padding:72px 40px 48px;color:#273842;background:#e7f3f8;overflow:hidden}
-.atmosphere-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden}.atmosphere-layer img,.atmosphere-layer canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.atmosphere-layer canvas[hidden]{display:none}
+.atmosphere-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden}.atmosphere-layer img,[data-actvero-atmosphere],.atmosphere-layer canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .art-brand{position:relative;margin:0;font-size:24px;font-weight:500;line-height:32px}.art-copy{position:relative;margin-block:auto}.art-copy>p:not(.tagline){font-size:14px;line-height:24px}
 .tagline{margin:0;font-size:40px;font-weight:500;line-height:1.4;letter-spacing:-.02em}.tagline span{display:block}
 .identity{display:flex;align-items:center;gap:12px;padding:16px;margin:24px 0 20px;border:1px solid var(--account-border);border-radius:12px}.identity>div{min-width:0;overflow-wrap:anywhere}.avatar{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--account-fill);color:var(--dsw-alias-label-secondary);font-size:20px}.name{font-size:14px;line-height:22px;font-weight:500}.email{font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}
@@ -46,12 +46,12 @@ export function callbackPage(cancelled = false) {
   return {
     csp: `default-src 'none'; style-src ${hash(styles)}; script-src ${hash(cleanAddress)} ${hash(animation)}; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
     html: `<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · ${htmlBrand}</title><style>${styles}</style><script>${cleanAddress}</script></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · ${htmlBrand}</title><style data-paper-shader>${styles}</style><script>${cleanAddress}</script></head>
 <body><main aria-labelledby="title"><div class="content"><p class="brand">${brandContent()}</p>
 <h1 id="title">${title}</h1>
 <p class="description">${cancelled ? '本次登录未完成，请返回桌面端重新登录' : '桌面端正在确认登录，你可以关闭此页面'}</p>
 <a class="return" href="${returnUrl}">返回桌面端</a>
-</div></main><aside aria-label="${htmlBrand}"><div class="atmosphere-layer" data-actvero-atmosphere aria-hidden="true"><img src="${image}" alt=""></div>
+</div></main><aside aria-label="${htmlBrand}"><div class="atmosphere-layer" aria-hidden="true"><img src="${image}" alt=""><div data-actvero-atmosphere></div></div>
 <p class="art-brand">${brandContent()}</p><div class="art-copy"><p>你的桌面 AI 工作空间</p><p class="tagline"><span>让想法</span><span>更进一步。</span></p><p>从一个问题开始，把想法变成现实。</p></div></aside><script>${animation}</script></body></html>`,
   }
 }
@@ -124,12 +124,12 @@ export function browserAccountPage(path: string, csrf: string) {
 })();`
   return {
     csp: `default-src 'none'; style-src ${hash(styles)}; script-src ${hash(script)} ${hash(animation)}; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
-    html: `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>确认账号 · ${htmlBrand}</title><style>${styles}</style></head><body>
+    html: `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>确认账号 · ${htmlBrand}</title><style data-paper-shader>${styles}</style></head><body>
 <main aria-labelledby="title"><div class="content"><p class="brand">${brandContent('brand')}</p><h1 id="title">正在确认登录</h1>
 <div class="identity" id="identity" hidden><span class="avatar" id="avatar" aria-hidden="true"></span><div><div class="name" id="name"></div><div class="email" id="email"></div></div></div>
 <p class="description" id="description" role="status">正在验证账号，请稍候</p>
 <div class="actions" id="choices" hidden><button id="continue" class="return" type="button">继续使用此账号</button><button id="switch" class="return secondary" type="button">切换账号登录</button></div>
 <a class="return" id="return" href="${returnUrl}" hidden>返回桌面端</a></div></main>
-<aside aria-label="${htmlBrand}"><div class="atmosphere-layer" data-actvero-atmosphere aria-hidden="true"><img src="${image}" alt=""></div><p class="art-brand">${brandContent('art-brand')}</p><div class="art-copy"><p>你的桌面 AI 工作空间</p><p class="tagline"><span>让想法</span><span>更进一步。</span></p><p>从一个问题开始，把想法变成现实。</p></div></aside><script>${animation}</script><script>${script}</script></body></html>`,
+<aside aria-label="${htmlBrand}"><div class="atmosphere-layer" aria-hidden="true"><img src="${image}" alt=""><div data-actvero-atmosphere></div></div><p class="art-brand">${brandContent('art-brand')}</p><div class="art-copy"><p>你的桌面 AI 工作空间</p><p class="tagline"><span>让想法</span><span>更进一步。</span></p><p>从一个问题开始，把想法变成现实。</p></div></aside><script>${animation}</script><script>${script}</script></body></html>`,
   }
 }

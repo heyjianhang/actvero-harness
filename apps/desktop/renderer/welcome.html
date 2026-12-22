@@ -3,13 +3,13 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+    <!-- The only inline styles are Kineticons base, its settings icon and Paper Shaders' canvas layout. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'sha256-Pov4J86+A4tVMsi06ghv5UBli3cAhhClAXNwS8wXnxc=' 'sha256-qBbLnFfyuNt9qCDQOh8mfewbYd2Vjo28/cJM8UTQSvY=' 'sha256-03H/EKQ3LJuQsQVJzaVxXiTovqZXv4fPdrGh2+TOZOc='; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
     <title></title>
     <link rel="stylesheet" href="../lib/welcome/brand-font.css">
     <link rel="stylesheet" href="../lib/welcome/welcome.css">
     <link rel="stylesheet" href="welcome.css">
     <script src="../lib/welcome/welcome.js" defer></script>
-    <script src="assets/actvero-flow.js" defer></script>
   </head>
   <body>
     <script src="shell-theme.js"></script>

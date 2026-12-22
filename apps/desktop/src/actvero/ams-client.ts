@@ -1,12 +1,19 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { createLocalJWKSet, jwtVerify } from 'jose'
 import { z } from 'zod'
-import type { AccountSnapshot } from '@actvero/dsh-client-account/protocol'
+import type { AmsServer } from '@actvero/dsh-client-account/protocol'
 import type { BuildProduct } from './build-product.ts'
 import { listenCallback } from './callback.ts'
 import { AccountError, platformUrl, trustedUrl } from './policy.ts'
 
 export type AmsRegistration = NonNullable<BuildProduct['ams']>
+const address = z.string().trim().min(1).max(2048).regex(/^[^?#\\\s]+$/)
+const server = z.strictObject({
+  baseUrl: address,
+  issuer: address,
+  clientId: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/),
+  portal: address,
+})
 const identifier = z.string().min(1).max(1024)
 const tokens = z.object({
   access_token: z.string().min(1),
@@ -132,7 +139,26 @@ export class AmsClient {
     this.service = digest(JSON.stringify([this.baseUrl, registration.issuer, registration.clientId]))
   }
 
-  async brand(signal: AbortSignal, fallback: AccountSnapshot['brand']) {
+  /** Parse server settings from IPC or encrypted storage.
+   * @param raw Untrusted settings without credentials.
+   * @returns A client scoped to the validated deployment.
+   */
+  static fromServer(raw: unknown): AmsClient {
+    const parsed = server.safeParse(raw)
+    if (!parsed.success) throw new AccountError('invalid_service')
+    const { baseUrl, clientId, issuer, portal } = parsed.data
+    const auth = trustedUrl(issuer)
+    const account = trustedUrl(portal)
+    if (platformUrl(baseUrl).startsWith('https:') && (auth.protocol !== 'https:' || account.protocol !== 'https:'))
+      throw new AccountError('invalid_service')
+    return new AmsClient(baseUrl, { clientId, issuer: auth.href.replace(/\/$/, ''), portal: account.href })
+  }
+
+  get server(): AmsServer {
+    return { baseUrl: this.baseUrl, ...this.registration }
+  }
+
+  async brand(signal: AbortSignal) {
     const response = await request(this.baseUrl + '/api/v1/branding', signal)
     const { appearance, assets, revision } = branding.parse(await response.json())
     const image = async (slot: string) => {
@@ -149,20 +175,19 @@ export class AmsClient {
       }
       return 'data:image/webp;base64,' + Buffer.concat(chunks).toString('base64')
     }
-    const [logoUrl, wordmarkUrl, sidebarLogoUrl, background] = await Promise.all(
-      ['logo', 'wordmark', 'sidebar_logo', 'background'].map(slot => image(slot).catch(() => undefined)),
+    const [logoUrl, wordmarkUrl, sidebarLogoUrl, background, darkLogoUrl] = await Promise.all(
+      ['logo', 'wordmark', 'sidebar_logo', 'background', 'logo_dark'].map(slot => image(slot).catch(() => undefined)),
     )
     const { platform_name: name, ...rest } = appearance
     return {
       revision,
       brand: {
         name,
-        ...(fallback.logoUrl ? { logoUrl: fallback.logoUrl } : {}),
         ...(logoUrl ? { logoUrl } : {}),
         ...(wordmarkUrl ? { wordmarkUrl } : {}),
         ...(sidebarLogoUrl ? { sidebarLogoUrl } : {}),
       },
-      appearance: { ...rest, ...(background ? { image: background } : {}) },
+      appearance: { ...rest, ...(background ? { image: background } : {}), ...(darkLogoUrl ? { darkLogoUrl } : {}) },
     }
   }
 
@@ -188,6 +213,38 @@ export class AmsClient {
     return doc
   }
 
+  // A cookie-free OIDC request distinguishes a registration error from a required browser sign-in.
+  private async checkRegistration(url: URL, signal: AbortSignal) {
+    const probe = new URL(url)
+    probe.searchParams.set('prompt', 'none')
+    probe.searchParams.set('state', challenge())
+    probe.searchParams.set('nonce', challenge())
+    probe.searchParams.set('code_challenge', digest(challenge()))
+    const response = await fetch(probe, {
+      redirect: 'manual',
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
+    })
+    const location = response.headers.get('location')
+    const target = location && [302, 303, 307, 308].includes(response.status) ? new URL(location, url) : null
+    let error = target?.searchParams.get('error') ?? null
+    if (!target && !response.ok && response.headers.get('content-type')?.includes('application/json')) {
+      const body: unknown = await response.json().catch(() => null)
+      error = z.object({ error: z.string() }).safeParse(body).data?.error ?? null
+    }
+    if (!response.bodyUsed) await response.body?.cancel()
+    if (error === 'invalid_client' || error === 'unauthorized_client') throw new AccountError('invalid_client')
+    if (error === 'invalid_request' || error === 'invalid_scope') throw new AccountError('invalid_registration')
+    if (!target || !error || !['login_required', 'interaction_required', 'consent_required', 'account_selection_required'].includes(error))
+      throw new AccountError('identity_unavailable')
+    if (target.searchParams.getAll('state').length !== 1 || target.searchParams.get('state') !== probe.searchParams.get('state'))
+      throw new AccountError('untrusted_authorization')
+    target.search = ''
+    if (target.href !== probe.searchParams.get('redirect_uri')) throw new AccountError('invalid_registration')
+  }
+
   private async exchange(url: string, fields: Record<string, string>, signal: AbortSignal) {
     const result = await request(url, signal, {
       method: 'POST',
@@ -203,8 +260,9 @@ export class AmsClient {
     )
   }
 
-  async login(switching: boolean, signal: AbortSignal, open: (url: string) => Promise<void>, exchanging: () => void) {
+  private async prepare(switching: boolean, signal: AbortSignal) {
     const doc = await this.discovery(signal)
+    signal.throwIfAborted()
     const listener = await listenCallback(doc.authorization_response_iss_parameter_supported !== true)
     const verifier = challenge(),
       state = challenge(),
@@ -223,6 +281,28 @@ export class AmsClient {
       code_challenge: digest(verifier),
       ...(switching ? { prompt: 'login' } : {}),
     }).toString()
+    try {
+      await this.checkRegistration(url, signal)
+      signal.throwIfAborted()
+      return { doc, listener, verifier, state, nonce, clientId, url }
+    } catch (error) {
+      listener.close()
+      throw error
+    }
+  }
+
+  /** Check the issuer, loopback registration and AMS branding without starting a browser session.
+   * @param signal Cancels pending server checks.
+   * @returns The validated server's public branding.
+   */
+  async checkServer(signal: AbortSignal) {
+    const { listener } = await this.prepare(false, signal)
+    listener.close()
+    return this.brand(signal)
+  }
+
+  async login(switching: boolean, signal: AbortSignal, open: (url: string) => Promise<void>, exchanging: () => void) {
+    const { doc, listener, verifier, state, nonce, clientId, url } = await this.prepare(switching, signal)
     try {
       signal.throwIfAborted()
       const code = await new Promise<string>((resolve, reject) => {
