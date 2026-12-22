@@ -128,11 +128,11 @@ function FileRow({ item, grid, favorite, removed, actions, preview, t }: Locale 
   </div>
 }
 
-function emptyLabel(section: Section, search: string) {
-  if (search.trim()) return 'noResults'
-  if (section === 'favorites') return 'noFavorites'
-  if (section === 'trash') return 'noTrash'
-  return section === 'all' ? 'empty' : 'noFiles'
+function emptyLabel(section: Section, search: string, t: Locale['t']) {
+  if (search.trim()) return t('noResults')
+  if (section === 'favorites') return t('noFavorites')
+  if (section === 'trash') return t('noTrash')
+  return t(section === 'all' ? 'empty' : 'noFiles')
 }
 
 /**
@@ -248,7 +248,7 @@ export function Library({ t, actions, useCatalog, usePreferences, useLocation, S
         </div>}
         {!visible.length && loading && <CatalogSkeleton label={t('library')} />}
         {!visible.length && !loading && !failed.length && <div role="status" className={css.empty}>
-          <Archive size={30} strokeWidth={1.45} aria-hidden="true" />{t(emptyLabel(section, query))}
+          <Archive size={30} strokeWidth={1.45} aria-hidden="true" />{emptyLabel(section, query, t)}
         </div>}
         <div className={grid ? css.grid : css.list}>
           {visible.map(item => <FileRow key={item.key} item={item} grid={grid} favorite={favorites.has(item.key)}

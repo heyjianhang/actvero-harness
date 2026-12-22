@@ -24,6 +24,7 @@ export function catalog(snapshot: SessionListState): Item[] {
   const items = new Map<string, Item>()
   for (const sessionId of snapshot.ids) {
     const row = snapshot.byId[sessionId]
+    if (!row) continue
     const files = snapshot.projectionsBySession[sessionId]?.values?.actveroLibrary ?? row.projectionValues?.actveroLibrary
     if (!files?.length) continue
     const directory = selectSessionDirectory(snapshot, sessionId)

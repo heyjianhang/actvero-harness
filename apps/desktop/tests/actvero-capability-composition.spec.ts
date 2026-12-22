@@ -94,24 +94,20 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
         const graph = ready.injections?.find(
           row => typeof row === 'object' && row !== null && 'name' in row && row.name === '__DSH_BOOT__',
         )
-        const serialized = JSON.stringify(graph)
-        expect(serialized).toBeDefined()
+        // Optional dependencies also appear in inject lists when the plugin is absent.
+        if (!graph || typeof graph !== 'object' || !('value' in graph) || !graph.value ||
+          typeof graph.value !== 'object' || !('entries' in graph.value) || !Array.isArray(graph.value.entries))
+          throw new Error('Missing client entries')
+        const entries = graph.value.entries.map((entry: unknown) =>
+          entry && typeof entry === 'object' && 'id' in entry ? entry.id : undefined)
         if (enabled === '1') {
-          expect(serialized).toContain('@actvero/dsh-client-account')
-          for(const name of ['capability-ui','skills','connectors','experts'])expect(serialized).toContain('@actvero/dsh-'+name)
-          expect(serialized).not.toContain('@deepseek-ai/dsh-client-ui-settings-account')
-          expect(serialized).not.toContain('@deepseek-ai/dsh-client-ui-account-notifications')
-          expect(serialized).not.toContain('@deepseek-ai/dsh-client-ui-brand-official')
+          expect(entries).toContain('@actvero/dsh-client-account')
+          for(const name of ['capability-ui','skills','connectors','experts'])expect(entries).toContain('@actvero/dsh-'+name)
+          expect(entries).not.toContain('@deepseek-ai/dsh-client-ui-settings-account')
+          expect(entries).not.toContain('@deepseek-ai/dsh-client-ui-account-notifications')
+          expect(entries).not.toContain('@deepseek-ai/dsh-client-ui-brand-official')
           const cookie = ready.authenticationCookie
-          if (
-            !graph ||
-            typeof graph !== 'object' ||
-            !('value' in graph) ||
-            !graph.value ||
-            typeof graph.value !== 'object' ||
-            !('batches' in graph.value) ||
-            !Array.isArray(graph.value.batches)
-          )
+          if (!('batches' in graph.value) || !Array.isArray(graph.value.batches))
             throw new Error('Missing client batches')
           const batches: unknown[] = graph.value.batches
           const batch = batches.find(
@@ -154,11 +150,11 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
           expect(await control('selection',{ sessionId:result.sessionId })).toEqual(result.selection)
 
         } else {
-          expect(serialized).not.toContain('@actvero/dsh-client-account')
-          for(const name of ['capability-ui','skills','connectors','experts'])expect(serialized).not.toContain('@actvero/dsh-'+name)
-          expect(serialized).toContain('@deepseek-ai/dsh-client-ui-settings-account')
-          expect(serialized).toContain('@deepseek-ai/dsh-client-ui-account-notifications')
-          expect(serialized).toContain('@deepseek-ai/dsh-client-ui-brand-official')
+          expect(entries).not.toContain('@actvero/dsh-client-account')
+          for(const name of ['capability-ui','skills','connectors','experts'])expect(entries).not.toContain('@actvero/dsh-'+name)
+          expect(entries).toContain('@deepseek-ai/dsh-client-ui-settings-account')
+          expect(entries).toContain('@deepseek-ai/dsh-client-ui-account-notifications')
+          expect(entries).toContain('@deepseek-ai/dsh-client-ui-brand-official')
         }
         stopping=true;await host.stop()
         host = undefined
