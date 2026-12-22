@@ -12,6 +12,8 @@ import { DesktopProjectManager } from '../src/project-manager.ts'
 import { resolveDesktopPaths } from '../src/paths.ts'
 import { DESKTOP_HOST_PROTOCOL_VERSION } from '../src/host-protocol.ts'
 import { prepareDevelopmentProject } from '../scripts/development-project.ts'
+import { checkAccountAssets } from './helpers/actvero-account.ts'
+
 const repository = fileURLToPath(new URL('../../../', import.meta.url))
 function version(path: string): string {
   return (JSON.parse(readFileSync(path, 'utf8')) as { version: string }).version
@@ -91,37 +93,12 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
         vi.stubEnv('ACTVERO_DESKTOP', enabled)
         stopping=false;host=createHost()
         const ready = await host.start()
-        const graph = ready.injections?.find(
-          row => typeof row === 'object' && row !== null && 'name' in row && row.name === '__DSH_BOOT__',
-        )
-        // Optional dependencies also appear in inject lists when the plugin is absent.
-        if (!graph || typeof graph !== 'object' || !('value' in graph) || !graph.value ||
-          typeof graph.value !== 'object' || !('entries' in graph.value) || !Array.isArray(graph.value.entries))
-          throw new Error('Missing client entries')
-        const entries = graph.value.entries.map((entry: unknown) =>
-          entry && typeof entry === 'object' && 'id' in entry ? entry.id : undefined)
+        const entries = await checkAccountAssets(ready, enabled === '1')
+        for (const name of ['capability-ui', 'skills', 'connectors', 'experts']) {
+          expect(entries.includes('@actvero/dsh-' + name), name).toBe(enabled === '1')
+        }
         if (enabled === '1') {
-          expect(entries).toContain('@actvero/dsh-client-account')
-          for(const name of ['capability-ui','skills','connectors','experts'])expect(entries).toContain('@actvero/dsh-'+name)
-          expect(entries).not.toContain('@deepseek-ai/dsh-client-ui-settings-account')
-          expect(entries).not.toContain('@deepseek-ai/dsh-client-ui-account-notifications')
-          expect(entries).not.toContain('@deepseek-ai/dsh-client-ui-brand-official')
           const cookie = ready.authenticationCookie
-          if (!('batches' in graph.value) || !Array.isArray(graph.value.batches))
-            throw new Error('Missing client batches')
-          const batches: unknown[] = graph.value.batches
-          const batch = batches.find(
-            (row: unknown) =>
-              typeof row === 'object' && row !== null && JSON.stringify(row).includes('@actvero/dsh-client-account'),
-          )
-          if (!batch || typeof batch !== 'object' || !('url' in batch) || typeof batch.url !== 'string')
-            throw new Error('Missing account artifact')
-          const response = await fetch(new URL(batch.url, ready.url), { headers: { cookie } })
-          expect(response.status).toBe(200)
-          const asset = await response.text()
-          expect(asset).toContain('actvero.account')
-          expect(asset).toContain('settings.section')
-          expect(asset).toContain('sidebar.brand.mark')
           const createWorkspace = async (name: string) => {
             const path = join(root, name)
             mkdirSync(path)
@@ -148,13 +125,6 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
           // Reload the built Host from the persisted Session; operation evidence is gone.
           stopping=true;await host.stop();stopping=false;host=createHost();await host.start()
           expect(await control('selection',{ sessionId:result.sessionId })).toEqual(result.selection)
-
-        } else {
-          expect(entries).not.toContain('@actvero/dsh-client-account')
-          for(const name of ['capability-ui','skills','connectors','experts'])expect(entries).not.toContain('@actvero/dsh-'+name)
-          expect(entries).toContain('@deepseek-ai/dsh-client-ui-settings-account')
-          expect(entries).toContain('@deepseek-ai/dsh-client-ui-account-notifications')
-          expect(entries).toContain('@deepseek-ai/dsh-client-ui-brand-official')
         }
         stopping=true;await host.stop()
         host = undefined
