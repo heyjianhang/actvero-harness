@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use the ACTVERO platform account from the official desktop settings and sidebar. View each member quota window independently and change the platform address without editing the identity issuer. Local work remains available when signed out. This package displays Main-owned state and never receives login credentials.
+Use the sidebar avatar to sign in, switch enterprise accounts or sign out. AMS settings show billed usage and budget in USD, RPM and TPM limits, and a refresh control. The original platform retains organization selection, quota windows and address settings.
 
 On first entry, office users can choose a compact conversation view. Selecting development also enables coding tools and detailed usage, and offers a choice of work detail. Reopen the guide from Settings → General → Workspace use. Cancelling a review preserves the current preferences. Skipping first-run setup preserves explicit settings. Choices belong to this desktop profile and do not install plugins.
 

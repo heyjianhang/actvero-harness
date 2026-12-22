@@ -4,7 +4,7 @@ import { configureProductIdentity } from './actvero/native-identity.ts'
 import { Capabilities } from './actvero/capabilities/runtime.ts'
 import { installAccount } from './actvero/runtime.ts'
 import { logoutConfirmation } from './actvero/logout-confirmation.ts'
-import type { AccountController } from './actvero/controller.ts'
+import type { NativeAccount } from './actvero/runtime.ts'
 /** Electron shell: desktop project ownership, custom protocol, windows, and lifecycle. */
 
 import { installFileActions } from './file-actions.ts'
@@ -431,7 +431,7 @@ async function main(): Promise<void> {
   let workspaceTransition = 0
   const actveroEnabled = process.env.ACTVERO_DESKTOP === '1' || buildProduct !== undefined
   // eslint-disable-next-line prefer-const -- Window callbacks may run before account initialization finishes.
-  let actveroAccount: AccountController | undefined
+  let actveroAccount: NativeAccount | undefined
   let actveroCapabilities: Capabilities | undefined
   // NSIS passes --updated when it launches the application after installation.
   let raiseAfterUpdate = process.platform === 'win32' && process.argv.includes('--updated')
@@ -1745,6 +1745,8 @@ async function main(): Promise<void> {
     }).catch((error: unknown) => { console.error(error) })
   }
   actveroAccount = installAccount({ changed:()=>actveroCapabilities?.accountChanged(), enabled: actveroEnabled,
+    ...(buildProduct?.ams && (!process.env.ACTVERO_PLATFORM_URL || process.env.ACTVERO_PLATFORM_URL === buildProduct.defaultUrl)
+      ? { ams:buildProduct.ams } : {}),
     baseUrl: process.env.ACTVERO_PLATFORM_URL ?? buildProduct?.defaultUrl ?? process.env.ACTVERO_PLATFORM_DEFAULT ?? 'http://127.0.0.1:5194',
     ...(buildProduct ? { defaultBrand: {
       name: buildProduct.displayName,
@@ -1758,7 +1760,11 @@ async function main(): Promise<void> {
     local: enterWorkspace, show: async () => { ++workspaceTransition; enteredWorkspace = false; await showWelcome() },
   })
   if(actveroAccount) actveroCapabilities=new Capabilities(actveroAccount,()=>[mainWindow])
-  if (actveroAccount) { await actveroAccount.restore(); actveroAccount.startPolling() }
+  if (actveroAccount) {
+    if (actveroAccount.snapshot().ams) void actveroAccount.restore()
+    else await actveroAccount.restore()
+    actveroAccount.startPolling()
+  }
   automaticCheck()
   await reconcileBackend().catch(() => undefined)
   // Window lifecycle callbacks run while backend startup is pending.

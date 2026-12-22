@@ -1,0 +1,314 @@
+import { createServer } from 'node:http'
+import { createHash } from 'node:crypto'
+import { exportJWK, generateKeyPair, SignJWT } from 'jose'
+import { it, expect, vi, onTestFinished } from 'vitest'
+import { AmsClient, type AmsSession } from '../src/actvero/ams-client.ts'
+import { AmsAccount } from '../src/actvero/ams-account.ts'
+
+async function fixture() {
+  const pair = await generateKeyPair('RS256')
+  const key = await exportJWK(pair.publicKey)
+  let origin = '',
+    nonce = '',
+    challenge = '',
+    callback = '',
+    access = '',
+    refresh = ''
+  const clientId = 'harness-desktop'
+  const config = {
+    member: 'alice',
+    plan: true,
+    permitted: true,
+    offline: false,
+    spent: 0,
+    denied: false,
+    brokenNonce: false,
+    renewals: 0,
+    loggedOut: 0,
+    requests: [] as Record<string, unknown>[],
+    badState: 0,
+    badIssuer: 0,
+    invalidGrant: false,
+  }
+  const server = createServer(async (req, res) => {
+    const json = (value: unknown, status = 200) => {
+      res.writeHead(status, { 'content-type': 'application/json' })
+      res.end(JSON.stringify(value))
+    }
+    const url = new URL(req.url!, origin)
+    if (url.pathname === '/api/v1/branding')
+      return json({
+        schema_version: 1,
+        revision: 1,
+        assets: {},
+        appearance: {
+          platform_name: '示例企业',
+          accent: '#0066DD',
+          layout: 'split',
+          background: 'flow',
+          speed: 'normal',
+          welcome: '欢迎回来',
+          headline: '开始工作',
+          eyebrow: '企业助手',
+          subtitle: '桌面端',
+        },
+      })
+    if (url.pathname === '/.well-known/openid-configuration')
+      return json({
+        issuer: origin + '/',
+        authorization_endpoint: origin + '/authorize',
+        token_endpoint: origin + '/token',
+        jwks_uri: origin + '/keys',
+      })
+    if (url.pathname === '/keys') return json({ keys: [{ ...key, kid: 'test' }] })
+    let input = ''
+    for await (const chunk of req) input += String(chunk)
+    if (url.pathname === '/token') {
+      const form = new URLSearchParams(input)
+      if (form.get('client_id') !== clientId || form.has('client_secret')) return json({ error: 'invalid_client' }, 400)
+      if (form.get('grant_type') === 'refresh_token') {
+        config.renewals++
+        if (config.invalidGrant || form.get('refresh_token') !== refresh) return json({ error: 'invalid_grant' }, 400)
+      } else if (
+        !challenge ||
+        form.get('redirect_uri') !== callback ||
+        form.get('code') !== 'once' ||
+        createHash('sha256').update(form.get('code_verifier')!).digest('base64url') !== challenge
+      )
+        return json({ error: 'invalid_grant' }, 400)
+      const token = await new SignJWT({ nonce: config.brokenNonce ? 'wrong' : nonce })
+        .setProtectedHeader({ alg: 'RS256', kid: 'test' })
+        .setIssuedAt()
+        .setExpirationTime('5m')
+        .setIssuer(origin + '/')
+        .setSubject('opaque-subject')
+        .setAudience(clientId)
+        .sign(pair.privateKey)
+      access = 'access-proof-' + config.member + config.renewals
+      refresh = 'refresh-proof-' + config.member + config.renewals
+      return json({
+        token_type: 'bearer',
+        access_token: access,
+        refresh_token: refresh,
+        expires_in: 300,
+        id_token: token,
+      })
+    }
+    if (config.offline) return json({}, 503)
+    if (req.headers.authorization !== 'Bearer ' + access) return json({}, 401)
+    if (url.pathname === '/sso/logout') {
+      config.loggedOut++
+      return json({ confirmed: true })
+    }
+    const identity = {
+      user_id: config.member,
+      display_name: config.member,
+      client_id: clientId,
+      device_id: 'device-' + config.member,
+    }
+    if (url.pathname === '/sso/me') return json(identity)
+    if (!config.permitted) return json({ code: 'harness_access' }, 403)
+    if (url.pathname === '/api/v1/harness/bootstrap')
+      return json({
+        ...identity,
+        revision: 8,
+        admitted: true,
+        gateway_ready: true,
+        plan: config.plan
+          ? { name: '研发团队', max_budget: 25, budget_duration: '30d', rpm_limit: 20, tpm_limit: 40000 }
+          : null,
+        resources: [
+          { kind: 'skill', source: 'private-skill' },
+          { kind: 'model', name: 'DeepSeek', source: 'gateway/route', description: '企业模型', default: true },
+        ],
+      })
+    if (url.pathname === '/api/v1/harness/usage')
+      return config.spent === 0
+        ? json({ code: 'harness_usage' }, 404)
+        : json({ spend: config.spent, max_budget: 25, reset_at: null, matched: true })
+    if (
+      url.pathname === '/api/v1/harness/chat/completions' &&
+      req.method === 'POST' &&
+      req.headers['x-ams-request'] === '1'
+    ) {
+      config.requests.push(JSON.parse(input))
+      if (config.denied) return json({ code: 'harness_limit' }, 429)
+      config.spent += 0.001
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      res.write('data: {"choices":[{"delta":{"content":"收到"}}]}\n\n')
+      res.end('data: [DONE]\n\n')
+      return
+    }
+    json({}, 404)
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  onTestFinished(() => {
+    server.close()
+    server.closeAllConnections()
+  })
+  const address = server.address()
+  if (!address || typeof address === 'string') throw new Error('missing test port')
+  origin = 'http://127.0.0.1:' + address.port
+  const api = new AmsClient(origin, { issuer: origin, clientId, portal: origin + '/account' })
+  let saved: AmsSession | null = null
+  const open = vi.fn(async (url: string) => {
+    const params = new URL(url).searchParams
+    if (
+      params.get('audience') !== 'ams-sso' ||
+      params.get('scope') !== 'openid offline_access' ||
+      params.get('code_challenge_method') !== 'S256'
+    )
+      throw new Error('invalid authorization')
+    callback = params.get('redirect_uri')!
+    nonce = params.get('nonce')!
+    challenge = params.get('code_challenge')!
+    const target = callback + '?code=once&state=' + params.get('state')
+    config.badState = (await fetch(target + 'bad')).status
+    config.badIssuer = (await fetch(target + '&iss=https://wrong.invalid')).status
+    await fetch(target)
+  })
+  const create = () => {
+    const account = new AmsAccount({
+      api,
+      brand: { name: 'Harness' },
+      open,
+      changed: () => {},
+      read: async () => saved,
+      save: async (value) => {
+        saved = structuredClone(value)
+      },
+    })
+    onTestFinished(() => account.dispose())
+    return account
+  }
+  const account = create()
+  await account.restore()
+  await vi.waitFor(() => expect(account.snapshot().brand.name).toBe('示例企业'))
+  const login = async () => {
+    await account.login()
+    await vi.waitFor(() => expect(account.snapshot().phase).toBe('ready'))
+    await account.quota()
+  }
+  const chat = (model: string) => {
+    let text = ''
+    return account
+      .chat(
+        JSON.stringify({ model, stream: true, messages: [{ role: 'user', content: '你好' }] }),
+        new AbortController().signal,
+        (chunk) => {
+          text += chunk
+        },
+      )
+      .then(() => text)
+  }
+  return { account, config, create, open, login, chat, saved: () => saved }
+}
+
+it('binds PKCE to the desktop callback, resolves a member model and reads billed usage after streaming', async () => {
+  const { account, config, login, chat, saved } = await fixture()
+  await login()
+  expect(config.badState).toBe(400)
+  expect(config.badIssuer).toBe(400)
+  expect(saved()?.refresh).toContain('refresh-proof')
+  expect(account.snapshot().ams).toMatchObject({ unbilled: true, plan: { rpm: 20, tpm: 40000 } })
+  expect(account.catalog().models).toHaveLength(1)
+  const id = account.catalog().models[0]!.id
+  expect(JSON.stringify([account.snapshot(), account.catalog()])).not.toMatch(/proof|private-skill|gateway\/route/)
+  await expect(chat(id)).resolves.toContain('收到')
+  await account.quota()
+  expect(account.snapshot().quota.windows[0]?.used).toBe('0.001')
+  expect(config.requests).toEqual([
+    { model: 'gateway/route', messages: [{ role: 'user', content: '你好' }], stream: true },
+  ])
+  config.denied = true
+  await expect(chat(id)).rejects.toThrow('harness_limit')
+  expect(config.requests).toHaveLength(2)
+  expect(account.snapshot().phase).toBe('ready')
+  await account.logout(async () => true)
+  expect(config.loggedOut).toBe(1)
+  expect(saved()).toBeNull()
+  expect(account.catalog().models).toEqual([])
+})
+
+it('suspends local mode, restores a rotated session and clears access immediately on revocation', async () => {
+  const { account, config, create, login, saved } = await fixture()
+  await login()
+  const id = account.catalog().models[0]!.id
+  account.useLocal()
+  expect(account.catalog().models).toHaveLength(0)
+  expect(account.snapshot().user).toBeUndefined()
+  await account.resume()
+  expect(account.snapshot().phase).toBe('ready')
+  expect(account.catalog().models[0]?.id).toBe(id)
+  account.useLocal()
+  const old = saved()!
+  old.expires = 0
+  const next = create()
+  await next.restore()
+  expect(config.renewals).toBe(1)
+  expect(saved()?.refresh).not.toBe(old.refresh)
+  expect(next.catalog().models[0]?.id).toBe(id)
+  config.offline = true
+  await next.refresh()
+  expect(next.snapshot().phase).toBe('offline')
+  expect(saved()).toBeTruthy()
+  expect(next.catalog().models).toEqual([])
+  config.offline = false
+  await next.refresh()
+  expect(next.snapshot().phase).toBe('ready')
+  config.permitted = false
+  await next.refresh()
+  expect(next.snapshot().error?.code).toBe('harness_access')
+  expect(saved()).toBeNull()
+  expect(next.catalog().models).toEqual([])
+})
+
+it('does not submit with another employee’s previous selection or without an assigned budget', async () => {
+  const { account, config, login, chat, open } = await fixture()
+  await login()
+  const id = account.catalog().models[0]!.id
+  config.member = 'bob'
+  config.plan = false
+  account.switchAccount()
+  await vi.waitFor(() => expect(account.snapshot().user?.id).toBe('bob'))
+  expect(new URL(open.mock.calls.at(-1)![0]).searchParams.get('prompt')).toBe('login')
+  await expect(chat(id)).rejects.toThrow('harness_model')
+  await expect(chat(account.catalog().models[0]!.id)).rejects.toThrow('harness_plan')
+  expect(config.requests).toHaveLength(0)
+})
+
+it('rejects a valid signature with the wrong nonce without saving the grant', async () => {
+  const { account, config, saved } = await fixture()
+  config.brokenNonce = true
+  await account.login()
+  await vi.waitFor(() => expect(account.snapshot().error?.code).toBe('invalid_login'))
+  expect(saved()).toBeNull()
+  expect(account.catalog().models).toEqual([])
+})
+
+it('clears an expired session if AMS rejects its refresh grant', async () => {
+  const { account, config, create, login, saved } = await fixture()
+  await login()
+  account.dispose()
+  saved()!.expires = 0
+  config.invalidGrant = true
+  const restored = create()
+  await restored.restore()
+  expect(restored.snapshot().error?.code).toBe('session_expired')
+  expect(saved()).toBeNull()
+  expect(restored.catalog().models).toEqual([])
+})
+
+it('stops the loopback callback when a member continues locally', async () => {
+  const { account, saved, open } = await fixture()
+  open.mockImplementationOnce(async () => {})
+  await account.login()
+  await vi.waitFor(() => expect(open).toHaveBeenCalledOnce())
+  const login = new URL(open.mock.calls[0]![0])
+  account.useLocal()
+  await expect(
+    fetch(login.searchParams.get('redirect_uri')! + '?code=late&state=' + login.searchParams.get('state')),
+  ).rejects.toThrow()
+  expect(account.snapshot().phase).toBe('signed-out')
+  expect(saved()).toBeNull()
+})

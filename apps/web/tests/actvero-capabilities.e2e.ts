@@ -313,6 +313,7 @@ function version(path: string): string {
 }
 describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))('ACTVERO capability browser', () => {
   it.each([
+    { name: 'filters enterprise models and selects an effort with the desktop slider', scenario: 'ams' },
     { name: 'animates the fixed rail and opens platform catalogs and settings directly', scenario: 'rail' },
     { name: 'installs applications, restores history and prepares editable app drafts', scenario: 'apps' },
     { name: 'offers expert creation choices before prefilling a request', scenario: 'create' },
@@ -321,6 +322,7 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
     const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'actvero-account-composition-')))
     mkdirSync(join(repository, '.artifacts'), { recursive: true })
     let host: DesktopHostProcess | undefined
+    const submitted: Record<string, unknown>[] = []
     const controls = new Map<string, { resolve: (v: unknown) => void; reject: (e: Error) => void }>()
     const control = (action: 'connector-select' | 'connector-state', input: Record<string, unknown>) =>
       new Promise<unknown>((resolve, reject) => {
@@ -405,6 +407,26 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             environment: process.env,
             onCapabilityMessage: (message) => {
               if (message.type === 'actvero:llm:request') {
+                if (scenario === 'ams' && message.action === 'chat') {
+                  const request = JSON.parse(message.input.body)
+                  submitted.push(request)
+                  for (const chunk of [
+                    request.tools ? 'data: {"choices":[{"delta":{"content":"Enterprise "}}]}\n\n' : 'data: {"choices":[{"delta":{"content":"Title "}}]}\n\n',
+                    'data: {"choices":[{"delta":{"content":"reply"},"finish_reason":"stop"}]}\n\n',
+                    'data: {"choices":[],"usage":{"prompt_tokens":24,"completion_tokens":2,"total_tokens":26}}\n\n',
+                    'data: [DONE]\n\n',
+                  ]) host?.sendCapabilityMessage({ type:'actvero:llm:chunk',id:message.id,chunk })
+                  host?.sendCapabilityMessage({ type:'actvero:llm:result',id:message.id,value:null })
+                  return
+                }
+                if (scenario === 'ams' && message.action === 'resource-token') {
+                  const models = ['DeepSeek V4 Pro','DeepSeek V4 Flash','Claude Sonnet','Gemini Flash','Qwen Plus'].map((name,i) => ({
+                    name,id:'ams-'+String(i).repeat(64),default:i === 0,
+                    capabilities:i === 0 ? { reasoning_effort_levels:['low','medium','high'] } : {},
+                  }))
+                  host?.sendCapabilityMessage({ type:'actvero:llm:result',id:message.id,value:{ kind:'ams',models } })
+                  return
+                }
                 host?.sendCapabilityMessage({ type: 'actvero:llm:result', id: message.id, error: 'platform_model_unavailable' })
                 return
               }
@@ -478,6 +500,58 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
           const setup = page.getByRole('dialog', { name: /工作区做什么|workspace for/i })
           await setup.getByRole('button', { name: /跳过设置|Skip setup/i }).press('Enter')
           await setup.waitFor({ state: 'hidden' })
+          if (scenario === 'ams') {
+            // This scenario uses the isolated profile's default workspace.
+            const composer = page.locator('[data-composer-input][contenteditable="true"]')
+            await composer.waitFor()
+            await page.locator('[data-expert-badge]').waitFor()
+            const trigger = page.getByRole('button',{ name:/^(请选择模型|选择模型)/ }).first()
+            await trigger.click()
+            const popup = page.locator('[data-model-menu]')
+            await popup.getByText('企业提供',{ exact:true }).waitFor()
+            const row = popup.getByRole('menuitemradio',{ name:'DeepSeek V4 Pro' })
+            await row.click()
+            await popup.waitFor({ state:'hidden' })
+            for (const theme of ['light','dark'] as const) {
+              await page.emulateMedia({ colorScheme:theme })
+              await trigger.click()
+              const qwen = popup.getByRole('button',{ name:'Qwen',exact:true })
+              await qwen.hover()
+              await qwen.click()
+              expect(await row.count()).toBe(0)
+              await popup.getByRole('menuitemradio',{ name:'Qwen Plus' }).waitFor()
+              await popup.getByRole('button',{ name:'全部模型' }).click()
+              await popup.getByRole('searchbox').fill('Pro')
+              await row.waitFor()
+              await popup.getByRole('searchbox').fill('')
+              await row.hover()
+              await popup.getByRole('button',{ name:/^推理强度/ }).click()
+              const slider = popup.getByRole('slider')
+              await slider.waitFor()
+              await page.screenshot({ animations:'disabled',path:join(repository,'.artifacts','ams-selector-'+theme+'.png') })
+              if (theme === 'light') {
+                await slider.press('End')
+                await popup.waitFor({ state:'hidden' })
+                await page.getByRole('button',{ name:/选择模型.*DeepSeek V4 Pro.*High/ }).waitFor()
+              } else {
+                await slider.press('Escape')
+                await slider.waitFor({ state:'hidden' })
+                await page.keyboard.press('Escape')
+                await popup.waitFor({ state:'hidden' })
+              }
+            }
+            await writeComposerDraft(page,composer,'Hello AMS')
+            await expect.poll(() => composer.innerText()).toBe('Hello AMS')
+            await page.keyboard.press('Enter')
+            await page.getByText('Enterprise reply',{ exact:true }).first().waitFor({ timeout:20000 })
+            // Title generation may use a lower effort than the conversation.
+            const turn = submitted.find(body => Array.isArray(body.tools) && JSON.stringify(body.messages).includes('Hello AMS'))
+            expect(turn).toMatchObject({ stream:true,model:'ams-'+'0'.repeat(64),reasoning_effort:'high',
+              stream_options:{ include_usage:true } })
+            expect(JSON.stringify(turn)).toContain('Hello AMS')
+            expect(errors).toEqual([])
+            return
+          }
           if (scenario === 'apps') {
             await page.locator('[data-navigation-column]').getByRole('button', { name: '市场', exact: true }).waitFor()
             const input = page.locator('[data-composer-input]')
@@ -743,7 +817,9 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             const account = column.getByRole('button', { name: '账户菜单', exact: true })
             await account.waitFor()
             const icons = column.locator('svg.ki[data-trigger="hover"]')
-            expect(await icons.count()).toBe(7)
+            const library = column.getByRole('button', { name: '资料库', exact: true })
+            await library.locator('svg.ki[data-trigger="hover"]').waitFor()
+            expect(await icons.count()).toBe(8)
             const teeth = settings.locator('[data-p="teeth"]')
             const rotation = () => teeth.evaluate(el => getComputedStyle(el).transform)
             expect(await rotation()).toBe('none')

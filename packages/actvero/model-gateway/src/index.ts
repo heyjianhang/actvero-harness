@@ -25,6 +25,7 @@ import type {
   ToolSchema,
 } from '@deepseek-ai/dsh-llm'
 import { EventSourceParserStream } from 'eventsource-parser/stream'
+import { amsCatalog, AmsStreams } from './ams.ts'
 import { randomUUID } from 'node:crypto'
 
 export const name = 'actvero-model-gateway'
@@ -94,6 +95,7 @@ type OpenAiMessage = {
   role: 'system' | 'developer' | 'user' | 'assistant' | 'tool'
   content?: string | OpenAiPart[] | null
   tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[]
+  reasoning_content?: string
   tool_call_id?: string
 }
 
@@ -145,6 +147,7 @@ function parseToken(raw: unknown, resource: string): ResourceToken {
 }
 
 class MainBridge {
+  readonly streams = new AmsStreams()
   private readonly pending = new Map<string, {
     resolve: (value: unknown) => void
     reject: (error: Error) => void
@@ -153,6 +156,7 @@ class MainBridge {
   private disposed = false
   private readonly receiveMessage = (raw: unknown) => {
     const value = record(raw)
+    if (value && this.streams.receive(value)) return
     if (!value || value.type !== 'actvero:llm:result' || typeof value.id !== 'string') {
       if (value?.type === 'actvero:llm:changed') this.onChanged?.()
       return
@@ -171,6 +175,7 @@ class MainBridge {
       process.on('message', this.receiveMessage)
       return () => {
         this.disposed = true
+        this.streams.dispose()
         process.off('message', this.receiveMessage)
         for (const entry of this.pending.values()) {
           clearTimeout(entry.timer)
@@ -183,7 +188,7 @@ class MainBridge {
 
   setChanged(handler: () => void): void { this.onChanged = handler }
 
-  request(resource: string): Promise<ResourceToken> {
+  request(resource: string): Promise<unknown> {
     return new Promise((resolve, reject) => {
       if (this.disposed || !process.send) {
         reject(new Error('platform_model_unavailable'))
@@ -194,7 +199,7 @@ class MainBridge {
         this.pending.delete(id)
         reject(new Error('platform_model_timeout'))
       }, REQUEST_TIMEOUT_MS)
-      this.pending.set(id, { resolve: value => resolve(parseToken(value, resource)), reject, timer })
+      this.pending.set(id, { resolve, reject, timer })
       try {
         process.send({ type: 'actvero:llm:request', id, action: 'resource-token', input: { resource } })
       } catch (error) {
@@ -371,9 +376,11 @@ class PlatformAdapter extends LlmAdapter {
 
   private async loadCatalog(): Promise<CatalogModel[]> {
     const generation = this.catalogGeneration
-    const token = await this.bridge.request(CATALOG_RESOURCE)
-    const rows: CatalogModel[] = []
-    for (let page = 1; page <= 100; page++) {
+    const rawCatalog = await this.bridge.request(CATALOG_RESOURCE)
+    const ams = amsCatalog(rawCatalog)
+    const rows: CatalogModel[] = ams ?? []
+    const token = ams ? undefined : parseToken(rawCatalog,CATALOG_RESOURCE)
+    for (let page = 1; token && page <= 100; page++) {
       const response = await fetch(endpointUrl(token.endpoint, `models?page=${page}`), {
         headers: { ...attributionHeaders(), authorization: `Bearer ${token.access_token}`, accept: 'application/json' },
       })
@@ -415,8 +422,7 @@ class PlatformAdapter extends LlmAdapter {
       route = this.resources.get(options.model)
     }
     if (!route) throw new LlmError(`平台模型 ${options.model} 不存在或无权访问`, 'MODEL_UNAVAILABLE')
-    const token = await this.bridge.request(route.resource)
-    const messages = await this.messages(options, signal)
+    const messages = await this.messages(options, signal, route.resource === 'ams')
     // The platform catalog can explicitly mark a model as non-streaming. DSH's
     // conversation surface is stream-shaped, so use the ordinary JSON response
     // and adapt it into one complete DSH stream instead of rejecting the turn.
@@ -441,6 +447,12 @@ class PlatformAdapter extends LlmAdapter {
         },
       },
     }
+    if (route.resource === 'ams') {
+      const stream = this.bridge.streams.open(JSON.stringify(body),signal)
+      yield* parseStream(stream,signal,true)
+      return
+    }
+    const token = parseToken(await this.bridge.request(route.resource),route.resource)
     let response: Response
     try {
       response = await fetch(endpointUrl(token.endpoint, 'chat/completions'), {
@@ -460,21 +472,26 @@ class PlatformAdapter extends LlmAdapter {
     else yield* parseBuffered(response, signal)
   }
 
-  private async messages(options: GenerateOptions, signal?: AbortSignal): Promise<OpenAiMessage[]> {
+  private async messages(options: GenerateOptions, signal: AbortSignal | undefined, ams: boolean): Promise<OpenAiMessage[]> {
     const output: OpenAiMessage[] = []
     if (options.system) output.push({ role: 'system', content: options.system })
-    for (const message of options.messages) output.push(await this.message(message, signal))
+    for (const message of options.messages) output.push(await this.message(message, signal, ams))
     return output
   }
 
-  private async message(message: RequestMessage, signal?: AbortSignal): Promise<OpenAiMessage> {
+  private async message(message: RequestMessage, signal: AbortSignal | undefined, ams: boolean): Promise<OpenAiMessage> {
     if (message.role === 'assistant') {
       const textParts = message.content.filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text').map(block => ({ type: 'text' as const, text: block.text }))
       const calls = message.content.filter((block): block is Extract<ContentBlock, { type: 'tool-call' }> => block.type === 'tool-call').map(block => ({ id: String(block.id), type: 'function' as const, function: { name: block.name, arguments: block.arguments } }))
-      return { role: 'assistant', content: contentText(textParts), ...calls.length === 0 ? {} : { tool_calls: calls } }
+      const thought = ams && calls.length > 0
+        ? message.content.flatMap(block => block.type === 'reasoning' ? [block.text] : []).join('') : ''
+      return { role: 'assistant', content: contentText(textParts) ?? (ams && !calls.length ? '' : null),
+        ...(thought ? { reasoning_content:thought } : {}), ...calls.length === 0 ? {} : { tool_calls: calls } }
     }
     const parts = await this.parts(message.content, message.role, signal)
-    if (message.role === 'tool') return { role: 'tool', content: contentText(parts), tool_call_id: String(message.toolCallId) }
+    if (ams && message.role === 'tool' && parts.some(part => part.type !== 'text'))
+      throw new LlmError('企业模型暂不支持工具返回的图片。','UNSUPPORTED_CONTENT')
+    if (message.role === 'tool') return { role: 'tool', content: contentText(parts) ?? (ams ? '' : null), tool_call_id: String(message.toolCallId) }
     return { role: message.role, content: contentText(parts) }
   }
 
@@ -574,7 +591,7 @@ async function* parseBuffered(response: Response, signal?: AbortSignal): AsyncGe
   yield { type: 'finish', reason: { kind: finish } }
 }
 
-async function* parseStream(body: ReadableStream<BufferSource>, signal?: AbortSignal): AsyncGenerator<StreamChunk> {
+async function* parseStream(body: ReadableStream<BufferSource>, signal?: AbortSignal, ams = false): AsyncGenerator<StreamChunk> {
   const events = body.pipeThrough(new TextDecoderStream()).pipeThrough(new EventSourceParserStream())
   let textValue = ''
   let reasoningValue = ''
@@ -584,12 +601,14 @@ async function* parseStream(body: ReadableStream<BufferSource>, signal?: AbortSi
   const calls = new Map<number, ToolCallState>()
   let finish: 'stop' | 'tool-calls' | 'max-tokens' = 'stop'
   let usage: TokenUsage | undefined
+  let done = false
   for await (const frame of events) {
     signal?.throwIfAborted()
-    if (frame.data === '[DONE]') break
+    if (frame.data === '[DONE]') { done = true; break }
     let raw: unknown
     try { raw = JSON.parse(frame.data) } catch (error) { throw new LlmError('平台模型 SSE 数据无效', 'MALFORMED_RESPONSE', { cause: error }) }
     const value = record(raw)
+    if (ams && (!value || value.error)) throw new LlmError('企业网关中断了对话，请确认用量后再试。','INVALID_RESPONSE')
     if (!value) continue
     const rawUsage = record(value.usage)
     if (rawUsage) usage = normalizeUsage(rawUsage)
@@ -634,6 +653,7 @@ async function* parseStream(body: ReadableStream<BufferSource>, signal?: AbortSi
     else if (finishReason === 'length') finish = 'max-tokens'
     else if (finishReason === 'stop') finish = 'stop'
   }
+  if (ams && !done) throw new LlmError('企业模型响应不完整，请确认用量后再试。','INVALID_RESPONSE')
   if (textIndex !== undefined) yield { type: 'block-end', index: textIndex, block: { type: 'text', text: textValue } }
   if (reasoningIndex !== undefined) yield { type: 'block-end', index: reasoningIndex, block: { type: 'reasoning', text: reasoningValue } }
   for (const state of calls.values()) yield { type: 'block-end', index: state.index, block: { type: 'tool-call', id: state.id, name: state.name, arguments: state.arguments || '{}' } }

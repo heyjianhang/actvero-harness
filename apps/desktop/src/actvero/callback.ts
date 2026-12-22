@@ -36,9 +36,10 @@ function sendPage(res: ServerResponse, page: ReturnType<typeof callbackPage>, co
 }
 /**
  * Bind an IPv4 loopback callback and a one-attempt browser confirmation page.
+ * @param allowMissingIssuer Only for a pinned AMS issuer without RFC 9207 support.
  * @returns A Main-owned listener; decisions require its cookie, CSRF value and exact origin.
  */
-export async function listenCallback(): Promise<Loopback> {
+export async function listenCallback(allowMissingIssuer = false): Promise<Loopback> {
   let proof: { state: string; issuer: string; accept: (result: CallbackResult) => void; interaction?: BrowserLoginInteraction } | undefined
   let consumed = false, closed = false, acting = false
   let redirect = ''
@@ -111,7 +112,7 @@ export async function listenCallback(): Promise<Loopback> {
     }
     if (req.method !== 'GET' || consumed || url.pathname !== '/actvero/callback') { reject(); return }
     for (const name of ['state', 'iss', 'code', 'error']) if (url.searchParams.getAll(name).length > 1) { reject(); return }
-    if (url.searchParams.get('state') !== proof.state || url.searchParams.get('iss') !== proof.issuer) { reject(); return }
+    if (url.searchParams.get('state') !== proof.state || (url.searchParams.get('iss') !== proof.issuer && !(allowMissingIssuer && !url.searchParams.has('iss')))) { reject(); return }
     const code = url.searchParams.get('code'), error = url.searchParams.get('error')
     if ((!code && !error) || (code && error) || (code?.length ?? 0) > 4096) { reject(); return }
     consumed = true

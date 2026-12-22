@@ -392,3 +392,121 @@
   height: 12px;
   color: var(--dsw-alias-label-tertiary);
 }
+
+.rowContents { display: contents; }
+.menu.desktop {
+  width: min(354px, calc(100vw - 24px));
+  min-height: min(208px, calc(100dvh - 96px));
+  max-height: min(372px, calc(100dvh - 96px));
+  border-radius: 18px;
+  padding: 7px 8px 8px 54px;
+  isolation: isolate;
+}
+.rail {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  scrollbar-width: none;
+  width: 46px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  padding: 6px 0;
+  gap: 2px;
+}
+.desktop .rail button, .effortButton, .effortHeading button {
+  color: var(--dsw-alias-label-secondary);
+  border: 0;
+  font: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.desktop .rail button {
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  border-radius: 12px;
+}
+.desktop .rail button:first-child { margin-bottom: 6px; }
+.desktop .rail button:hover, .desktop .rail [aria-pressed="true"] {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-active, var(--dsw-alias-border-l2));
+}
+.desktop .rail svg { width: 20px; height: 20px; }
+.monogram { font-weight: 600; width: 17px; text-align: center; }
+.desktop .searchRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--dsw-alias-label-caption);
+  margin: 0 8px 4px;
+  min-height: 30px;
+}
+.pickerTitle, .groupHeading { flex: none; color: var(--dsw-alias-label-secondary); font-size: 12px; font-weight: 500; }
+.desktop .search { margin-left: auto; min-width: 0; max-width: 70%; padding-inline: 0; }
+.desktop .search input { text-align: right; font-size: 13px; }
+.desktop .groups { flex: 1 1 auto; scrollbar-width: thin; }
+.groupHeading { margin: 8px 10px 5px; font-size: 11px; }
+.modelRow { position: relative; }
+.desktop .modelOption {
+  align-items: center;
+  min-height: 38px;
+  border-radius: 10px;
+  gap: 8px;
+  padding-inline: 9px;
+  width: 100%;
+}
+.desktop .modelOption > svg, .desktop .modelOption > .monogram { flex: none; color: var(--dsw-alias-label-secondary); }
+.desktop .selected, .desktop .modelOption:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.desktop .modelName { font-size: 14px; line-height: 20px; }
+.desktop [data-adjustable] .optionCopy { margin-right: 68px; }
+.desktop .radio {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--dsw-alias-border-l2);
+  box-sizing: border-box;
+}
+.desktop .selected .radio { border: 4px solid var(--dsw-alias-state-business-primary); }
+.effortButton {
+  position: absolute;
+  right: 34px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+  padding: 0 7px 0 10px;
+  font-size: 12px;
+  border-radius: 16px;
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+.effortButton:hover, .effortButton[aria-expanded="true"] { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-border-l2); }
+.effortCard {
+  position: absolute;
+  right: 9px;
+  z-index: 3;
+  padding: 12px;
+  width: min(244px, calc(100% - 76px));
+  border-radius: 16px;
+  box-shadow: var(--dsw-elevation-prominent);
+  background: var(--dsw-alias-button-elevated-fill);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+}
+.effortHeading, .effortEnds, .ticks { display: flex; align-items: center; justify-content: space-between; }
+.effortHeading strong { font-weight: 500; }
+.effortHeading strong span { color: var(--dsw-alias-label-primary); }
+.effortHeading button { font-size: 12px; }
+.effortEnds { margin: 7px 0; font-size: 12px; }
+.track { position: relative; height: 28px; background: var(--dsw-alias-interactive-bg-hover); border-radius: 9px; }
+.trackFill { height: 100%; border-radius: inherit; background: var(--dsw-alias-border-l2); }
+.ticks { position: absolute; inset: 0 12px; pointer-events: none; }
+.ticks i { height: 12px; width: 3px; background: currentColor; opacity: .32; border-radius: 4px; }
+.track input { appearance: none; position: absolute; inset: 0; margin: 0; background: transparent; cursor: pointer; width: 100%; border-radius: inherit; }
+.track input::-webkit-slider-thumb { appearance: none; width: 21px; height: 26px; background: white; box-shadow: 0 1px 4px #0003; border-radius: 6px; }
+.track input:focus-visible, .rail button:focus-visible, .effortButton:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); }

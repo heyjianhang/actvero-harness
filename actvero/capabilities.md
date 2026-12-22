@@ -12,7 +12,7 @@ All three catalog lists share a skeleton. Connector refresh retains its previous
 
 `packages/actvero/capability-ui` owns navigation and shared presentation. `skills`, `connectors` and `experts` own executable domain responsibilities and their native client contributions. Electron Main owns resource issuance, encrypted business connections, local package installation and OAuth callbacks. Renderer bridges expose a fixed set of bounded operations; they never return access or refresh tokens. The Host registers native skill views, system prompts and agent-scoped MCP tools. The official product does not load these modules unless `ACTVERO_DESKTOP=1`.
 
-The `@actvero/dsh-model-gateway` Host plugin registers the native DSH `LlmAdapter` route `actvero-platform`, displayed as `平台模型`. It reads the platform model catalog with an `llm:catalog` token, resolves each selected model to an `llm:<uuid>` token, and sends OpenAI-compatible streaming chat requests through the platform endpoint. Catalog capabilities determine model modalities, context and reasoning options; platform authorization, routing, quota and pricing remain server-owned.
+The `@actvero/dsh-model-gateway` plugin registers the `actvero-platform` route. For AMS, Electron Main reads the member’s catalog and gives the Host member-specific model IDs and capabilities. Main checks the model and plan, sends the streaming request to AMS and refreshes usage afterwards. The original platform still uses `llm:catalog` and per-model resource tokens.
 
 Platform, account and organization changes invalidate runtime ownership. Credentials are not imported from an older application's profile. No production build or runtime code reads sibling repositories.
 

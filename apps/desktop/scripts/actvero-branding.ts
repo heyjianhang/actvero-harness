@@ -62,6 +62,7 @@ export async function prepareProductBranding(root: string, selectedConfig = 'act
   const logoUrl = (path: string, source: Buffer, png: Buffer) => extname(path).toLowerCase() === '.svg'
     ? `data:image/svg+xml;base64,${source.toString('base64')}` : `data:image/png;base64,${png.toString('base64')}`
   const product: BuildProduct = { ...config.product, protocolScheme: `${config.product.id}-desktop`, defaultUrl: config.platform.defaultUrl,
+    ...(config.platform.ams ? { ams: config.platform.ams } : {}),
     ...(config.assistant ? { assistantIdentity: config.assistant.identityPrompt } : {}),
     logoDataUrl: logoUrl(logoPath, logo, logoPng),
     ...(wordmark === undefined ? {} : {

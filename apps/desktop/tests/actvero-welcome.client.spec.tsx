@@ -128,3 +128,30 @@ describe('ACTVERO account confirmation', () => {
     expect(screen.getByRole('alert').textContent).toContain(snippet)
   })
 })
+
+it('shows the enterprise welcome text, browser sign-in and a local workspace without a password field', async () => {
+  const { bridge,view } = mount({ phase:'signed-out',baseUrl:'https://ams.example.test',
+    brand:{ name:'测试企业' },organizations:[],quota:{ phase:'idle',windows:[] },
+    ams:{ appearance:{ welcome:'欢迎加入',eyebrow:'企业空间',headline:'协作\n从这里开始',subtitle:'一起工作',
+      speed:'still',layout:'split',background:'flow',accent:'#2456DD' } } })
+  await act(async () => {})
+  expect(view.container.querySelector('input')).toBeNull()
+  const copy = Array.from(view.container.querySelectorAll('strong,h1,h2,p,button')).map(row=>row.textContent).join('\n')
+  expect(copy).toMatchInlineSnapshot(`
+    "测试企业
+    企业空间
+    协作
+    从这里开始
+    一起工作
+    欢迎加入
+    在浏览器中使用企业账号登录 Harness。
+    企业账号登录
+    暂不登录，使用本地工作区"
+  `)
+  fireEvent.click(screen.getByRole('button',{ name:'企业账号登录' }))
+  await act(async () => {})
+  expect(bridge.login).toHaveBeenCalledOnce()
+  fireEvent.click(screen.getByRole('button',{ name:'暂不登录，使用本地工作区' }))
+  await act(async () => {})
+  expect(bridge.local).toHaveBeenCalledOnce()
+})

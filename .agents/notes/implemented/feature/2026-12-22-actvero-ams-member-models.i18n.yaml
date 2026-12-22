@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-22-actvero-ams-member-models.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/feature/2026-12-22-actvero-ams-member-models.md
+/agent-note-device-authorization-for-ams-member-models:
+  en: b23c88485bacbf47
+  zh: 08aa24fbf30f707c
+/agent-note-device-authorization-for-ams-member-models/problem:
+  en: 1830838457490e42
+  zh: 05ed4897b0cec282
+/agent-note-device-authorization-for-ams-member-models/decision:
+  en: dcd491cf950c1b87
+  zh: b212b66446efacf7
+/agent-note-device-authorization-for-ams-member-models/alternatives-considered:
+  en: f559899d113645f8
+  zh: a6758e33680d4311
+/agent-note-device-authorization-for-ams-member-models/consequences:
+  en: 963034f029ba484e
+  zh: 1137640eb99f6a9e

@@ -21,6 +21,25 @@ export interface AccountSnapshot {
     | 'error'
     | 'logout-pending'
   baseUrl: string
+  /** Enterprise metadata only. Sign-in proofs and API credentials stay in Main. */
+  ams?: {
+    appearance?: {
+      accent: string
+      layout: 'split' | 'center'
+      welcome: string
+      eyebrow: string
+      headline: string
+      subtitle: string
+      background: 'image' | 'plain' | 'flow'
+      speed: 'still' | 'slow' | 'normal' | 'fast'
+      image?: string
+    }
+    plan?: { name: string; rpm: number; tpm: number; duration: string }
+    gatewayReady?: boolean
+    models?: number
+    matched?: boolean
+    unbilled?: boolean
+  }
   brand: { name: string; logoUrl?: string; fallbackLogoUrl?: string; wordmarkUrl?: string; sidebarLogoUrl?: string }
   user?: { id: string; name: string; email?: string; avatarUrl?: string }
   /** Whether Main currently retains a saved device session awaiting recovery or confirmation. */

@@ -2,6 +2,15 @@ import { describe,it,expect } from 'vitest'
 import { isCapabilityHostMessage } from '../src/actvero/capability-ipc.ts'
 const id='11111111-1111-4111-8111-111111111111'
 describe('closed capability Host protocol',()=>{
+  it('accepts a bounded chat body and cancellation without allowing caller-selected destinations', () => {
+    const request = { type: 'actvero:llm:request', id, action: 'chat', input: { body: '{}' } }
+    expect(isCapabilityHostMessage(request)).toBe(true)
+    expect(isCapabilityHostMessage({ ...request,input:{ body: '中'.repeat(2 * 1024 * 1024 + 1) } })).toBe(false)
+    expect(isCapabilityHostMessage({ ...request,input:{ body:'{}',url:'https://other.invalid' } })).toBe(false)
+    expect(isCapabilityHostMessage({ ...request,token: 'wrong' })).toBe(false)
+    expect(isCapabilityHostMessage({ type: 'actvero:llm:cancel',id })).toBe(true)
+  })
+
   it('admits expert authoring without exposing general save or remove actions', () => {
     for (const action of ['author-list', 'author-get', 'author-update', 'author-check']) {
       expect(isCapabilityHostMessage({ type: 'actvero:experts:request', id, action, input: {} })).toBe(true)

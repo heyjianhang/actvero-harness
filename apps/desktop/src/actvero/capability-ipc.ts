@@ -11,8 +11,11 @@ export type CapabilityHostMessage =
  | { type:'actvero:experts:request';id:string;action:typeof expertActions[number];input:Record<string,unknown> }
  | { type:'actvero:mcp:request';id:string;action:'snapshot'|'call';input:Record<string,unknown> }
  | { type:'actvero:mcp:cancel';id:string }
+ | { type:'actvero:llm:cancel';id:string }
+ | { type:'actvero:llm:request';id:string;action:'chat';input:{ body:string } }
  | { type:'actvero:llm:request';id:string;action:'resource-token';input:{ resource:string } }
 export type CapabilityMainMessage =
+ | { type:'actvero:llm:chunk';id:string;chunk:string }
  | { type:'actvero:skills:result'|'actvero:experts:result'|'actvero:mcp:result'|'actvero:llm:result'|'actvero:workbench:result';id:string;value?:unknown;error?:string }
  | { type:'actvero:skills:sync';id:string;name?:string;skillId?:string }
  | { type:'actvero:experts:control';id:string;action:'select'|'selection'|'connector-state'|'connector-select';input:Record<string,unknown> }
@@ -29,16 +32,21 @@ function bounded(v:unknown):v is Record<string,unknown>{
 }
 /** Unknown types, oversized messages, extra fields and unsupported actions remain fatal. */
 export function isCapabilityHostMessage(value:unknown):value is CapabilityHostMessage {
-  if(!bounded(value)||!id(value.id))return false
+  if (!record(value) || !id(value.id)) return false
+  if (value.type === 'actvero:llm:request' && value.action === 'chat') {
+    return Object.keys(value).length === 4 && record(value.input) && Object.keys(value.input).length === 1 &&
+      typeof value.input.body === 'string' && Buffer.byteLength(value.input.body) <= 6 * 1024 * 1024
+  }
+  if (!bounded(value)) return false
   const type=value.type
-  const cancellation=type==='actvero:mcp:cancel'||type==='actvero:workbench:cancel'
+  const cancellation=type==='actvero:llm:cancel'||type==='actvero:mcp:cancel'||type==='actvero:workbench:cancel'
   const fields=cancellation?['type','id']:['type','id','action','input']
   if(type==='actvero:skills:synced'||type==='actvero:experts:controlled'){
     if(Object.keys(value).some(k=>!['type','id','value','error'].includes(k)))return false
     return value.error===undefined||typeof value.error==='string'&&/^[a-z_]{1,80}$/.test(value.error)
   }
   if(Object.keys(value).some(k=>!fields.includes(k)))return false
-  if(type==='actvero:mcp:cancel'||type==='actvero:workbench:cancel')return true
+  if(cancellation)return true
   if(type==='actvero:workbench:request'){
     if (value.action === 'manage-local') return localCapabilityCommand.safeParse(value.input).success
     return value.action === 'models' && record(value.input) && Object.keys(value.input).length === 0
@@ -46,7 +54,7 @@ export function isCapabilityHostMessage(value:unknown):value is CapabilityHostMe
   const actions:Record<string,readonly string[]>={ 'actvero:skills:request':['list','get'],'actvero:experts:request':expertActions,'actvero:mcp:request':['snapshot','call'],'actvero:llm:request':['resource-token'] }
   if(type==='actvero:llm:request'){
     const requestInput=value.input
-    return record(requestInput)&&typeof requestInput.resource==='string'
+    return value.action==='resource-token'&&record(requestInput)&&Object.keys(requestInput).length===1&&typeof requestInput.resource==='string'
       && /^(?:llm:catalog|llm:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/.test(requestInput.resource)
   }
   return typeof type==='string'&&!!actions[type]?.includes(String(value.action))&&record(value.input)

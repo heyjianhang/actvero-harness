@@ -34,7 +34,7 @@
       if (!previous) previous = now
       const delta = now - previous
       if (delta < 1000 / 30) return
-      elapsed += Math.min(delta / 1000, 0.1)
+      elapsed += Math.min(delta / 1000, 0.1) * (host.dataset.speed === 'slow' ? 0.55 : host.dataset.speed === 'fast' ? 1.5 : 1)
       previous = now
       draw()
     }

@@ -25,7 +25,7 @@ export interface ProductConfig {
     readonly trayIcon?: string
   }
   readonly assistant?: { readonly identityPrompt: string }
-  readonly platform: { readonly defaultUrl: string }
+  readonly platform: { readonly defaultUrl: string; readonly ams?: { issuer: string; clientId: string; portal: string } }
   readonly updates: { readonly enabled: boolean; readonly feedUrl: string | null }
   readonly plugins: readonly string[]
 }
@@ -106,7 +106,18 @@ export function validateProductConfig(value: unknown): ProductConfig {
     || /[^\P{Cc}\r\n\t]/u.test(identityPrompt))) {
     throw new Error('assistant.identityPrompt: expected up to 2000 characters of public plain text')
   }
-  const platform = record(input.platform, ['defaultUrl'], 'platform')
+  const platform = record(input.platform, ['defaultUrl', 'ams'], 'platform')
+  const defaultUrl = url(platform.defaultUrl, 'platform.defaultUrl')
+  const ams = platform.ams === undefined ? undefined : record(platform.ams, ['issuer', 'clientId', 'portal'], 'platform.ams')
+  const registration = ams && {
+    issuer: url(ams.issuer, 'ams.issuer'),
+    clientId: text(ams.clientId, 'ams.clientId'),
+    portal: url(ams.portal, 'ams.portal'),
+  }
+  if (registration && (new URL(defaultUrl).origin !== defaultUrl ||
+    !/^[A-Za-z0-9._:-]{1,160}$/.test(registration.clientId) ||
+    (defaultUrl.startsWith('https:') && [registration.issuer, registration.portal].some(value => !value.startsWith('https:')))))
+    throw new Error('platform.ams: invalid API origin, client ID or login service')
   const updates = record(input.updates, ['enabled', 'feedUrl'], 'updates')
   const displayName = text(product.displayName, 'product.displayName')
   if (displayName.length > 80 || /[<>:"/\\|?*\p{Cc}]/u.test(displayName) || displayName.trim() !== displayName || displayName.endsWith('.')) throw new Error('product.displayName: use a portable application name, up to 80 characters')
@@ -132,7 +143,7 @@ export function validateProductConfig(value: unknown): ProductConfig {
       ...(branding.sidebarLogo === undefined ? {} : { sidebarLogo: text(branding.sidebarLogo, 'branding.sidebarLogo') }),
       ...(branding.trayIcon === undefined ? {} : { trayIcon: text(branding.trayIcon, 'branding.trayIcon') }) },
     ...(typeof identityPrompt === 'string' && identityPrompt.trim() !== '' ? { assistant: { identityPrompt } } : {}),
-    platform: { defaultUrl: url(platform.defaultUrl, 'platform.defaultUrl') },
+    platform: { defaultUrl, ...(registration ? { ams: registration } : {}) },
     updates: { enabled: updates.enabled, feedUrl },
     plugins,
   }

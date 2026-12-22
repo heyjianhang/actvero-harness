@@ -4,11 +4,16 @@
     "id": "actvero",
     "applicationId": "com.actvero.desktop",
     "displayName": "Actvero Harness",
-    "version": "0.1.25",
+    "version": "0.1.26",
     "defaultLocale": "zh-CN"
   },
   "platform": {
-    "defaultUrl": "http://127.0.0.1:5194"
+    "defaultUrl": "http://127.0.0.1:18601",
+    "ams": {
+      "issuer": "http://127.0.0.1:18644",
+      "clientId": "harness-desktop",
+      "portal": "http://127.0.0.1:18600/account"
+    }
   },
   "updates": {
     "enabled": false,

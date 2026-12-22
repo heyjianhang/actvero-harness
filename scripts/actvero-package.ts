@@ -137,7 +137,7 @@ export function resolveActveroBuildRequest(root: string, args: readonly string[]
   const config = validateProductConfig({ ...original,
     product: { ...original.product, displayName: strings.name ?? original.product.displayName,
       version: strings.version ?? original.product.version },
-    platform: { defaultUrl: strings['platform-url'] ?? original.platform.defaultUrl },
+    platform: strings['platform-url'] === undefined ? original.platform : { defaultUrl: strings['platform-url'] },
     branding: { ...original.branding, ...Object.fromEntries(Object.entries(assets).filter(([, value]) => value !== undefined)
       .map(([key, value]) => [key, relative(dirname(sourceConfig), resolve(root, value ?? '')).replaceAll('\\', '/')])),
     },

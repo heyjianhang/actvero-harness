@@ -40,6 +40,18 @@ describe('ACTVERO build configuration', () => {
     expect(() => validateProductConfig({ ...config(), assistant: { identityPrompt: 'x'.repeat(2001) } })).toThrow('identityPrompt')
   })
 
+  it('keeps only the public AMS registration and requires secure login addresses', () => {
+    const ams = { clientId: 'desktop-01', issuer: 'https://login.example.com', portal: 'https://app.example.com/account' }
+    const product = (registration: object) => validateProductConfig({
+      ...config(), platform: { defaultUrl: 'https://api.example.com', ams: registration },
+    })
+    expect(product(ams).platform.ams).toEqual(ams)
+    expect(() => product({ ...ams, clientSecret: 'not-allowed' })).toThrow()
+    expect(() => product({ ...ams, issuer: 'http://127.0.0.1:18644' })).toThrow()
+    expect(() => product({ ...ams, portal: 'https://app.example.com/account?code=private' })).toThrow()
+    expect(() => product({ ...ams, clientId: 'bad client id' })).toThrow()
+  })
+
   it('accepts a configured deployment path without requiring an issuer', () => {
     const input = config()
     input.platform = { defaultUrl: 'https://example.com/platform/' }

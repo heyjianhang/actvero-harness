@@ -17,8 +17,17 @@ function Usage({ account, t }: { account: AccountSnapshot; t: PropsLocale<'actve
   const quota = account.quota
   return (
     <div className={css.usage} aria-live="polite">
-      {quota.phase === 'loading' && <p>{t('loading')}</p>}
-      {quota.phase === 'unconfigured' && <p>{t('unconfigured')}</p>}
+      {account.ams && <>
+        {account.ams.gatewayReady === false && <p>{t('gatewayOffline')}</p>}
+        {account.ams.models === 0 && <p>{t('noModels')}</p>}
+        {account.ams.plan && <div className={css.detail}>
+          {t('rates', { rpm: account.ams.plan.rpm.toLocaleString(), tpm: account.ams.plan.tpm.toLocaleString() })}
+        </div>}
+        {account.ams.matched === false && <p>{t('planSync')}</p>}
+        {account.ams.unbilled && <p>{t('notYetBilled')}</p>}
+      </>}
+      {quota.phase === 'loading' && !quota.windows.length && <p>{t('loading')}</p>}
+      {quota.phase === 'unconfigured' && <p>{t(account.ams ? 'noPlan' : 'unconfigured')}</p>}
       {quota.phase === 'failed' && (
         <p role="status">
           {t('unavailable')} {quota.windows.length > 0 && t('stale')}
@@ -45,10 +54,11 @@ function Usage({ account, t }: { account: AccountSnapshot; t: PropsLocale<'actve
             <progress
               max={100}
               value={percent}
-              aria-label={`${name}: ${t('remaining')} ${window.remaining} / ${window.limit} ${t('points')}`}
+              aria-label={`${name}: ${t('remaining')} ${window.remaining} / ${window.limit} ${t(account.ams ? 'usd' : 'points')}`}
             />
             <div className={css.detail}>
-              {Math.round(remaining)} / {Math.round(limit)} {t('points')}
+              {account.ams ? <>{t('spent')} {Number(window.used).toLocaleString(undefined,{ maximumFractionDigits:6 })} / {limit} {t('usd')}</>
+                : <>{Math.round(remaining)} / {Math.round(limit)} {t('points')}</>}
               {window.resetsAt && (
                 <span>
                   {' '}
@@ -80,7 +90,7 @@ function PlatformConnection({ account, bridge, t }: {
     <div className={css.card} role="group" aria-label={t('connection')}>
       <div className={css.line}>
         <span>{t('address')}</span>
-        {!editing && <Button size="sm"
+        {!account.ams && !editing && <Button size="sm"
           onClick={() => {
             setAddress(account.baseUrl)
             setEditing(true)
@@ -165,7 +175,11 @@ export function AccountSection({ useAccount, bridge, t }: SectionProps) {
       </div>
       {account.user && (
         <div className={css.card}>
-          <span className={css.heading}>{t('usage')}</span>
+          <div className={css.line}>
+            <span className={css.heading}>{t('usage')}</span>
+            {account.ams && <Button size="sm" disabled={account.quota.phase === 'loading'}
+              onClick={() => { void bridge.refresh() }}>{t('refresh')}</Button>}
+          </div>
           <Usage account={account} t={t} />
         </div>
       )}
@@ -247,6 +261,12 @@ export function AccountMenu({ useAccount, bridge, wide, openSettings, settingsSh
           }}
         >
           {t('center')}
+        </MenuItemButton>
+      )}
+      {account.ams && account.user && (
+        <MenuItemButton icon={<IconUserOutlineMedium size={16} />}
+          onSelect={() => { close(); void bridge.show().then(() => bridge.switchAccount()) }}>
+          {t('switchAccount')}
         </MenuItemButton>
       )}
       <MenuItemButton

@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use models available to the selected Actvero account and organization through the native model picker. The platform supplies model metadata, routing and resource authorization. The adapter supports OpenAI-compatible chat responses and requires the Actvero Electron Main bridge for access.
+Choose models authorized for the current desktop account. With AMS, the Host receives member-specific model IDs, display information and declared capabilities. Electron Main checks the catalog and sends the streaming request. Cancellation closes the corresponding stream. A missing end marker reports an error without automatic replay by the adapter.
 
 ## Table of Contents
 
@@ -25,7 +25,7 @@ Use models available to the selected Actvero account and organization through th
 
 The [Actvero desktop composition](../../../actvero/README.md) mounts the plugin beside the native `llm` service. Select the platform provider in the model picker after connecting an eligible account. The platform owns endpoint and model access settings; this plugin accepts an empty configuration object and exposes no editable provider credential fields.
 
-The plugin requests `llm:catalog` and per-model `llm:<model-uuid>` resource tokens from Electron Main. Long-lived login credentials remain in Main storage. The Host uses short-lived tokens for catalog and generation requests; the renderer receives no bearer tokens. Without the Main IPC channel, the plugin registers its settings row but cannot provide a model adapter.
+By default the desktop reads branding from AMS at `platform.defaultUrl`. After enterprise sign-in, Main uses a device token to check membership, models and usage. Selecting an enterprise model sends conversation context, selected attachments, tool definitions and results to this AMS chat endpoint for routing. Automatic session titles can generate additional requests. Model IDs derive from the service, member and route. Local mode suspends enterprise calls. Personal models continue using their configured providers. Encrypted `ams-*.enc` files in the app user data directory hold credentials and the last catalog. Signing out clears local authorization and retains local conversations. On the original platform the Host uses short-lived `llm:catalog` and `llm:<model-uuid>` tokens.
 
 <a id="understand-the-implementation"></a>
 

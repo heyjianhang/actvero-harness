@@ -23,6 +23,11 @@ export const en = {
   logout: 'Sign out',
   settings: 'Settings',
   usage: 'Usage',
+  rates: '{rpm} RPM · {tpm} TPM',
+  usd: 'USD', spent: 'Spent', switchAccount:'Switch account', noPlan:'No budget assigned',
+  notYetBilled:'No usage recorded this period', planSync:'Budget update pending',
+  noModels:'No models assigned', gatewayOffline:'Enterprise gateway unavailable', noAccess:'Harness access was revoked.',
+  remoteLogout:'Signed out locally. Check your devices to confirm remote sign-out.',
   remaining: 'Remaining',
   points: 'points',
   refresh: 'Refresh',
@@ -66,6 +71,11 @@ export const en = {
 }
 export type CopyKey = keyof typeof en
 export const zh: Record<CopyKey, string> = {
+  rates: '{rpm} RPM · {tpm} TPM',
+  usd: '美元', spent:'已用', switchAccount:'切换账号', noPlan:'尚未分配预算方案',
+  notYetBilled:'本期暂无用量记录', planSync:'预算变更尚未同步',
+  noModels:'尚未分配企业模型', gatewayOffline:'企业网关暂不可用', noAccess:'当前账号已无 Harness 使用权限。',
+  remoteLogout:'已在本机退出，请到个人中心确认设备撤销状态。',
   workPurpose: '工作区用途', reviewSetup: '重新选择',
   purposeTitle: '你准备用工作区做什么？',
   purposeDescription: '可多选。以后可以在「设置 → 通用设置」调整。',
@@ -129,6 +139,8 @@ export const zh: Record<CopyKey, string> = {
   close: '关闭',
 }
 export function errorKey(code: string): CopyKey {
+  if (code === 'harness_access') return 'noAccess'
+  if (code === 'ams_logout_failed') return 'remoteLogout'
   if (code.startsWith('storage_')) return 'storage'
   if (['network_unavailable', 'identity_unavailable', 'http_429'].includes(code) || /^http_5\d\d$/.test(code)) return 'network'
   if (['device_revoked', 'account_unavailable', 'invalid_identity', 'invalid_credential', 'credential_type_mismatch'].includes(code)) return 'revoked'

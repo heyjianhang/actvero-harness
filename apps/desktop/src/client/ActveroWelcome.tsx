@@ -3,6 +3,18 @@ import type { AccountBridge, AccountSnapshot } from '@actvero/dsh-client-account
 import type { WelcomeApi } from '../welcome-api.ts'
 import './actvero-welcome.css'
 const errors: Record<string, { zh: string; en: string }> = {
+  harness_access: {
+    zh: '当前账号没有 Harness 使用权限，请联系企业管理员。',
+    en: 'This account does not have access to Harness. Contact your administrator.',
+  },
+  invalid_client: {
+    zh: '企业尚未登记此桌面客户端，请联系管理员。',
+    en: 'Your administrator needs to register this desktop client.',
+  },
+  ams_logout_failed: {
+    zh: '已清除本机登录信息，暂时无法确认服务器撤销结果。可在个人中心检查登录设备。',
+    en: 'Local sign-in was cleared. Check your devices in the account portal to confirm revocation.',
+  },
   network_unavailable: {
     zh: '暂时无法连接平台，登录状态会保留，请联网后重试。',
     en: 'Cannot reach the platform right now. Your saved sign-in is retained; retry when online.',
@@ -180,17 +192,20 @@ export function ActveroWelcome({
     ? account.brand.logoUrl : account.brand.fallbackLogoUrl !== failedFallback ? account.brand.fallbackLogoUrl : undefined
   const wordmark = account.brand.wordmarkUrl
   const avatar = account.user?.avatarUrl
+  const appearance = account.ams?.appearance
   const hasAccount = !!account.user || !!account.hasSavedSession || ['offline', 'restoring'].includes(account.phase)
   const confirmed = account.phase === 'ready' && !!account.user && !!account.organization
   const waiting = ['waiting', 'exchanging', 'restoring'].includes(account.phase)
   return (
     <>
       <div className="titlebar" aria-hidden="true" />
-      <div className="actvero-login-layout">
+      <div className="actvero-login-layout" data-layout={appearance?.layout} data-background={appearance?.background}>
         <aside className="actvero-atmosphere" aria-label={account.brand.name}>
-          <div className="atmosphere-layer" data-actvero-atmosphere aria-hidden="true">
-            <img src="assets/actvero-login-atmosphere.webp" alt="" />
-          </div>
+          {appearance?.background !== 'plain' && <div className="atmosphere-layer" key={appearance?.speed === 'still' ? 'still' : appearance?.background ?? 'flow'}
+            data-actvero-atmosphere={appearance?.background === 'image' || appearance?.speed === 'still' ? undefined : ''}
+            data-speed={appearance?.speed} aria-hidden="true">
+            <img src={appearance?.background === 'image' && appearance.image || 'assets/actvero-login-atmosphere.webp'} alt="" />
+          </div>}
           <strong className="actvero-brand">
             {wordmark && wordmark !== failedWordmark ? (
               <img className="actvero-brand-wordmark" src={wordmark} alt={account.brand.name} onError={() => setFailedWordmark(wordmark)} />
@@ -202,9 +217,9 @@ export function ActveroWelcome({
             )}
           </strong>
           <div className="actvero-tagline">
-            <p>{label('你的桌面 AI 工作空间', 'Your desktop AI workspace')}</p>
-            <h2>{label('让想法', 'Bring your ideas')}<br />{label('更进一步。', 'one step further.')}</h2>
-            <p>{label('从一个问题开始，把想法变成现实。', 'Start with a question. Make it happen.')}</p>
+            <p>{appearance?.eyebrow ?? label('你的桌面 AI 工作空间', 'Your desktop AI workspace')}</p>
+            <h2>{appearance?.headline ?? <>{label('让想法', 'Bring your ideas')}<br />{label('更进一步。', 'one step further.')}</>}</h2>
+            <p>{appearance?.subtitle ?? label('从一个问题开始，把想法变成现实。', 'Start with a question. Make it happen.')}</p>
           </div>
         </aside>
         <main className="welcome actvero-welcome" aria-labelledby="actvero-welcome-title">
@@ -221,7 +236,7 @@ export function ActveroWelcome({
                         ? label('正在完成登录', 'Completing sign in')
                         : confirmed
                           ? label('继续使用这个账号？', 'Continue with this account?')
-                          : label('欢迎回来', 'Welcome back')}
+                          : appearance?.welcome ?? label('欢迎回来', 'Welcome back')}
               </h1>
               {editing ? (
                 <form
@@ -318,7 +333,8 @@ export function ActveroWelcome({
                     <p>{label('未能恢复已保存的登录状态，可重试连接或重新登录。', 'Could not restore your saved sign-in. Retry the connection or sign in again.')}</p>
                   )}
                   {!hasAccount && !waiting && (
-                    <p>{label('登录平台账号，继续你的工作。', 'Sign in to your platform account to continue.')}</p>
+                    <p>{account.ams ? label('在浏览器中使用企业账号登录 Harness。','Use your work account to sign in to Harness in your browser.')
+                      : label('登录平台账号，继续你的工作。', 'Sign in to your platform account to continue.')}</p>
                   )}
                   {confirmed && <p>{label('确认账号后继续，或切换账号登录。', 'Confirm this account to continue, or sign in with another account.')}</p>}
                   <div className="actvero-address">
@@ -326,7 +342,7 @@ export function ActveroWelcome({
                       {account.organization && <span className="actvero-organization">{account.organization.name}</span>}
                       <span title={account.baseUrl}>{account.baseUrl}</span>
                     </div>
-                    <button
+                    {!account.ams && <button
                       type="button"
                       disabled={busy}
                       onClick={() => {
@@ -335,7 +351,7 @@ export function ActveroWelcome({
                       }}
                     >
                       {label('更改', 'Change')}
-                    </button>
+                    </button>}
                   </div>
                 </>
               )}
@@ -389,6 +405,10 @@ export function ActveroWelcome({
                       {label('取消登录', 'Cancel sign in')}
                     </button>
                   )}
+                  {account.ams && <button className="actvero-local" type="button" disabled={busy}
+                    onClick={() => { void run(() => bridge.local()) }}>
+                    {label('暂不登录，使用本地工作区', 'Continue with local workspace')}
+                  </button>}
                 </>
               ) : (
                 <>
@@ -396,11 +416,12 @@ export function ActveroWelcome({
                     className="primary"
                     type="button"
                     disabled={busy}
+                    style={appearance ? { backgroundColor:appearance.accent,color:'white' } : undefined}
                     onClick={() => {
                       void run(() => confirmed ? bridge.continueAccount() : hasAccount ? bridge.refresh() : bridge.login())
                     }}
                   >
-                    {confirmed ? label('继续使用此账号', 'Continue with this account') : hasAccount ? label('重试连接', 'Retry connection') : label('使用平台账号登录', 'Sign in')}
+                    {confirmed ? label('继续使用此账号', 'Continue with this account') : hasAccount ? label('重试连接', 'Retry connection') : account.ams ? label('企业账号登录', 'Sign in with your organization') : label('使用平台账号登录', 'Sign in')}
                   </button>
                   {(account.user || account.hasSavedSession) && <button className="secondary" type="button" disabled={busy}
                     onClick={() => { void run(() => bridge.switchAccount()) }}>

@@ -12,7 +12,7 @@
 
 `packages/actvero/capability-ui` 负责导航和共用展示，`skills`、`connectors`、`experts` 负责可执行的领域职责及原生客户端贡献。Electron Main 负责资源令牌申请、业务连接加密存储、本地包安装和 OAuth 回调。渲染器桥接仅开放固定且有边界的操作，不返回访问或刷新令牌。Host 注册原生技能视图、系统提示及按 agent 隔离的 MCP 工具。只有 `ACTVERO_DESKTOP=1` 时才加载这些模块，普通官方产品不加载。
 
-`@actvero/dsh-model-gateway` Host 插件注册 DSH 原生 `LlmAdapter` 路由 `actvero-platform`，在界面显示为“平台模型”。它使用 `llm:catalog` 令牌读取平台模型目录，为选中的模型申请 `llm:<uuid>` 令牌，并通过平台地址发送 OpenAI 兼容的流式对话请求。模型模态、上下文窗口和思考选项来自目录能力；平台授权、路由、额度和价格仍由服务端负责。
+`@actvero/dsh-model-gateway` 注册 `actvero-platform` 模型路由。AMS 模式下，Electron Main 读取授权目录，向 Host 返回按成员隔离的模型标识和能力。每次对话都由 Main 核对模型和预算方案，向 AMS 发送流式请求，结束后刷新网关用量。原平台模式继续使用 `llm:catalog` 和单模型资源令牌。
 
 平台、账号和组织切换会使运行时的所属上下文失效。不从旧应用配置中导入凭证，生产构建和运行时代码不读取相邻仓库。
 
