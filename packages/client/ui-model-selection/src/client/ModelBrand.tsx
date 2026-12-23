@@ -165,8 +165,8 @@ export function EffortSlider({
       <div className={css.track}>
         <div className={css.trackFill} style={{ width: `${(100 * value) / Math.max(1, explicit.length - 1)}%` }} />
         <div className={css.ticks}>
-          {explicit.map(level => (
-            <i key={level.key} />
+          {explicit.map((level, at) => (
+            <i key={level.key} className={at < index ? css.passed : undefined} />
           ))}
         </div>
         <input

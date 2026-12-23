@@ -37,6 +37,8 @@ export interface ModelMenuControls {
 
 /** Root-menu controls for opening plugin-owned settings panes. */
 export type ModelMenuOptions = ModelMenuControls & {
+  /** Use a compact inline control in the desktop picker when one is available. */
+  inline?: boolean
   /**
    * Open pane.key in conversation.input.model.pane with pane.title as its localized accessible name.
    * The root button's data-model-menu-pane must match pane.key for focus return.

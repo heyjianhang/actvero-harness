@@ -493,7 +493,8 @@ export function Manager({ t, market, useView, useWorkspaces, useSessions, action
         <p className={deleteData ? styles.cleanupWarning : undefined} role={deleteData ? 'alert' : undefined}>
           {t(deleteData ? 'cleanupWarning' : 'removeHelp', { name: removeTarget?.name ?? '' })}
         </p>
-        {removeTarget?.bundle?.version && view.cleanupProviders?.includes(removeTarget.id) && <Checkbox
+        {removeTarget?.bundle?.version && view.loadedProviders?.some(entry =>
+          entry.id === removeTarget.id && entry.version === removeTarget.bundle?.version) && <Checkbox
           checked={deleteData} disabled={removing} onChange={setDeleteData} label={t('cleanupLabel')} />}
       </div>
     </Modal>

@@ -304,7 +304,8 @@ function modelInfo(model: CatalogModel, provider = PROVIDER): LlmResolvedModelIn
     ...inputModalities === undefined ? {} : { inputModalities },
     ...supportsStructuredOutput === undefined ? {} : { supportsStructuredOutput },
     ...contextWindow === undefined ? {} : { context: { contextWindow } },
-    ...maxOutput === undefined ? {} : { defaultMaxTokens: maxOutput },
+    // AMS publishes the model ceiling. Asking for the whole ceiling would reserve it against TPM on every turn.
+    ...maxOutput === undefined || model.resource === 'ams' ? {} : { defaultMaxTokens: maxOutput },
     ...modelReasoning === undefined ? {} : { reasoning: modelReasoning },
   }
 }
@@ -345,7 +346,7 @@ class PlatformAdapter extends LlmAdapter {
     signal?.throwIfAborted()
     const generation = this.catalogGeneration
     const row = (await this.catalog()).find(candidate => candidate.id === model)
-    if (generation !== this.catalogGeneration) throw new LlmError('平台账号已变更，请重试', 'AUTH')
+    if (generation !== this.catalogGeneration) throw new LlmError('平台账号已变更，请重新选择模型。', 'MODEL_UNAVAILABLE')
     if (!row) throw new LlmError(`平台模型 ${model} 不存在或无权访问`, 'MODEL_UNAVAILABLE')
     const operation = chatOperation(row)
     this.resources.set(row.id, { resource: row.resource, streaming: streamingCapability(operation) })

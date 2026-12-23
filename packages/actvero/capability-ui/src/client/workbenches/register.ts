@@ -9,7 +9,7 @@ import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { WorkbenchDisplayRequest, WorkbenchDisplayState, WorkbenchId, WorkbenchDocument, WorkbenchInstanceId } from '../../types.ts'
+import type { WorkbenchDisplayRequest, WorkbenchDisplayState, WorkbenchId, WorkbenchDocument, WorkbenchInstanceId, WorkbenchRuntimeEntry } from '../../types.ts'
 import type { WorkbenchClientContext, WorkbenchNavigation, WorkbenchObjectLocation } from '../../contracts.ts'
 import type { WorkbenchObjectId } from '../../workbench-reference.ts'
 import { resolveWorkbenchProtocol } from '../../workbench-protocol.ts'
@@ -85,7 +85,7 @@ function readSelection(): string | null {
 export interface WorkbenchView extends WorkbenchManagement {
   location: WorkbenchObjectLocation | null
   platform: { phase: 'login' | 'loading' | 'ready' | 'failed'; catalog?: PublishedWorkbenchCatalog | undefined }
-  cleanupProviders?: readonly string[]
+  loadedProviders?: readonly WorkbenchRuntimeEntry[]
   catalogSource: 'local' | 'platform'
   checkingPublished: string | null
   restarting: boolean
@@ -195,7 +195,7 @@ export async function registerWorkbenches(ctx: Context): Promise<void> {
     return sessions.ids.some(key => sessions.byId[key]?.running && sessions.byId[key]?.projectionValues?.actveroWorkbench?.id === id)
       ? 'activeConversation' : null
   })
-  let view: WorkbenchView = { ...management.initial, cleanupProviders: providers.value.map(entry => entry.id),
+  let view: WorkbenchView = { ...management.initial, loadedProviders: providers.value,
     entries: examples, remembered: [], opened: readSelection(),
     catalogSource: 'local', platform: { phase: 'login' }, checkingPublished: null, restarting: false, canRestart, accessEpoch: 0, accessError: null,
     instance: null, location: null, preparing: false, openError: null, chat: null, chatCollapsed: true,
@@ -885,11 +885,16 @@ export async function registerWorkbenches(ctx: Context): Promise<void> {
   }
 
   ctx.effect(() => {
+    let generation = 0
     const refresh = () => {
+      const current = ++generation
       void management.refresh()
       void ctx.remote.actveroWorkbench.list().then((result) => {
-        if (ctx.fiber.uid !== null) update({ cleanupProviders: result.ok ? result.value.map(entry => entry.id) : [] })
-      }).catch((error: unknown) => { update({ cleanupProviders: [] }); ctx.logger.warn('Unable to inspect loaded providers: %s', error) })
+        if (ctx.fiber.uid !== null && current === generation) update({ loadedProviders: result.ok ? result.value : [] })
+      }).catch((error: unknown) => {
+        if (ctx.fiber.uid !== null && current === generation) update({ loadedProviders: [] })
+        ctx.logger.warn('Unable to inspect loaded providers: %s', error)
+      })
     }
     const disposers = [ctx.remote.$on('plugin-manager/changed', refresh), ctx.on('connection/reset', refresh)]
     if (bridge) {

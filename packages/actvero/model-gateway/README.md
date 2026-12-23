@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Choose models authorized for the current desktop account. With AMS, the Host receives member-specific model IDs, display information and declared capabilities. Electron Main checks the catalog and sends the streaming request. Cancellation closes the corresponding stream. A missing end marker reports an error without automatic replay by the adapter.
+Choose models authorized for the current desktop account. With AMS, the Host receives member-specific model IDs, display information and declared capabilities. Electron Main checks the catalog and sends the streaming request. AMS output limits bound explicit requests. Ordinary turns leave the output size to the provider. Missing budgets and per-minute token or request limits have separate errors. Cancellation closes the corresponding stream. A missing end marker reports an error without automatic replay by the adapter.
 
 ## Table of Contents
 
@@ -25,7 +25,7 @@ Choose models authorized for the current desktop account. With AMS, the Host rec
 
 The [Actvero desktop composition](../../../actvero/README.md) mounts the plugin beside the native `llm` service. Select the platform provider in the model picker after connecting an eligible account. The platform owns endpoint and model access settings; this plugin accepts an empty configuration object and exposes no editable provider credential fields.
 
-By default the desktop reads branding from AMS at `platform.defaultUrl`. After enterprise sign-in, Main uses a device token to check membership, models and usage. Selecting an enterprise model sends conversation context, selected attachments, tool definitions and results to this AMS chat endpoint for routing. Automatic session titles can generate additional requests. Model IDs derive from the service, member and route. Local mode suspends enterprise calls. Personal models continue using their configured providers. Encrypted `ams-*.enc` files in the app user data directory hold credentials and the last catalog. Signing out clears local authorization and retains local conversations. On the original platform the Host uses short-lived `llm:catalog` and `llm:<model-uuid>` tokens.
+By default the desktop reads branding from AMS at `platform.defaultUrl`. After enterprise sign-in, Main uses a device token to check membership, models and usage. Selecting an enterprise model sends conversation context, selected attachments, tool definitions and results to this AMS chat endpoint for routing. Automatic session titles can generate an additional request with an output limit of 256 tokens. If the cached directory lacks a budget plan, the desktop refreshes it before sending the chat request. Model IDs derive from the service, member and route. Local mode suspends enterprise calls. Personal models continue using their configured providers. Encrypted `ams-*.enc` files in the app user data directory hold credentials and the last catalog. Signing out clears local authorization and retains local conversations. On the original platform the Host uses short-lived `llm:catalog` and `llm:<model-uuid>` tokens.
 
 <a id="understand-the-implementation"></a>
 

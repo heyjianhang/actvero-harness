@@ -14,6 +14,15 @@
 
 # ── surface-specific values the base deliberately omits ─────────────────────
 
+# The desktop title runs alongside the first reply and shares its TPM allowance.
+- id: session-title-llm
+  config:
+    targetWords: 5
+    targetCjkCharacters: 10
+    maxInputBytes: 4096
+    maxOutputTokens: !!js "process.env.ACTVERO_DESKTOP === '1' ? 256 : 4096"
+    timeoutMs: 60000
+
 - id: system-prompt
   config:
     harnessIdentity: !!js "process.env.ACTVERO_DESKTOP === '1' ? process.env.ACTVERO_ASSISTANT_IDENTITY : undefined"

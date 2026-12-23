@@ -481,11 +481,18 @@ export class AmsAccount {
         user: z.never().optional(),
       })
       .parse(JSON.parse(body))
+    // A newly assigned plan may not yet be in the periodic directory snapshot. No chat has been sent.
+    if (this.state.phase === 'ready' && !this.session?.catalog.plan) await this.refresh()
+    signal.throwIfAborted()
+    cancel.throwIfAborted()
     const catalog = this.session?.catalog
     const model = catalog?.resources.find(row => this.modelId(row.source) === request.model)
     if (!model || this.state.phase !== 'ready') throw new AccountError('harness_model')
     if (!catalog?.plan) throw new AccountError('harness_plan')
     if (!catalog.gateway_ready) throw new AccountError('harness_gateway')
+    const ceiling = model.capabilities?.max_output_tokens
+    if (ceiling && typeof request.max_completion_tokens === 'number' && request.max_completion_tokens > ceiling)
+      throw new AccountError('http_422')
     const input = JSON.stringify({ ...request, model: model.source })
     if (Buffer.byteLength(input) > 6 * 1024 * 1024) throw new AccountError('harness_size')
     try {

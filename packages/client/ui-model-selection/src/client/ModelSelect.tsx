@@ -37,7 +37,7 @@ import type { ModelSelection } from '@deepseek-ai/dsh-api-remotes/client'
 import type { ModelReasoningEffort } from '@deepseek-ai/dsh-api-settings-controller/types'
 import {
   IconCheckOutlineRegular, IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconCloseFillRegular,
-  IconDataOutlineRegular, IconWarningOutlineRegular, Input, StateDot, Tag, Toast,
+  IconDataOutlineRegular, IconWarningOutlineRegular, Input, StateDot, Tag, Toast, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsLocale, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 // Type-only: the `useMobile` standard prop merge.
@@ -97,6 +97,7 @@ export function ModelSelect(
   const [open, setOpen] = useState(false)
   const [pane, setPane] = useState<Pane>(ROOT_PANE)
   const [query, setQuery] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
   const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null)
   const [selectionFocus, setSelectionFocus] = useState(false)
   // The in-menu error strip serves catalog loads (its Retry re-runs the
@@ -150,11 +151,18 @@ export function ModelSelect(
     }
     return Array.from(unique.values())
   }, [choices, desktop, t])
-  const filter = marks.some(mark => mark.label === brand) ? brand : ''
+  const searching = desktop && (searchOpen || query !== '')
+  const filter = !searching && marks.some(mark => mark.label === brand) ? brand : ''
   const showSearch = desktop || choices.length > 4
   const groupIndexes = useMemo(() => groups.map(group => ({
-    group, index: new TextSearchIndex(group.models, model => ({ fuzzy: [model.name, model.id], substring: [model.description] })),
-  })), [groups])
+    group, index: new TextSearchIndex(group.models, model => ({
+      fuzzy: [model.name, model.id],
+      substring: desktop
+        ? [model.description, modelBrand(model.name + ' ' + model.id, group.name, t).label,
+          t(group.id === 'actvero-platform' ? 'picker.enterprise' : 'picker.personal')]
+        : [model.description],
+    })),
+  })), [groups, desktop, t])
   const filteredGroups = useMemo(() => groupIndexes.map(({ group, index }) => ({
     ...group, models: index.search(showSearch ? query : '').filter(model =>
       !filter || modelBrand(model.name + ' ' + model.id, group.name, t).label === filter),
@@ -282,8 +290,9 @@ export function ModelSelect(
     setHighlightedIndex(0)
   }, [])
   const updateQuery = useCallback((event: ChangeEvent<HTMLInputElement>): void => {
+    if (desktop) setSearchOpen(true)
     changeQuery(event.target.value)
-  }, [changeQuery])
+  }, [changeQuery, desktop])
   const dismissToast = useCallback((): void => { setToast(null) }, [])
 
   const close = useCallback((restoreFocus = false): void => {
@@ -336,6 +345,10 @@ export function ModelSelect(
   }, [state.current, effectiveEffort, closeAfterSelection, submit])
 
   const dismissEffort = useCallback(() => setEffortTop(null), [])
+  const openSearch = useCallback(() => {
+    setSearchOpen(true)
+    dismissEffort()
+  }, [dismissEffort])
   const returnToEffort = useCallback(() => {
     setEffortTop(null)
     effortButton.current?.focus()
@@ -349,6 +362,7 @@ export function ModelSelect(
     setQuery('')
     setHighlightedIndex(null)
     setBrand('')
+    setSearchOpen(false)
     setEffortTop(null)
     if (desktop || currentChoice === undefined) paneFocus.current = 'drill'
     setPane(desktop || currentChoice === undefined ? MODEL_PANE : ROOT_PANE)
@@ -394,9 +408,39 @@ export function ModelSelect(
     items[next]?.focus()
   }
 
+  const finishSearch = (nextBrand: string): void => {
+    setSearchOpen(false)
+    setQuery('')
+    setBrand(nextBrand)
+    setEffortTop(null)
+    setHighlightedIndex(null)
+    searchRef.current?.focus()
+  }
+
   const onRootKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.nativeEvent.isComposing) return
-    if (desktop && pane.kind === 'model' && event.key === 'ArrowRight' && !query && effortButton.current) {
+    if (open && desktop && pane.kind === 'model') {
+      if (event.key === 'Escape' && searching) {
+        event.preventDefault()
+        finishSearch(brand)
+        return
+      }
+      if (event.key === 'Tab' && !event.shiftKey && event.target === searchRef.current && !searching) {
+        const toggle = menuRef.current?.querySelector<HTMLButtonElement>('button[role="switch"]:not([disabled])')
+        if (toggle) {
+          event.preventDefault()
+          toggle.focus()
+          return
+        }
+      }
+      if (event.target instanceof HTMLElement && event.target.getAttribute('role') === 'switch' && event.key === 'Tab') {
+        event.preventDefault()
+        if (event.shiftKey) searchRef.current?.focus()
+        else close(true)
+        return
+      }
+    }
+    if (desktop && pane.kind === 'model' && event.key === 'ArrowRight' && !searching && effortButton.current) {
       event.preventDefault()
       effortButton.current.click()
       return
@@ -474,6 +518,11 @@ export function ModelSelect(
   }
 
   const onBlur = (event: FocusEvent<HTMLDivElement>): void => {
+    // A switch temporarily disables itself while saving. Keep keyboard focus inside the picker.
+    if (desktop && event.relatedTarget === null && event.target.matches('button[role="switch"]:disabled')) {
+      searchRef.current?.focus({ preventScroll: true })
+      return
+    }
     // Clicking explanation text can clear focus without leaving its page.
     if (pane.kind === 'detail' && event.relatedTarget === null) return
     if (rootRef.current?.contains(event.relatedTarget) === true
@@ -494,14 +543,15 @@ export function ModelSelect(
     ? t('trigger.loading')
     : currentChoice?.model.name
       ?? t('trigger.fallback')
-  const triggerLabel = effortLabel === undefined ? modelLabel : `${modelLabel} · ${effortLabel}`
+  const triggerEffort = desktop && compactEffort ? compactEffort : effortLabel
+  const triggerLabel = triggerEffort === undefined ? modelLabel : `${modelLabel} · ${triggerEffort}`
   const triggerAria = waiting
     ? t('trigger.loading')
     : currentChoice === undefined
       ? t('trigger.selectAria')
-      : effortLabel === undefined
+      : triggerEffort === undefined
         ? t('trigger.aria', { model: modelLabel })
-        : t('trigger.ariaEffort', { model: modelLabel, effort: effortLabel })
+        : t('trigger.ariaEffort', { model: modelLabel, effort: triggerEffort })
   const renderModelLabel = (
     provider: ModelLabelOwner['provider'], model: ModelLabelOwner['model'],
     placement: ModelLabelOwner['placement'], selected: boolean,
@@ -551,7 +601,7 @@ export function ModelSelect(
       <button
         ref={triggerRef}
         type="button"
-        className={css.trigger}
+        className={clsx(css.trigger, desktop && css.desktopTrigger)}
         style={anchorStyle}
         aria-label={triggerAria}
         aria-haspopup="menu"
@@ -571,10 +621,13 @@ export function ModelSelect(
         }}
       >
         <IconDataOutlineRegular className={css.triggerIcon} size={16} />
+        {desktop && currentChoice && <span className={css.triggerOwner}>
+          {t(currentChoice.group.id === 'actvero-platform' ? 'picker.orgShort' : 'picker.personalShort')}
+        </span>}
         <span className={css.triggerLabel}>
           {currentChoice === undefined ? modelLabel : renderModelLabel(currentChoice.group.provider, currentChoice.model, 'trigger', true)}
         </span>
-        {!desktop && effortLabel !== undefined && <span className={css.triggerEffort}>{effortLabel}</span>}
+        {triggerEffort !== undefined && <span className={css.triggerEffort}>{triggerEffort}</span>}
         {busy
           ? <StateDot state="ongoing" />
           : <IconChevronDownOutlineRegular className={clsx(css.chevron, open && css.chevronOpen)} />}
@@ -622,15 +675,18 @@ export function ModelSelect(
                 {[undefined,...marks].map((mark) => {
                   const name = mark?.label ?? ''
                   const label = name || t('picker.all')
-                  return <button type="button" key={name} aria-label={label} title={label} aria-pressed={filter === name}
-                    onClick={() => { setBrand(name);setEffortTop(null);changeQuery('');searchRef.current?.focus() }}>
-                    <ModelMark {...(mark ? { mark } : {})}/>
-                  </button>
+                  return <Tooltip key={name} label={label} side="right" portal>
+                    <button type="button" aria-label={label} aria-pressed={filter === name}
+                      onClick={() => { finishSearch(name) }}>
+                      <ModelMark {...(mark ? { mark } : {})}/>
+                    </button>
+                  </Tooltip>
                 })}
               </div>}
-              {showSearch && <div className={css.searchRow}>
-                {desktop && <span className={css.pickerTitle}>{t('menu.model')}</span>}
+              {showSearch && <div className={clsx(css.searchRow, searching && css.searchExpanded)}>
+                {desktop && !searching && <span className={css.pickerTitle}>{t('menu.model')}</span>}
                 <Input
+                  id={`${id}-search`}
                   ref={searchRef}
                   className={clsx(css.search, query !== '' && css.searchWithQuery)}
                   type="text"
@@ -638,15 +694,16 @@ export function ModelSelect(
                   aria-label={t('search.placeholder')}
                   aria-controls={`${id}-models`}
                   aria-activedescendant={activeModelIndex < 0 ? undefined : `${id}-model-${activeModelIndex}`}
-                  placeholder={desktop ? t('picker.search') : t('search.placeholder')}
+                  placeholder={desktop && !searching ? t('picker.search') : t('search.placeholder')}
+                  onClick={desktop ? openSearch : undefined}
                   onFocus={dismissEffort}
                   value={query}
                   readOnly={busy}
                   onChange={updateQuery}
                 />
-                {desktop && !query && <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                {desktop && !query && <label className={css.searchIcon} htmlFor={`${id}-search`}><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
                   <circle cx="6.75" cy="6.75" r="5"/><path d="m10.5 10.5 4 4"/>
-                </svg>}
+                </svg></label>}
                 {query !== '' && (
                   <button
                     type="button"
@@ -654,8 +711,11 @@ export function ModelSelect(
                     aria-label={t('search.clear')}
                     disabled={busy}
                     onClick={() => {
-                      changeQuery('')
-                      searchRef.current?.focus()
+                      if (desktop) finishSearch(brand)
+                      else {
+                        changeQuery('')
+                        searchRef.current?.focus()
+                      }
                     }}
                   >
                     <IconCloseFillRegular />
@@ -698,6 +758,7 @@ export function ModelSelect(
                         const index = modelIndex++
                         const selected = state.current?.provider === group.id && state.current.model === model.id
                         const adjustable = desktop && selected && !!compactEffort
+                        const mark = desktop ? modelBrand(model.name + ' ' + model.id, group.name, t) : undefined
                         return (
                           <div key={model.id} className={desktop ? css.modelRow : css.rowContents}>
                             <button
@@ -722,9 +783,10 @@ export function ModelSelect(
                               disabled={busy}
                               onClick={() => { choose({ provider: group.id, model: model.id }) }}
                             >
-                              {desktop && <ModelMark mark={modelBrand(model.name + ' ' + model.id, group.name, t)}/>}
-                              <span className={css.optionCopy}>
+                              {mark && <ModelMark mark={mark}/>}
+                              <span className={clsx(css.optionCopy, searching && css.resultCopy)}>
                                 <span className={css.modelName}>{renderModelLabel(group.provider, model, 'option', selected)}</span>
+                                {searching && mark && <span className={css.resultBrand} aria-hidden="true">{mark.label}</span>}
                               </span>
                               <span className={css.check}>
                                 {pending?.provider === group.id && pending.model === model.id
@@ -751,12 +813,14 @@ export function ModelSelect(
                   )
                 })}
               </div>
-              {desktop && renderSlot('conversation.input.model.options', { ...controls, openPane: (pane) => { drill({ kind: 'detail', pane }) } })}
               {desktop && effortTop !== null && compactEffort && <EffortSlider levels={effortChoices} t={t} top={effortTop}
                 current={effectiveEffort} choose={chooseEffort} close={returnToEffort}/>}
               {state.status === 'ready' && filteredGroups.length === 0 && (
                 <div className={css.empty} role="status">{t(choices.length === 0 ? 'empty.models' : 'search.empty')}</div>
               )}
+              {desktop && <div className={css.desktopOptions}>
+                {renderSlot('conversation.input.model.options', { ...controls, inline: true, openPane: (pane) => { drill({ kind: 'detail', pane }) } })}
+              </div>}
             </>
           )}
 

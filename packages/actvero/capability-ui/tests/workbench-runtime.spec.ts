@@ -765,6 +765,25 @@ describe('workbench runtime', () => {
     expect(runtime.read(document).revision).toBe(1)
   })
 
+  it('lets a conversation resume after explicitly unlinking an unloaded workbench', async () => {
+    const { ctx, runtime, loop, prepare } = await harness()
+    const agent = await loop.create(SessionId('orphan'))
+    const id = 'test:orphan' as WorkbenchId
+    const unload = runtime.register({ ...checklistProvider, id })
+    const document = await runtime.open(id)
+    await runtime.bind({ ...document, sessionId: agent.id })
+    await unload()
+    await expect(prepare(agent)).rejects.toMatchObject({ code: 'workbench/unavailable' })
+    expect(runtime.selection(agent)?.id).toBe(id)
+    await runtime.detach({ sessionId: agent.id })
+    await prepare(agent)
+    expect(runtime.selection(agent)).toBeNull()
+    expect(ctx.tools.get('workbench_action', agent)).toBeUndefined()
+    expect(renderPrompt(await ctx.systemPrompt.assemble({ scope: agent }))).not.toContain('Workbench:')
+    runtime.register({ ...checklistProvider, id })
+    expect(runtime.read(document)).toEqual(document)
+  })
+
   it('does not commit a failed expert preparation and rejects unavailable selected versions', async () => {
     const { ctx, runtime, loop, prepare } = await harness()
     const agent = await loop.create(SessionId('existing'))

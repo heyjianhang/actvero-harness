@@ -55,17 +55,19 @@ export function registerAgentTeamUi(ctx: ClientContext): void {
           disableTeam: sessionId => selectTeamMode(sessionId, false),
         }),
       }, TeamDisableConfirmation)
+      const injectMode = (sessionId: SessionId): TeamModePaneInjected => ({
+        selectTeamMode: enabled => selectTeamMode(sessionId, enabled),
+        requestDisableConfirmation: () => { disableRequest.set({ sessionId }) },
+      })
       yield scope.slots.inject('conversation.input.model.options', () => scope.slots.register({
         name: 'conversation.input.model.options',
         id: 'agent-team',
         locale: NS,
+        inject: injectMode,
       }, TeamModeToggle))
       yield scope.slots.inject('conversation.input.model.pane', () => scope.slots.register({
         name: 'conversation.input.model.pane', key: 'agent-team', locale: NS,
-        inject: (sessionId): TeamModePaneInjected => ({
-          selectTeamMode: enabled => selectTeamMode(sessionId, enabled),
-          requestDisableConfirmation: () => { disableRequest.set({ sessionId }) },
-        }),
+        inject: injectMode,
       }, TeamModePane))
     })
   })

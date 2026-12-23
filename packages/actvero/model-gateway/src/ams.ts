@@ -5,7 +5,7 @@ function record(value: unknown): Record<string, unknown> | undefined {
   if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>
 }
 
-const supported = new Set(['none', 'minimal', 'low', 'medium', 'high', 'xhigh'])
+const supported = new Set(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
 
 /**
  * Convert the Main projection into chat operations, preserving the order selected by AMS.
@@ -50,15 +50,19 @@ function problem(code: string) {
     case 'invalid_grant':
     case 'http_401':
     case 'harness_access':
-      return new LlmError('企业授权已失效，请重新登录或联系管理员。', 'AUTH')
+      return new LlmError('企业登录已失效，请重新登录或联系管理员。', 'MODEL_UNAVAILABLE')
     case 'harness_model':
     case 'http_403':
       return new LlmError('当前账号没有该模型的使用权限，请重新选择。', 'MODEL_UNAVAILABLE')
     case 'harness_plan':
-      return new LlmError('当前账号尚未分配预算方案，请联系管理员。', 'AUTH')
+      return new LlmError('当前账号尚未分配预算方案，请联系管理员。', 'MODEL_UNAVAILABLE')
+    case 'harness_tpm':
+      return new LlmError('超过每分钟 Token 限额（TPM）。请稍后重试，或缩短上下文。', 'PROVIDER_ERROR')
+    case 'harness_rpm':
+      return new LlmError('超过每分钟请求限额（RPM），请稍后重试。', 'PROVIDER_ERROR')
     case 'harness_limit':
     case 'http_429':
-      return new LlmError('已达到企业预算或调用限额，请查看账号用量。', 'PROVIDER_ERROR')
+      return new LlmError('企业网关限制了本次请求，请检查剩余预算、TPM 和 RPM。', 'PROVIDER_ERROR')
     case 'harness_size':
     case 'http_413':
       return new LlmError('请求超过 6 MB，请减少附件或缩短对话。', 'UNSUPPORTED_CONTENT')

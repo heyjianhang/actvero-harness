@@ -34,12 +34,13 @@ it.skipIf(webSnapshotMode() === 'record')('records a failed workbench preparatio
     const runtime = ctx.actveroWorkbenchRuntime
     const id = 'test:lifecycle' as WorkbenchId
     let offline = false
-    ctx.effect(() => runtime.register({
+    const load = () => ctx.effect(() => runtime.register({
       id, name: '生命周期验收', version: '1.0.0', ai: true,
       protocol: { schemaVersion: 1, hostApi: '^1.0.0' },
       storage: { initial: () => '{"items":[]}', reduce: json => json, actionHelp: '只读取验收数据。' },
       prepare: async () => { if (offline) throw new Error('Workbench dependency offline') },
     }))
+    const unload = load()
     const { sessionId } = await ctx.sessionController.create({ cwd: scaffold.workspaceCwd })
     const agent = ctx.agents.get(sessionId)!
     const document = await runtime.open(id)
@@ -62,9 +63,12 @@ it.skipIf(webSnapshotMode() === 'record')('records a failed workbench preparatio
     offline = false
     await runtime.bind({ ...document, sessionId })
     expect(ctx.tools.get('workbench_read', agent)).toBeDefined()
+    await unload()
+    expect(ctx.sessionProjections.stateOf(agent.session, 'actveroWorkbench')).toEqual(binding.selection)
     await runtime.detach({ sessionId })
     expect(ctx.tools.get('workbench_read', agent)).toBeUndefined()
     expect(ctx.sessionProjections.stateOf(agent.session, 'actveroWorkbench')).toBeNull()
+    load()
     expect(runtime.read(document)).toEqual(document)
     await ctx.sessions.flush(agent.session)
     expect(await readPersistedEvents(scaffold, sessionId)).toEqual(agent.session.snapshotEvents())

@@ -422,7 +422,8 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
                 if (scenario === 'ams' && message.action === 'resource-token') {
                   const models = ['DeepSeek V4 Pro','DeepSeek V4 Flash','Claude Sonnet','Gemini Flash','Qwen Plus'].map((name,i) => ({
                     name,id:'ams-'+String(i).repeat(64),default:i === 0,
-                    capabilities:i === 0 ? { reasoning_effort_levels:['low','medium','high'] } : {},
+                    capabilities:i === 0 ? { max_output_tokens:393216,reasoning_effort_levels:['low','medium','high'] }
+                      : i === 4 ? { max_output_tokens:131072,reasoning_effort_levels:['none','low','medium','xhigh'] } : {},
                   }))
                   host?.sendCapabilityMessage({ type:'actvero:llm:result',id:message.id,value:{ kind:'ams',models } })
                   return
@@ -520,11 +521,29 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
               await qwen.click()
               expect(await row.count()).toBe(0)
               await popup.getByRole('menuitemradio',{ name:'Qwen Plus' }).waitFor()
-              await popup.getByRole('button',{ name:'全部模型' }).click()
-              await popup.getByRole('searchbox').fill('Pro')
+              const search = popup.getByRole('searchbox')
+              await search.click()
+              expect(await search.getAttribute('placeholder')).toBe('搜索模型…')
+              await row.getByText('DeepSeek', { exact: true }).waitFor()
+              await page.screenshot({ animations:'disabled',path:join(repository,'.artifacts','ams-search-'+theme+'.png') })
+              await search.fill('Pro')
               await row.waitFor()
-              await popup.getByRole('searchbox').fill('')
+              await search.press('Escape')
+              expect(await row.count()).toBe(0)
+              await popup.getByRole('button',{ name:'全部模型' }).click()
+              const team = popup.getByRole('switch', { name: '智能体团队' })
+              if (theme === 'light') {
+                await search.press('Tab')
+                expect(await team.evaluate(node => node === document.activeElement)).toBe(true)
+                await team.press('Space')
+                await expect.poll(() => team.getAttribute('aria-checked')).toBe('true')
+              } else {
+                expect(await team.getAttribute('aria-checked')).toBe('true')
+                await team.click()
+                await expect.poll(() => team.getAttribute('aria-checked')).toBe('false')
+              }
               await row.hover()
+              await page.screenshot({ animations:'disabled',path:join(repository,'.artifacts','ams-menu-'+theme+'.png') })
               await popup.getByRole('button',{ name:/^推理强度/ }).click()
               const slider = popup.getByRole('slider')
               await slider.waitFor()
@@ -532,7 +551,7 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
               if (theme === 'light') {
                 await slider.press('End')
                 await popup.waitFor({ state:'hidden' })
-                await page.getByRole('button',{ name:/选择模型.*DeepSeek V4 Pro.*High/ }).waitFor()
+                await page.getByRole('button',{ name:/选择模型.*DeepSeek V4 Pro.*高/ }).waitFor()
               } else {
                 await slider.press('Escape')
                 await slider.waitFor({ state:'hidden' })
@@ -549,6 +568,8 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             expect(turn).toMatchObject({ stream:true,model:'ams-'+'0'.repeat(64),reasoning_effort:'high',
               stream_options:{ include_usage:true } })
             expect(JSON.stringify(turn)).toContain('Hello AMS')
+            expect(turn).not.toHaveProperty('max_completion_tokens')
+            await expect.poll(() => submitted.some(body => !body.tools && body.max_completion_tokens === 256)).toBe(true)
             expect(errors).toEqual([])
             return
           }

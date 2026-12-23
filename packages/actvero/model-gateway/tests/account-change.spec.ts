@@ -58,10 +58,14 @@ it('keeps AMS model capabilities explicit and rejects an interrupted stream with
       if (action === 'resource-token') {
         process.emit('message', { type:'actvero:llm:result',id, value:{ kind:'ams',models:[
           { id:model,name:'DeepSeek V4 Pro' }, { id:'ams-'+'b'.repeat(64),name:'Analysis',
-            capabilities:{ reasoning_effort_levels:['low','high'],max_input_tokens:8192 } },
+            capabilities:{ reasoning_effort_levels:['low','high','max'],max_input_tokens:8192,max_output_tokens:393216,vision:true } },
         ] } }, undefined)
       } else if (action === 'chat') {
         chats++
+        if (chats > 1) {
+          process.emit('message', { type:'actvero:llm:result',id,error:chats === 2 ? 'harness_plan' : 'harness_tpm' }, undefined)
+          return true
+        }
         process.emit('message', { type:'actvero:llm:chunk',id,
           chunk:'data: {"choices":[{"delta":{"content":"partial"}}]}\n\n' }, undefined)
         process.emit('message', { type:'actvero:llm:result',id,value:null }, undefined)
@@ -73,7 +77,9 @@ it('keeps AMS model capabilities explicit and rejects an interrupted stream with
   const basic = await ctx.llm.resolveModelInfo(provider, model)
   const analysis = await ctx.llm.resolveModelInfo(provider, 'ams-' + 'b'.repeat(64))
   expect(basic.reasoning).toBeUndefined()
-  expect(analysis).toMatchObject({ context:{ contextWindow:8192 },reasoning:{ efforts:[{ id:'low' },{ id:'high' }] } })
+  expect(analysis).toMatchObject({ context:{ contextWindow:8192 },reasoning:{ efforts:[{ id:'low' },{ id:'high' },{ id:'max' }] } })
+  expect(analysis.inputModalities).toContain('image')
+  expect(analysis.defaultMaxTokens).toBeUndefined()
   const stream = ctx.llm.stream({ provider,model,messages:[] })
   const chunks = []
   for await (const chunk of stream) chunks.push(chunk)
@@ -81,4 +87,12 @@ it('keeps AMS model capabilities explicit and rejects an interrupted stream with
     type: 'finish', reason: { kind: 'error', failure: { code: 'INVALID_RESPONSE', message: expect.stringContaining('响应不完整') } },
   })
   expect(chats).toBe(1)
+  for (const [code, hint] of [['MODEL_UNAVAILABLE', '预算方案'], ['PROVIDER_ERROR', 'TPM']] as const) {
+    const failed = []
+    for await (const chunk of ctx.llm.stream({ provider,model,messages:[] })) failed.push(chunk)
+    expect(failed.at(-1)).toMatchObject({
+      type:'finish',reason:{ kind:'error',failure:{ code,message:expect.stringContaining(hint) } },
+    })
+  }
+  expect(chats).toBe(3)
 })

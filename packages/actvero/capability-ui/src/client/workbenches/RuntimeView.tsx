@@ -1,6 +1,6 @@
 /** Full business view and conversation-owned floating workbench preview. */
 import type { UiWorkspace } from '@deepseek-ai/dsh-client-ui-workspace/client'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, Menu, Tooltip, IconCloseOutlineRegular, IconFullscreenOutlineRegular, IconNewChatOutlineRegular,
   IconChevronDownOutlineRegular, IconSparkleRegular, IconLoadingOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { FactoryComponentPropsOf, PropsLocale, PropsRenderFactories, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -160,18 +160,27 @@ export interface ConversationWorkbenchActions {
   preview(instanceId: WorkbenchInstanceId, visible: boolean): void
 }
 
+function useDetach(action: ConversationWorkbenchActions) {
+  const [pending, setPending] = useState(false)
+  const detach = useCallback(() => {
+    setPending(true)
+    void action.detach().catch(() => action.failed()).finally(() => setPending(false))
+  }, [action])
+  return { pending, detach }
+}
+
 /** Selected workbench badge follows the composer expert badge's compact and removal behavior. */
 export function WorkbenchBadge({ t, useProjection, useView, sessionId, action }: PropsRuntime<'conversation.input.left'> & Locale & WorkbenchViewHooks
   & { action: ConversationWorkbenchActions }) {
   const selection = useProjection('actveroWorkbench')
-  const [pending, setPending] = useState(false)
+  const { pending, detach } = useDetach(action)
   const icon = useView(value => selection ? workbenchIconUrl(value, selection.id) : undefined)
   if (!selection) return null
   const mark = <WorkbenchArtwork id={selection.id} url={icon} />
   return <span className={styles.badge} data-workbench-badge="">
     <Tooltip label={t('detachWorkbench')} disabled={pending}><button type="button" className={styles.badgeRemove}
       disabled={pending} aria-label={t('detachWorkbench')}
-      onClick={() => { setPending(true); void action.detach().catch(() => { action.failed() }).finally(() => { setPending(false) }) }}>
+      onClick={detach}>
       <span className={styles.mark} aria-hidden="true">{mark}</span>
       <span className={styles.cross} aria-hidden="true"><IconCloseOutlineRegular /></span>
     </button></Tooltip>
@@ -192,7 +201,10 @@ export function WorkbenchUtilities({ t, useProjection, useView, sessionId, actio
   const epoch = useView(value => value.accessEpoch)
   const [authorized, setAuthorized] = useState<{ id: string; epoch: number }>()
   const [checking, setChecking] = useState(false)
-  const selectedId = selection?.id
+  const { pending: detaching, detach } = useDetach(action)
+  const missing = useView(value => !!selection && value.loadedProviders !== undefined &&
+    !value.loadedProviders.some(entry => entry.id === selection.id && entry.version === selection.version && entry.aiEnabled))
+  const selectedId = missing ? undefined : selection?.id
   useEffect(() => {
     let live = true
     setAuthorized(undefined)
@@ -208,6 +220,13 @@ export function WorkbenchUtilities({ t, useProjection, useView, sessionId, actio
   const icon = useView(value => selection ? workbenchIconUrl(value, selection.id) : undefined)
   const trigger = useRef<HTMLButtonElement>(null)
   if (!selection) return null
+  if (missing) {
+    return <div className={styles.utilities} data-workbench-unavailable="">
+      <Tooltip label={t('detachHelp', { name: selection.name })} side="bottom" disabled={detaching}>
+        <Button size="sm" disabled={detaching} onClick={detach}>{t('detachUnavailable')}</Button>
+      </Tooltip>
+    </div>
+  }
   const collapse = () => { action.preview(selection.instanceId, false); trigger.current?.focus() }
   return <div className={styles.utilities} data-workbench-conversation={selection.id}
     data-workbench-instance={selection.instanceId} data-workbench-session={sessionId}>

@@ -134,7 +134,9 @@ async function fixture() {
           : null,
         resources: [
           { kind: 'skill', source: 'private-skill' },
-          { kind: 'model', name: 'DeepSeek', source: 'gateway/route', description: '企业模型', default: true },
+          { kind: 'model', name: 'DeepSeek', source: 'gateway/route', description: '企业模型', default: true,
+            capabilities: { max_input_tokens: 1000000, max_output_tokens: 393216, vision: null,
+              structured_output: true, reasoning_effort_levels: ['low', 'high', 'max'], internal: 'private' } },
         ],
       })
     if (url.pathname === '/api/v1/harness/usage')
@@ -236,6 +238,10 @@ it('binds PKCE to the desktop callback, resolves a member model and reads billed
   expect(saved()?.refresh).toContain('refresh-proof')
   expect(account.snapshot().ams).toMatchObject({ unbilled: true, plan: { rpm: 20, tpm: 40000 } })
   expect(account.catalog().models).toHaveLength(1)
+  expect(account.catalog().models[0]?.capabilities).toEqual({
+    max_input_tokens: 1000000, max_output_tokens: 393216, vision: null,
+    structured_output: true, reasoning_effort_levels: ['low', 'high', 'max'],
+  })
   const id = account.catalog().models[0]!.id
   expect(JSON.stringify([account.snapshot(), account.catalog()])).not.toMatch(/proof|private-skill|gateway\/route/)
   await expect(chat(id)).resolves.toContain('收到')
@@ -297,8 +303,12 @@ it('does not submit with another employee’s previous selection or without an a
   await vi.waitFor(() => expect(account.snapshot().user?.id).toBe('bob'))
   expect(new URL(open.mock.calls.at(-1)![0]).searchParams.get('prompt')).toBe('login')
   await expect(chat(id)).rejects.toThrow('harness_model')
-  await expect(chat(account.catalog().models[0]!.id)).rejects.toThrow('harness_plan')
+  const current = account.catalog().models[0]!.id
+  await expect(chat(current)).rejects.toThrow('harness_plan')
   expect(config.requests).toHaveLength(0)
+  config.plan = true
+  await expect(chat(current)).resolves.toContain('收到')
+  expect(config.requests).toHaveLength(1)
 })
 
 it('rejects a valid signature with the wrong nonce without saving the grant', async () => {

@@ -45,6 +45,28 @@ it.each(Object.entries({ zh, en, ja, es, fr, de, ru, pt }).flatMap(([locale, dic
   expect(input.dismiss).not.toHaveBeenCalled()
 })
 
+it('changes the inline team switch in place and confirms disabling after a model request', async () => {
+  const input = props(false)
+  const view = render(<TeamModeToggle {...input} inline />)
+  const toggle = screen.getByRole('switch', { name: '智能体团队' })
+  expect(toggle.getAttribute('aria-checked')).toBe('false')
+  await act(async () => { fireEvent.click(toggle) })
+  expect(input.selectTeamMode).toHaveBeenCalledExactlyOnceWith(true)
+  expect(input.openPane).not.toHaveBeenCalled()
+  expect(input.dismiss).not.toHaveBeenCalled()
+  const enabled = props(true, undefined, undefined, true)
+  view.rerender(<TeamModeToggle {...enabled} inline />)
+  expect(toggle.getAttribute('aria-checked')).toBe('true')
+  fireEvent.click(toggle)
+  expect(enabled.dismiss).toHaveBeenCalledOnce()
+  expect(enabled.requestDisableConfirmation).toHaveBeenCalledOnce()
+  expect(enabled.selectTeamMode).not.toHaveBeenCalled()
+  view.rerender(<TeamModeToggle {...props(false, undefined, undefined, 'loading')} inline />)
+  expect(toggle.hasAttribute('disabled')).toBe(true)
+  view.rerender(<TeamModeToggle {...props(false, undefined, 'addressed')} inline />)
+  expect(screen.queryByRole('switch')).toBeNull()
+})
+
 it('keeps summary state projection-owned and blocks navigation while locked', () => {
   const input = props(false)
   const view = render(<TeamModeToggle {...input} />)

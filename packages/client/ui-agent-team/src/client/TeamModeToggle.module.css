@@ -53,6 +53,15 @@
   min-width: 0;
 }
 
+.inline .row {
+  min-height: 30px;
+  padding: 0 12px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+.inline .toggle { zoom: 0.85; }
+.inline .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 .description {
   margin: 0;
   padding: 4px 8px;

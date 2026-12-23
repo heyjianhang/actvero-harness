@@ -11,7 +11,7 @@ Desktop product events use the optional [product analytics service](../product-a
 
 ## Summary
 
-The Web GUI lets users switch the model and reasoning effort for an existing session through either the `/model` popup or the composer's model control. Both surfaces present the same provider-grouped choices, and the selected model determines the available effort names and default. Local continuable subagents offer both controls without changing the parent or user default. A complete selection applies to the next request; a running step keeps the model and effort it started with. On ACTVERO desktop, filter enterprise and personal models by brand or search by name. When the selected model offers reasoning levels, open the effort control and drag the slider or use the arrow keys.
+The Web GUI lets users switch the model and reasoning effort for an existing session through either the `/model` popup or the composer's model control. Both surfaces present the same provider-grouped choices, and the selected model determines the available effort names and default. Local continuable subagents offer both controls without changing the parent or user default. A complete selection applies to the next request; a running step keeps the model and effort it started with. On ACTVERO desktop, the composer shows the model source and available effort. Select **Quick search** to see brand names beside models and search across brands by model, brand or source. Press Escape to restore the brand filter. When the selected model offers reasoning levels, open the effort control and drag the slider or use the arrow keys.
 
 ## Table of Contents
 

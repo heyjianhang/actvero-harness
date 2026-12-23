@@ -27,7 +27,7 @@ function version(path: string): string {
 }
 
 describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))('Actvero workbench manager', () => {
-  it.each(['local workbench management', 'platform workbench distribution', 'workbench development entry', 'workbench data cleanup', 'one-shot workbench delivery'])('%s', async (scenario) => {
+  it.each(['local workbench management', 'platform workbench distribution', 'workbench development entry', 'workbench data cleanup', 'one-shot workbench delivery', 'unavailable workbench recovery'])('%s', async (scenario) => {
     const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'actvero-workbench-manager-')))
     mkdirSync(join(repository, '.artifacts'), { recursive: true })
     let host: DesktopHostProcess | undefined
@@ -225,6 +225,12 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
       const browser = await chromium.launch({ channel: 'chrome' })
       try {
         const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 1000 } })
+        const authenticate = async (server: typeof ready) => {
+          const separator = server.authenticationCookie.indexOf('=')
+          await context.addCookies([{ url: browserUrl(server.url), name: server.authenticationCookie.slice(0, separator),
+            value: server.authenticationCookie.slice(separator + 1), httpOnly: true }])
+        }
+        await authenticate(ready)
         // Chrome runs the same renderer without Electron's preload.
         await context.addInitScript(({ root }) => {
           Object.defineProperty(globalThis, '__DSH_HOST_PATHS__', { value: { pathFor: (file: File) => `${root}/${file.name}` } })
@@ -246,8 +252,39 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
           await page.goto('about:blank')
           await host?.stop()
           const next = await startHost()
+          await authenticate(next)
           await page.goto(browserUrl(next.url))
           await openManager()
+        }
+        if (scenario === 'unavailable workbench recovery') {
+          await page.goto(browserUrl(ready.url))
+          await page.getByRole('button', { name: '添加文件或调用指令', exact: true }).click()
+          await page.getByRole('option', { name: /^专家(?:\s|$)/ }).click()
+          await page.getByRole('option', { name: /^项目清单助手/ }).click()
+          const linked = page.locator('[data-workbench-conversation="builtin:project-checklist"]')
+          await linked.waitFor()
+          const conversationUrl = page.url()
+          const composer = page.locator('[data-composer-input][contenteditable="true"]')
+          const draft = '保留这条工作台草稿'
+          await composer.click()
+          await page.keyboard.insertText(draft)
+          await expect.poll(() => composer.innerText()).toContain(draft)
+          await page.goto('about:blank')
+          await host?.stop()
+          const patch = join(paths.profile, 'cordis.patch.yml')
+          writeFileSync(patch, readFileSync(patch, 'utf8').replace('exampleWorkbench: true', 'exampleWorkbench: false'))
+          await authenticate(await startHost())
+          await page.goto(conversationUrl)
+          const unlink = page.getByRole('button', { name: '工作台不可用 · 解除关联' })
+          await unlink.hover()
+          await page.getByText(/解除与「项目清单」的关联/).first().waitFor()
+          await page.screenshot({ animations: 'disabled', path: join(repository, '.artifacts/workbench-unavailable.png') })
+          await unlink.press('Enter')
+          await unlink.waitFor({ state: 'detached' })
+          expect(await linked.count()).toBe(0)
+          expect(page.url()).toBe(conversationUrl)
+          expect(await composer.innerText()).toContain(draft)
+          return
         }
         if (scenario === 'one-shot workbench delivery') {
           const source = join(root, 'delivery-source')
@@ -688,6 +725,7 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
           await page.goto('about:blank')
           await host?.stop()
           const relaunched = await startHost()
+          await authenticate(relaunched)
           await page.goto(browserUrl(relaunched.url))
           try { await scope.waitFor({ timeout: 40_000 }) }
           catch (error) {

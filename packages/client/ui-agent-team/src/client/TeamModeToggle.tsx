@@ -18,14 +18,14 @@ export interface TeamModePaneInjected {
 }
 
 /** Full props of the model-menu Team summary. */
-export type TeamModeToggleProps = PropsRuntime<'conversation.input.model.options'> & PropsLocale<typeof NS>
+export type TeamModeToggleProps = PropsRuntime<'conversation.input.model.options'> & PropsLocale<typeof NS> & TeamModePaneInjected
 
 /** Full props of the model-menu Team settings pane. */
 export type TeamModePaneProps = PropsRuntime<'conversation.input.model.pane'>
   & PropsLocale<typeof NS> & TeamModePaneInjected
 
 /**
- * Show the saved Team state and open its settings without changing the mode.
+ * Show the session switch inline on desktop, or open settings from a summary.
  * @param props - Session projection, pane navigation, and locale.
  * @returns the summary when Team mode is available on a root Session.
  */
@@ -33,7 +33,7 @@ export function TeamModeToggle(props: TeamModeToggleProps) {
   const addressedChild = props.useSession(snapshot => snapshot.subagent !== null)
   const listedChild = props.useSessions(state => state.byId[props.sessionId]?.origin === 'subagent')
   if (addressedChild || listedChild) return null
-  return <RootTeamModeSummary {...props} />
+  return props.inline ? <RootTeamModePane {...props} inline /> : <RootTeamModeSummary {...props} />
 }
 
 function RootTeamModeSummary({ useProjection, locked, openPane, t }: TeamModeToggleProps) {
@@ -69,8 +69,8 @@ export function TeamModePane(props: TeamModePaneProps) {
 
 /** Read and change the selection only for root Sessions. */
 function RootTeamModePane({
-  useProjection, locked, dismiss, reportFailure, selectTeamMode, requestDisableConfirmation, t,
-}: TeamModePaneProps) {
+  useProjection, locked, dismiss, reportFailure, selectTeamMode, requestDisableConfirmation, t, inline = false,
+}: TeamModePaneProps & { inline?: boolean }) {
   const mode = useProjection('agentTeam')
   const modelSelection = useProjection('modelSelection')
   const [pending, setPending] = useState(false)
@@ -89,13 +89,16 @@ function RootTeamModePane({
     }).finally(() => { setPending(false) })
   }, [dismiss, modelSelection, reportFailure, requestDisableConfirmation, selectTeamMode, t])
   if (mode === undefined) return null
+  const label = t(inline ? 'mode.short' : 'mode.label')
   return (
-    <div className={css.pane}>
+    <div className={inline ? css.inline : css.pane}>
       <div className={css.row}>
-        <span className={css.label}>{t('mode.label')}</span>
-        <Switch className={css.toggle} checked={mode.enabled} disabled={locked || pending || modelSelection === undefined} label={t('mode.label')} onChange={select} autoFocus describedBy={descriptionId} />
+        <span className={css.label}>{label}</span>
+        <Switch className={css.toggle} checked={mode.enabled} disabled={locked || pending || modelSelection === undefined}
+          label={label} onChange={select} autoFocus={!inline} describedBy={descriptionId}
+          {...inline ? { title: t('mode.description') } : {}} />
       </div>
-      <p id={descriptionId} className={css.description}>{t('mode.description')}</p>
+      <p id={descriptionId} className={css.description} hidden={inline}>{t('mode.description')}</p>
     </div>
   )
 }
