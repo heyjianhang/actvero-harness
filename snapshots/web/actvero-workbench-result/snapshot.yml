@@ -6,3 +6,4 @@ recording: authored
 header:
   class: web-workbench-result
   pin: true
+  systemPromptSource: actvero-local-capabilities
