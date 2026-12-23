@@ -14,13 +14,17 @@ const installed = z.object({
   release: z.string(),
   enabled: z.boolean(),
   entry: z.string(),
+  mcp: z.object({
+    servers: z.array(z.object({ source: z.string().min(1), name: z.string().min(1) })).min(1),
+    approval: z.string().regex(/^[a-f0-9]{64}$/),
+  }).optional(),
   skills: z.array(z.object({
     id: z.string().regex(/^local-[0-9a-f-]{36}$/),
     versionId: z.uuid(),
     name: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
     source: z.string(),
-  })).min(1),
-})
+  })),
+}).refine(row => row.skills.length > 0 || !!row.mcp)
 export type Installation = z.infer<typeof installed>
 type Part = Installation['skills'][number]
 

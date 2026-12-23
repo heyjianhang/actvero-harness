@@ -25,6 +25,7 @@ const repoRoot = resolve(import.meta.dirname, '..')
 const corpusRoot = join(repoRoot, 'snapshots')
 const profiles = ['acp', 'sdk', 'session', 'web'] as const
 const snapshotAdapters = [
+  'apps/web/tests/actvero-ams-mcp.snapshot.ts',
   'apps/web/tests/actvero-local-capabilities.snapshot.ts',
   'apps/web/tests/actvero-market.snapshot.ts',
   'apps/web/tests/actvero-mcp-apps.snapshot.ts',

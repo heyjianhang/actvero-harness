@@ -1,0 +1,9 @@
+version: 1
+scenario: actvero-ams-mcp
+profile: web
+composition: web-actvero-ams-mcp
+recording: authored
+header:
+  class: web-actvero-ams-mcp
+  pin: true
+  systemPromptSource: actvero-market

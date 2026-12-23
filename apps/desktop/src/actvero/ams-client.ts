@@ -117,6 +117,10 @@ async function request(url: string, signal: AbortSignal, init: RequestInit = {},
       'harness_usage',
       'harness_gateway',
       'harness_size',
+      'harness_mcp_changed',
+      'harness_tools_changed',
+      'employee_consent_required',
+      'mcp_connection_required',
     ]
     throw new AccountError(code && allowed.includes(code) ? code : 'http_' + response.status, response.status)
   }
@@ -371,7 +375,7 @@ export class AmsClient {
     const resources = raw.resources.filter(row => row.kind === 'model').map(row => model.parse(row))
     resources.sort((a, b) => Number(b.default) - Number(a.default))
     const market = raw.resources.flatMap((row) => {
-      if (row.kind !== 'app' && row.kind !== 'skill') return []
+      if (row.kind !== 'app' && row.kind !== 'skill' && row.kind !== 'mcp') return []
       const parsed = marketItem.safeParse(row)
       return parsed.success ? [parsed.data] : []
     })
@@ -382,7 +386,7 @@ export class AmsClient {
     const response = await request(this.baseUrl + '/api/v1/harness/distribution/' + action, signal, {
       method: 'POST', headers: { ...bearer(access), 'Content-Type': 'application/json', 'X-AMS-Request': '1' },
       body: JSON.stringify({ ...input, revision }),
-    })
+    }, action === 'mcp/call')
     return readDistribution(response, action)
   }
 

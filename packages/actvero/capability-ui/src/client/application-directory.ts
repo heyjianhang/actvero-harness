@@ -25,13 +25,14 @@ export interface CliSetup {
 }
 
 interface Package extends Listing {
-  category: 'office' | 'documents' | 'data' | 'media' | 'enterprise'
+  category: 'office' | 'documents' | 'data' | 'media' | 'enterprise' | 'enterpriseMcp'
   categoryName?: string
   releaseKey?: string
   icon?: string | null
   iconKey?: string
   iconColor?: string
   requiresSetup?: boolean
+  enterpriseMcp?: boolean
   guide?: string
   details?: string
   notes?: string
@@ -54,16 +55,22 @@ interface Connections {
   added: string[]
   enabled: string[]
   ready: string[]
-  rows?: { id: string; name: string; description: string; icon?: string | null; required: boolean; scope: string }[]
+  rows?: { id: string; name: string; description: string; icon?: string | null; required: boolean; scope: string; managed?: boolean }[]
 }
 
 /** Public details of a release. No executable configuration or connection secrets. */
 export interface ApplicationDetail {
   serviceUnavailable?: boolean
+  mcpReview?: string
+  mcpApproved?: boolean
   skills: { name: string; entrypoint: string; content: string; version?: string }[]
   commands?: { name: string; version?: string }[]
   servers: {
     name: string
+    id?: string
+    mode?: 'none' | 'employee' | 'shared' | 'personal_oauth'
+    tools?: { name: string; description: string }[]
+    canDisconnect?: boolean
     transport?: 'stdio' | 'http' | 'sse'
     status: string
   }[]
@@ -75,6 +82,7 @@ export type Application = (Package & { kind: 'package' }) | (Listing & {
   category: 'services'
   icon?: string | null
   added: boolean
+  managed?: boolean
   scope?: string
 })
 
@@ -158,7 +166,7 @@ export function createDirectory(ctx: Context, notify: CapabilityHub['notify']) {
     const bridge = app.kind === 'package' ? skills : connectors
     if (!bridge) throw new Error(t('appUnavailable'))
     const result = await bridge.request('applicationDetail', { id: app.id }) as ApplicationDetail
-    if (app.kind !== 'package' || !app.installation?.serviceId) return result
+    if (app.kind !== 'package' || app.enterpriseMcp || !app.installation?.serviceId) return result
     const id = app.installation.serviceId
     if (!connectors) return { ...result, serviceUnavailable: true }
     try {
@@ -201,9 +209,14 @@ export function createDirectory(ctx: Context, notify: CapabilityHub['notify']) {
       if (!disposed) notify(t('appFailed'))
     } finally { reload() }
   }
-  const change = async (app: Application, action: 'install' | 'toggle' | 'remove' | 'check' | 'guide') => {
+  const change = async (app: Application, action: 'install' | 'toggle' | 'remove' | 'check' | 'guide' | 'authorize' | 'disconnect', value?: string) => {
     if (!skills || app.kind !== 'package') return
     try {
+      if (action === 'authorize' || action === 'disconnect') {
+        const method = action === 'authorize' ? 'applicationAuthorize' : 'applicationDisconnect'
+        await skills.request(method, { id: app.id, server: value })
+        return
+      }
       if (action === 'guide') {
         await skills.request('applicationGuide', { id: app.id })
         return
@@ -219,7 +232,7 @@ export function createDirectory(ctx: Context, notify: CapabilityHub['notify']) {
         return
       }
       if (action === 'install') {
-        await skills.request('applicationInstall', { id: app.id, ...(app.releaseKey ? { version_id: app.releaseKey } : {}) })
+        await skills.request('applicationInstall', { id: app.id, ...(value ? { review: value } : {}), ...(app.releaseKey ? { version_id: app.releaseKey } : {}) })
       } else if (app.installation) {
         const id = app.installation.id
         if (action === 'toggle') await skills.request('enable', { id, enabled: !app.installation.enabled })
@@ -232,26 +245,29 @@ export function createDirectory(ctx: Context, notify: CapabilityHub['notify']) {
     } catch (error) {
       const message = error instanceof Error ? error.message : ''
       if (disposed) return
-      if (action === 'guide') notify(t('cliGuideError'))
+      if (action === 'authorize') notify(t('mcpPortalFailed'))
+      else if (action === 'disconnect') notify(t('mcpDisconnectFailed'))
+      else if (message.includes('mcp_review_required')) notify(t('mcpReviewChanged'))
+      else if (action === 'guide') notify(t('cliGuideError'))
       else if (message.includes('application_cli_required')) notify(t('cliRequired'))
       else if (message.includes('skill_name_conflict')) notify(t('appConflict'))
       else if (message.includes('skill_version_changed')) notify(t('appChanged'))
       else if (action === 'install' && app.installation) notify(t('appUpdateFailed'))
       else notify(t('appFailed'))
-    } finally { if (action !== 'guide' && action !== 'check') reload() }
+    } finally { if (action !== 'guide' && action !== 'check' && action !== 'authorize') reload() }
   }
   const connected = async (sessionId: SessionId): Promise<Application[]> => {
     if (!connectors) return []
     const result = await connectors.request('state', { sessionId }) as Connections
     return (result.rows ?? []).filter(row => (row.required || result.enabled.includes(row.id)) && result.ready.includes(row.id))
       .map(row => ({ kind: 'service', category: 'services', id: row.id, scope: row.scope, name: row.name,
-        description: row.description, icon: row.icon, examples: [], added: true }))
+        description: row.description, icon: row.icon, examples: [], added: true, managed: !!row.managed }))
   }
   const enabled = async (sessionId: SessionId) => {
     const results = await Promise.allSettled([packages(), connected(sessionId)])
     const rows = results.flatMap(result => result.status === 'fulfilled' ? result.value : [])
     const ready = new Set(rows.filter(row => row.kind === 'service').map(row => row.id))
-    return rows.filter(item => item.kind === 'service' || (item.installation?.enabled && cliAvailable(item) &&
+    return rows.filter(item => item.kind === 'service' ? !item.managed : (item.installation?.enabled && cliAvailable(item) &&
       (!item.installation.serviceId || ready.has(item.installation.serviceId))))
   }
   const suggest = (sessionId: SessionId) => {

@@ -32,7 +32,11 @@ Registers Capability Center in the official sidebar, after Workbenches and befor
 
 Market opens Apps with links to Workbenches, Skills and My apps. Search by name or description. Choose Add custom to configure an MCP server. App details show the skills, services and commands a release needs. Select an example to append an app reference and editable text to your draft. The Add menu and `@` offer enabled apps.
 
-For AMS apps, Update available opens the published version, release notes and the installed version. Select Update to switch versions. An app that requires a connector, setup steps or a required external tool can be inspected, but cannot be connected here yet. In Skills, select an item to preview its instructions, install an update, pause it or remove it. New skill creates a local skill.
+For AMS apps, Update available opens the published version, release notes and the installed version. Select Update to switch versions. An app that requires a native connector, additional setup steps or a required external tool can be inspected, but cannot be connected here yet. In Skills, select an item to preview its instructions, install an update, pause it or remove it. New skill creates a local skill.
+
+Choose a standalone server under Market → Apps → Enterprise MCP. App-specific servers appear in the corresponding app details. Review the authentication method and available tools. If asked to confirm employee access or authorize a personal account, open Connected services in your account and return to Desktop when finished. Choose Confirm connection, then Use in chat. Only conversations with access enabled can call tools. Review changes to the tool list before using it again.
+
+Remove app removes the installation from this device. Disconnect revokes personal OAuth access across all apps and conversations using that connection.
 
 In the bundled catalog, open Video tools to see the installation guide or check an existing FFmpeg installation. After the check succeeds, select Connect. If the program becomes unavailable, check it again in the app details before sending a draft that references the app.
 

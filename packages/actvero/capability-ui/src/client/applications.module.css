@@ -180,6 +180,11 @@ details[open] > .line > svg:last-child { transform: rotate(90deg); }
   white-space: pre-wrap;
 }
 .none { color: var(--dsw-alias-label-secondary); font-size: 13px; }
+.tools { border-top: 1px solid var(--dsw-alias-border-l4); }
+.tools ul { margin: 0; padding: 0 18px 14px; list-style: none; }
+.tools li { display: grid; gap: 3px; padding-block: 6px; overflow-wrap: anywhere; font-size: 13px; }
+.tools li span { color: var(--dsw-alias-label-secondary); }
+.tools code { font-size: 12px; }
 .capability .none { padding: 0 18px 14px; }
 
 .release, .setupHint {

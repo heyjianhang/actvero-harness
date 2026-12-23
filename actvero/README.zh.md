@@ -49,7 +49,7 @@ pnpm run actvero:prepare
 
 ## 交付范围
 
-企业模型按当前成员的授权目录展示。成员需要有效预算方案和可用网关才能对话。现有[专家、技能与 MCP 管理器](../packages/actvero/capability-ui/README.zh.md)及[工作台](workbenches.zh.md)仍使用本地或原平台来源。打包流程见[桌面端参考](../apps/desktop/README.zh.md)。
+企业模型按当前成员的授权目录展示。成员需要有效预算方案和可用网关才能对话。[市场](../packages/actvero/capability-ui/README.zh.md)可接入已授权的 AMS 应用、技能和企业 MCP。专家及[工作台](workbenches.zh.md)仍使用本地或原平台来源。打包流程见[桌面端参考](../apps/desktop/README.zh.md)。
 
 [能力集成与验收](capabilities.zh.md)。
 

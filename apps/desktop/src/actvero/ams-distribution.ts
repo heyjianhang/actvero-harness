@@ -22,9 +22,9 @@ const application = z.object({
   entry_skill: source.nullish(), guide: z.string(), optional_cli: z.array(source).optional(),
   connector: source.nullish(), setup: z.array(z.object({})).optional(),
 })
-/** Allowlisted subset of an authorized app or standalone skill. */
+/** Allowlisted subset of an authorized app, skill or MCP service. */
 export const marketItem = z.object({
-  kind: z.enum(['app', 'skill']), source, name: source, description: z.string(),
+  kind: z.enum(['app', 'skill', 'mcp']), source, name: source, description: z.string(),
   version: z.string().nullish(), dependencies: z.array(source), icon: icon.nullish(),
   application: application.nullish(), release: publication.nullish(), edition: edition.nullish(),
 })
@@ -43,9 +43,15 @@ const component = z.object({
 export type Component = z.infer<typeof component>
 export const manifest = z.object({ revision: z.number().int(), entry: marketItem, components: z.array(component) })
 export const preview = z.object({ content: z.string(), digest: checksum })
-export type DistributionAction = 'manifest' | 'skill/preview' | 'skill'
+export type DistributionAction = 'manifest' | 'skill/preview' | 'skill' |
+  'mcp/status' | 'mcp/tools' | 'mcp/call' | 'mcp/disconnect'
+export type McpMode = 'none' | 'shared' | 'employee' | 'personal_oauth'
 export interface Selection {
   resource: string
+  server?: string
+  auth_mode?: McpMode
+  name?: string
+  arguments?: Record<string, unknown>
   skill?: string
   stamp?: string
   digest?: string

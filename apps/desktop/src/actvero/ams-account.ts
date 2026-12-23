@@ -105,8 +105,10 @@ export class AmsAccount {
   async resourceToken(_resource: string): Promise<never> {
     throw new AccountError('platform_unavailable')
   }
-  personalCenter() {
-    return this.options.open(this.api.registration.portal)
+  personalCenter(tab?: 'connections') {
+    const url = new URL(this.api.registration.portal)
+    if (tab) url.searchParams.set('tab', tab)
+    return this.options.open(url.href)
   }
   private present(phase: 'ready' | 'offline', error?: AccountError) {
     const session = this.session
@@ -466,31 +468,37 @@ export class AmsAccount {
     return { owner, epoch: this.epoch, revision: catalog.revision, items: this.session.catalog.market }
   }
 
-  async distribution(scope: MarketScope, action: DistributionAction, input: Selection) {
+  async distribution(scope: MarketScope, action: DistributionAction, input: Selection, cancel?: AbortSignal) {
     const signal = this.lifetime.signal
+    const request = cancel ? AbortSignal.any([signal, cancel]) : signal
+    const write = action === 'mcp/call' || action === 'mcp/disconnect'
     const read = async (renew = false) => {
       const current = this.market()
       if (scope.owner !== current?.owner || scope.epoch !== current.epoch || scope.items !== current.items)
         throw new AccountError('account_changed')
+      request.throwIfAborted()
       const access = await this.access(signal, renew)
-      signal.throwIfAborted()
+      request.throwIfAborted()
       if (this.market()?.items !== scope.items) throw new AccountError('account_changed')
-      return this.api.distribution(access, signal, scope.revision, action, input)
+      return this.api.distribution(access, request, scope.revision, action, input)
     }
     try {
       const value = await read().catch((error) => {
-        if (!(error instanceof AccountError) || error.status !== 401) throw error
+        if (write || !(error instanceof AccountError) || error.status !== 401) throw error
         return read(true)
       })
-      signal.throwIfAborted()
+      request.throwIfAborted()
+      if (this.market()?.items !== scope.items) throw new AccountError('account_changed')
       return value
     } catch (error) {
       if (signal.aborted) throw new AccountError('account_changed')
+      if (cancel?.aborted) throw new AccountError('connector_cancelled')
       const problem = failure(error)
       if (problem.status === 401 || problem.code === 'harness_access' || problem.code === 'invalid_grant')
         await this.fail(problem, signal)
       else if (problem.status === 409 || problem.status === 403) {
         await this.refresh()
+        if (action.startsWith('mcp/')) throw problem
         throw new AccountError(problem.status === 409 ? 'skill_version_changed' : 'skill_unavailable')
       }
       throw problem

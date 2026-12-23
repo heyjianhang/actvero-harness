@@ -76,6 +76,7 @@ export function applicationSource(ctx: Context, directory: AppDirectory): InputT
           const linked = serviceId && (await directory.connected(sessionId)).find(row => row.id === serviceId)
           signal.throwIfAborted()
           if (serviceId && !linked) throw new Error(t('appInvalid'))
+          if (app.enterpriseMcp && !app.skill && linked) return mention(linked)
           const catalog = await nativeSkills(ctx, sessionId, signal)
           if (catalog.some(skill => skill.name === app.skill && !skill.modelInvocable)) {
             return ' /' + app.skill + ' ' + (linked ? mention(linked) + ' ' : '')
@@ -132,7 +133,7 @@ export function registerApplicationInput(ctx: Context, directory: AppDirectory, 
   }
   const prepare = async (app: Application, prompt?: string) => {
     const sessionId = current()?.id
-    if (!sessionId || ctx.sessions.subagentAddress(sessionId) !== undefined || (app.kind === 'service' && !current()?.cwd)) {
+    if (!sessionId || ctx.sessions.subagentAddress(sessionId) !== undefined || (applicationService(app) && !current()?.cwd)) {
       notify(t('appWorkspace'))
       return
     }

@@ -36,6 +36,7 @@ export class Capabilities {
   private readonly selections:ExpertSelections
   private modelKey = ''
   private readonly market: Pick<Skills, 'dispatch' | 'hostGet'> & { hostList(): ReturnType<Skills['hostList']> }
+  private readonly enterprise?: AmsMarket['mcp']
   private marketScope: ReturnType<AmsAccount['market']>
   constructor(private account:NativeAccount,private windows:()=>readonly (BrowserWindow|undefined)[]){
     const root=join(app.getPath('userData'),'actvero-capabilities')
@@ -51,6 +52,7 @@ export class Capabilities {
       changed: () => { this.skillRevision++; changed() },
       check: async (name, skillId) => { await this.control('actvero:skills:sync', { name, skillId }) },
     }) : this.skills
+    if (this.market instanceof AmsMarket) this.enterprise = this.market.mcp
     this.remote=new RemoteExperts({ createConnector:config=>new Connectors(config),root:join(root,'remote-experts'),identity:()=>this.identity(),issue,skills:this.skills,changed })
     this.experts=new Experts({ root:join(root,'experts'),scope:()=>this.identity()?.key??'local',skills:this.skills,remote:this.remote,changed,connectors:async()=>{const snapshot=await this.connectors.hostSnapshot(),local=await this.connectors.local?.list()??[],state=await this.connectors.state();return [...await Promise.all(state.added.map(async (id)=>{const row=snapshot.find(r=>r.id===id),detail=await this.connectors.detail(id).catch(()=>undefined);return { id,name:detail?.display_name??local.find(c=>c.id===id)?.name??id,description:detail?.description??'',ready:!!row,...(row?{ inventory:row.inventory }:{}) }})),...await this.remote.rows()]} })
     this.selections=new ExpertSelections({ scope:()=>{const identity=this.identity();return identity?`${identity.key}:${identity.available}`:'local'},revision:()=>this.skillRevision,prepare:(id,expectedRelease)=>this.experts.prepareRuntime(id,expectedRelease) })
@@ -136,6 +138,7 @@ export class Capabilities {
     if (this.account instanceof AmsAccount) {
       const scope = this.account.market()
       if (this.marketScope?.items !== scope?.items || this.marketScope?.epoch !== scope?.epoch) {
+        this.enterprise?.invalidate()
         this.marketScope = scope
         this.skillRevision++
         this.changed()
@@ -163,7 +166,7 @@ export class Capabilities {
   private save(path:string,value:unknown){return this.storage.save(path,value)}
   private authorize(event:IpcMainInvokeEvent){if(event.senderFrame!==event.sender.mainFrame||!this.windows().some(w=>w&&!w.isDestroyed()&&w.webContents===event.sender))throw new Error('unauthorized_sender');const url=new URL(event.senderFrame.url);if(url.protocol!==`${SCHEME}:`||url.hostname!=='app')throw new Error('unauthorized_origin')}
   attach(send:(message:CapabilityMainMessage)=>void){this.close();this.send=send}
-  close(){this.workbenchPlatform.invalidate();this.selections.invalidate();this.send=undefined;for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(new Error('capability_host_unavailable'))}this.pending.clear();for(const c of this.active.values())c.abort();this.active.clear()}
+  close(){this.enterprise?.invalidate();this.workbenchPlatform.invalidate();this.selections.invalidate();this.send=undefined;for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(new Error('capability_host_unavailable'))}this.pending.clear();for(const c of this.active.values())c.abort();this.active.clear()}
   private changed(){for(const w of this.windows())if(w&&!w.isDestroyed())for(const kind of ['skills','connectors','experts'])w.webContents.send(`actvero:${kind}:changed`);try{this.send?.({ type:'actvero:skills:changed' });this.send?.({ type:'actvero:mcp:changed' });this.send?.({ type:'actvero:llm:changed' })}catch{/* Host restart republishes from persistent state. */}}
   private control(type:'actvero:skills:sync'|'actvero:experts:control',value:Record<string,unknown>):Promise<unknown>{return new Promise((resolve,reject)=>{if(!this.send){reject(new Error('capability_host_unavailable'));return}if(this.pending.size>=100){reject(new Error('operation_in_progress'));return}const id=randomUUID(),timer=setTimeout(()=>{this.pending.delete(id);reject(new Error('capability_host_timeout'))},45000);this.pending.set(id,{ resolve,reject,timer });try{this.send({ type,id,...value } as CapabilityMainMessage)}catch(e){clearTimeout(timer);this.pending.delete(id);reject(e as Error)}})}
   private async model(message: Extract<CapabilityHostMessage, { type:'actvero:llm:request' }>) {
@@ -197,7 +200,21 @@ export class Capabilities {
   receive(message:CapabilityHostMessage){if(message.type==='actvero:llm:cancel'||message.type==='actvero:mcp:cancel'||message.type==='actvero:workbench:cancel'){this.active.get(message.id)?.abort();return}if(message.type==='actvero:skills:synced'||message.type==='actvero:experts:controlled'){const p=this.pending.get(message.id);if(!p)return;clearTimeout(p.timer);this.pending.delete(message.id);if(message.error)p.reject(new Error(message.error));else p.resolve(message.value);return}if(message.type==='actvero:llm:request'){void this.model(message).catch(() => undefined);return}if(this.active.size>=100){this.reply(message,undefined,'operation_in_progress');return}const abort=new AbortController();this.active.set(message.id,abort);const work=async()=>{
     if(message.type==='actvero:workbench:request')return message.action==='manage-local'
       ? manageLocalCapability(this.skills.local,this.connectors.local,message.input) : this.workbenchPlatform.models(abort.signal)
-    const p=message.input;if(message.type==='actvero:skills:request')return message.action==='list'?this.market.hostList():this.market.hostGet(String(p.id),String(p.versionId));if(message.type==='actvero:experts:request'){if(message.action==='connector-state')return this.connectorState(p);if(typeof p.operation==='string'&&message.action==='prepare')return (await this.selections.prepare(p.operation,String(p.id))).lock;if(typeof p.operation==='string'&&message.action==='resolve')return this.selections.resolve(p.operation,String(p.id));if(message.action==='activate'){if(typeof p.operation==='string')await this.selections.resolve(p.operation,String(p.id));else await this.experts.resolve(String(p.id));return this.connectorState({ ...p,snapshotId:p.id },true)}return this.experts.dispatch(message.action,p)}if(message.action==='snapshot'){const sessions=Array.isArray(p.sessions)?p.sessions.filter((v):v is string=>typeof v==='string'&&v.length<100):[];return [...await this.connectors.hostSnapshot(sessions),...await this.remote.snapshot(sessions)]}const binding=typeof p.binding==='string'?p.binding:undefined;return String(p.id).startsWith('expert-mcp-')?this.remote.call(String(p.id),String(p.sessionId),String(p.method),p.params,abort.signal,binding):this.connectors.call(String(p.id),String(p.sessionId),String(p.method),p.params,abort.signal,binding)};void work().then(value=>this.reply(message,value),e=>this.reply(message,undefined,safeError(e))).finally(()=>this.active.delete(message.id))}
+    const p=message.input;if(message.type==='actvero:skills:request')return message.action==='list'?this.market.hostList():this.market.hostGet(String(p.id),String(p.versionId));if(message.type==='actvero:experts:request'){if(message.action==='connector-state')return this.connectorState(p);if(typeof p.operation==='string'&&message.action==='prepare')return (await this.selections.prepare(p.operation,String(p.id))).lock;if(typeof p.operation==='string'&&message.action==='resolve')return this.selections.resolve(p.operation,String(p.id));if(message.action==='activate'){if(typeof p.operation==='string')await this.selections.resolve(p.operation,String(p.id));else await this.experts.resolve(String(p.id));return this.connectorState({ ...p,snapshotId:p.id },true)}return this.experts.dispatch(message.action,p)}
+    if (message.action === 'snapshot') {
+      const sessions = Array.isArray(p.sessions) ? p.sessions.filter((v): v is string => typeof v === 'string' && v.length < 100) : []
+      return [...await this.connectors.hostSnapshot(sessions), ...await this.remote.snapshot(sessions),
+        ...this.enterprise?.snapshot(sessions) ?? []]
+    }
+    const binding = typeof p.binding === 'string' ? p.binding : undefined
+    const id = String(p.id)
+    const provider = id.startsWith('ams-mcp-') ? this.enterprise : id.startsWith('expert-mcp-') ? this.remote : this.connectors
+    if (!provider) throw new Error('connector_not_enabled')
+    return provider.call(id, String(p.sessionId), String(p.method), p.params, abort.signal, binding)
+  }
+  void work().then(value => this.reply(message, value), error => this.reply(message, undefined, safeError(error)))
+    .finally(() => this.active.delete(message.id))
+  }
   private reply(message:Extract<CapabilityHostMessage,{ action:string }>,value?:unknown,error?:string){try{this.send?.({ type:message.type.replace('request','result') as 'actvero:skills:result'|'actvero:experts:result'|'actvero:mcp:result'|'actvero:workbench:result',id:message.id,...(error?{ error }:{ value }) })}catch{/* Disconnected request belongs to the previous Host. */}}
   /** Restores durable intent before Host takes its capability snapshot. No credential material leaves Main. */
   private async connectorState(p:Record<string,unknown>,force=false){
@@ -217,6 +234,12 @@ export class Capabilities {
     const signature=JSON.stringify([scope,p.snapshotId,choices,rows.map(r=>r.id),enabled])
     if(force||this.restored.get(session)!==signature){this.restored.set(session,signature);for(const row of rows){const on=enabled.includes(row.id);if(row.id.startsWith('local-')&&!local.find(c=>c.id===row.id)?.enabled)continue;try{if(row.id.startsWith('expert-mcp-'))await this.remote.select(row.id,session,on);else if(base.enabled.includes(row.id)!==on)await this.connectors.select(row.id,session,on)}catch{/* Intent is retained; failed connections stay unavailable to Host. */}}}
     const ready=[...(await this.connectors.state(session)).ready,...(await this.remote.rows()).filter(r=>r.ready).map(r=>r.id)]
+    const enterprise = await this.enterprise?.state(session, choices)
+    if (enterprise) {
+      rows.push(...enterprise.rows)
+      enabled.push(...enterprise.enabled)
+      ready.push(...enterprise.ready)
+    }
     return { added:rows.map(r=>r.id),enabled,ready,rows }
   }
   private async dispatch(kind:'skills'|'connectors'|'experts',action:string,p:Record<string,unknown>){this.accountChanged();if(kind==='skills'){if(action==='localPick'){if(!['file','folder'].includes(String(p.kind)))throw new Error('invalid_input');const result=await dialog.showOpenDialog({ properties:[p.kind==='folder'?'openDirectory':'openFile'],filters:[{ name:'Skill package',extensions:['zip','md'] }] });if(result.canceled||!result.filePaths[0])return null;return this.skills.local.preview(result.filePaths[0])}return this.market.dispatch(action,p)}if(kind==='connectors'){if((action==='state'||action==='select')&&typeof p.sessionId==='string'&&p.sessionId)return this.control('actvero:experts:control',{ action:action==='state'?'connector-state':'connector-select',input:p });if((action==='remove'||action==='localRemove')&&typeof p.id==='string'&&p.id.startsWith('local-')){await this.firstPartyReady;const id=p.id;const config=await this.connectors.local?.configuration(id).catch(()=>undefined);const result=await this.connectors.dispatch('localRemove',p);if(config?.name.toLocaleLowerCase()==='freecad mcp'){await this.markManagedFreeCADSuppressed(config.env.ACTVERO_FREECAD_CONFIG)}return result}return this.connectors.dispatch(action,p)}

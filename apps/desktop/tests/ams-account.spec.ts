@@ -27,6 +27,8 @@ async function fixture(release?: Awaited<ReturnType<typeof distributionFixture>>
     denied: false,
     brokenNonce: false,
     renewals: 0,
+    mcp: false,
+    rejectWrite: false,
     loggedOut: 0,
     requests: [] as Record<string, unknown>[],
     distribution: [] as Record<string, unknown>[],
@@ -126,6 +128,7 @@ async function fixture(release?: Awaited<ReturnType<typeof distributionFixture>>
     }
     if (url.pathname === '/sso/me') return json(identity)
     if (!config.permitted) return json({ code: 'harness_access' }, 403)
+    const inventory = { kind: 'mcp', source: 'inventory', name: '库存', description: '查询库存', dependencies: [], secret: 'private-field' }
     if (url.pathname === '/api/v1/harness/bootstrap')
       return json({
         ...identity,
@@ -136,6 +139,7 @@ async function fixture(release?: Awaited<ReturnType<typeof distributionFixture>>
           ? { name: '研发团队', max_budget: 25, budget_duration: '30d', rpm_limit: 20, tpm_limit: 40000 }
           : null,
         resources: [
+          ...(config.mcp ? [inventory] : []),
           release?.skill ?? { kind: 'skill', source: 'private-skill', name: '演示', description: '', dependencies: [], secret: 'private-field' },
           { kind: 'model', name: 'DeepSeek', source: 'gateway/route', description: '企业模型', default: true,
             capabilities: { max_input_tokens: 1000000, max_output_tokens: 393216, vision: null,
@@ -145,6 +149,16 @@ async function fixture(release?: Awaited<ReturnType<typeof distributionFixture>>
     if (url.pathname.startsWith('/api/v1/harness/distribution/') &&
         req.method === 'POST' && req.headers['x-ams-request'] === '1') {
       config.distribution.push(JSON.parse(input))
+      if (config.mcp) {
+        if (url.pathname.endsWith('/manifest'))
+          return json({ revision: 8, entry: inventory, components: [inventory] })
+        if (url.pathname.endsWith('/mcp/status')) return json({ auth_mode: 'personal_oauth', connected: true })
+        if (url.pathname.endsWith('/mcp/tools')) return json({
+          digest: 'sha256:' + '1'.repeat(64), tools: [{ name: 'stock', inputSchema: { type: 'object' } }],
+        })
+        if (config.rejectWrite) return json({}, 401)
+        if (url.pathname.endsWith('/mcp/call')) return json({ content: [{ type: 'text', text: '32' }], isError: false })
+      }
       if (url.pathname.endsWith('/manifest')) return json(release
         ? { revision: 8, entry: release.skill, components: [{ ...release.part, digest: undefined }] }
         : { revision: 8 })
@@ -457,4 +471,38 @@ it('renews the member credential mid-download without losing the selected versio
   expect((await market.hostGet(row!.id, row!.versionId))?.content).toBe('first')
   await account.logout(async () => true)
   expect(await market.hostList()).toEqual([])
+})
+
+it.each(['call', 'disconnect'] as const)('routes MCP through the signed-in member and never replays %s after a 401', async (action) => {
+  const { account, api, config, login, open } = await fixture()
+  config.mcp = true
+  await login()
+  const { create } = await distributionFixture()
+  const market = create(account)
+  const [item] = await market.dispatch('applications') as { id: string; releaseKey: string }[]
+  const id = item!.id
+  open.mockResolvedValue(undefined)
+  await market.dispatch('applicationAuthorize', { id, server: 'inventory', url: 'https://example.invalid' })
+  expect(open).toHaveBeenLastCalledWith(api.registration.portal + '?tab=connections')
+  await account.personalCenter()
+  expect(open).toHaveBeenLastCalledWith(api.registration.portal)
+  const view = await market.dispatch('applicationDetail', { id }) as { mcpReview: string }
+  expect(JSON.stringify([account.market(), view])).not.toMatch(/private-field|access-proof|refresh-proof/)
+  await market.dispatch('applicationInstall', { id, version_id: item!.releaseKey, review: view.mcpReview })
+  const [row] = (await market.mcp.state('chat', [])).rows
+  await market.mcp.state('chat', [{ ...row!, enabled: true }])
+  const [snapshot] = market.mcp.snapshot(['chat'])
+  const call = () => market.mcp.call(row!.id, 'chat', 'tools/call', { name: 'stock', arguments: { sku: 'A42' } },
+    new AbortController().signal, snapshot!.binding)
+  expect(await call()).toEqual({ content: [{ type: 'text', text: '32' }], isError: false })
+  expect(config.distribution.at(-1)).toEqual({
+    revision: 8, resource: 'mcp:inventory', server: 'inventory', auth_mode: 'personal_oauth',
+    name: 'stock', arguments: { sku: 'A42' }, digest: 'sha256:' + '1'.repeat(64),
+  })
+  config.rejectWrite = true
+  config.distribution.length = 0
+  await expect(action === 'call' ? call() : market.dispatch('applicationDisconnect', { id, server: 'inventory' })).rejects.toThrow()
+  expect(config.renewals).toBe(0)
+  expect(config.distribution).toHaveLength(action === 'call' ? 1 : 2)
+  expect(market.mcp.snapshot(['chat'])).toEqual([])
 })

@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import { chromium, type Locator } from 'playwright'
+import { mcpFixture } from '../../desktop/tests/ams-mcp-fixture.ts'
 import { distributionFixture } from '../../desktop/tests/ams-market-fixture.ts'
 import { DesktopHostProcess } from '../../desktop/src/host-process.ts'
 import { DesktopProjectManager } from '../../desktop/src/project-manager.ts'
@@ -19,7 +20,7 @@ import { prepareDevelopmentProject } from '../../desktop/scripts/development-pro
 declare function applicationRequest(action: string, input: Record<string, unknown>): Promise<unknown>
 
 /** Renderer-only display fixtures, isolated from Main, grants and upstream calls. */
-function installDisplayFixtures({ serviceIcon, native }: { serviceIcon: string; native: boolean }): void {
+function installDisplayFixtures({ serviceIcon, native, enterprise }: { serviceIcon: string; native: boolean; enterprise: boolean }): void {
   const rejectRemoval = (kind: string): never => {
     document.documentElement.dataset[kind] = String(Number(document.documentElement.dataset[kind] ?? 0) + 1)
     throw new Error('fixture_removal_failed')
@@ -154,7 +155,7 @@ function installDisplayFixtures({ serviceIcon, native }: { serviceIcon: string; 
       request: async (action: string, input?: Record<string, unknown>) => {
         if (native) {
           const value = await applicationRequest(action, input ?? {})
-          if (['localCreate', 'install', 'applicationInstall', 'uninstall', 'enable'].includes(action))
+          if (['localCreate', 'install', 'applicationInstall', 'applicationDisconnect', 'uninstall', 'enable'].includes(action))
             window.dispatchEvent(new Event('market-changed'))
           return value
         }
@@ -184,6 +185,8 @@ function installDisplayFixtures({ serviceIcon, native }: { serviceIcon: string; 
         }
       },
       request: async (action: string, input?: Record<string, unknown>) => {
+        if (enterprise && input?.sessionId && (action === 'state' || action === 'select'))
+          return applicationRequest('connector-' + action, input)
         if (action === 'localTest') {
           document.documentElement.dataset.customTest = JSON.stringify(input?.config)
           return
@@ -329,6 +332,7 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
   it.each([
     { name: 'filters enterprise models and selects an effort with the desktop slider', scenario: 'ams' },
     { name: 'animates the fixed rail and opens platform catalogs and settings directly', scenario: 'rail' },
+    { name: 'authorizes enterprise MCP and enables approved tools in the active conversation', scenario: 'enterprise' },
     { name: 'installs and upgrades member applications and skills independently and creates a local skill', scenario: 'distribution' },
     { name: 'installs applications, restores history and prepares editable app drafts', scenario: 'apps' },
     { name: 'offers expert creation choices before prefilling a request', scenario: 'create' },
@@ -370,7 +374,9 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
       })
       const distribution = scenario === 'distribution' ? await distributionFixture() : undefined
       distribution?.changed.mockImplementation(() => { host?.sendCapabilityMessage({ type: 'actvero:skills:changed' }) })
-      const provider = distribution?.market ?? apps
+      const enterprise = scenario === 'enterprise' ? await mcpFixture('personal_oauth') : undefined
+      if (enterprise) enterprise.gateway.connected = false
+      const provider = enterprise?.market ?? distribution?.market ?? apps
       const home = join(root, 'home')
       mkdirSync(home)
       for (const [name, base] of [
@@ -463,6 +469,14 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
                 return
               }
               if (message.type === 'actvero:experts:request' && message.action === 'connector-state') {
+                if (enterprise) {
+                  const choices = message.input.choices as { id: string; scope: string; enabled: boolean }[]
+                  void enterprise.market.mcp.state(String(message.input.sessionId), choices).then(value =>
+                    host?.sendCapabilityMessage({ type: 'actvero:experts:result', id: message.id, value: {
+                      ...value, added: value.rows.map(row => row.id),
+                    } }))
+                  return
+                }
                 const off =
                   Array.isArray(message.input.choices) &&
                 message.input.choices.some(
@@ -480,7 +494,12 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
                 })
                 return
               }
-              if ((scenario === 'apps' || distribution) && message.type === 'actvero:skills:request') {
+              if (enterprise && message.type === 'actvero:mcp:request' && message.action === 'snapshot') {
+                host?.sendCapabilityMessage({ type: 'actvero:mcp:result', id: message.id,
+                  value: enterprise.market.mcp.snapshot(message.input.sessions as string[]) })
+                return
+              }
+              if ((scenario === 'apps' || distribution || enterprise) && message.type === 'actvero:skills:request') {
                 const result = message.action === 'list' ? provider.hostList() : provider.hostGet(String(message.input.id), String(message.input.versionId))
                 void result.then(value => host?.sendCapabilityMessage({ type: 'actvero:skills:result', id: message.id, value }))
                 return
@@ -506,9 +525,12 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
         const separator = ready.authenticationCookie.indexOf('=')
         await context.addCookies([{ url: ready.url, name: ready.authenticationCookie.slice(0, separator),
           value: ready.authenticationCookie.slice(separator + 1), httpOnly: true }])
-        await context.exposeFunction('applicationRequest', (action: string, input: Record<string, unknown>) => provider.dispatch(action, input))
+        await context.exposeFunction('applicationRequest', (action: string, input: Record<string, unknown>) =>
+          action === 'connector-state' || action === 'connector-select' ? control(action, input) : provider.dispatch(action, input))
         const serviceIcon = 'data:image/png;base64,' + readFileSync(join(repository, 'apps/web/public/icon-192.png')).toString('base64')
-        await context.addInitScript(installDisplayFixtures, { serviceIcon, native: !!distribution })
+        await context.addInitScript(installDisplayFixtures, {
+          serviceIcon, native: !!distribution || !!enterprise, enterprise: !!enterprise,
+        })
         const page = await context.newPage(),
           errors: string[] = [], messages: string[] = []
         page.setDefaultTimeout(10000)
@@ -613,6 +635,56 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             expect(JSON.stringify(turn)).toContain('Hello AMS')
             expect(turn).not.toHaveProperty('max_completion_tokens')
             await expect.poll(() => submitted.some(body => !body.tools && body.max_completion_tokens === 256)).toBe(true)
+            expect(errors).toEqual([])
+            return
+          }
+          if (enterprise) {
+            const market = page.locator('[data-navigation-column]').getByRole('button', { name: '市场', exact: true })
+            await page.locator('[data-expert-badge]').waitFor()
+            await page.emulateMedia({ colorScheme: 'light' })
+            await market.click()
+            const row = page.getByRole('article', { name: '库存查询' })
+            await row.getByRole('button', { name: '接入', exact: true }).press('Enter')
+            const approve = page.getByRole('button', { name: '确认接入' })
+            const authorize = page.getByRole('button', { name: '去授权' })
+            await authorize.hover()
+            expect(await approve.isDisabled()).toBe(true)
+            await page.screenshot({ path: join(repository, '.artifacts/market-mcp-auth.png') })
+            await authorize.press('Enter')
+            await expect.poll(() => enterprise.portal.mock.calls.length).toBe(1)
+            enterprise.gateway.connected = true
+            await page.emulateMedia({ colorScheme: 'dark' })
+            await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+            await page.getByText('已授权', { exact: true }).waitFor()
+            const tools = page.locator('summary').filter({ hasText: '可用工具' })
+            const stock = page.getByText('查询商品库存', { exact: true })
+            await stock.waitFor()
+            await tools.press('Enter')
+            await stock.waitFor({ state: 'hidden' })
+            await tools.click()
+            await stock.waitFor()
+            await approve.hover()
+            await page.screenshot({ path: join(repository, '.artifacts/market-mcp-tools.png') })
+            await approve.click()
+            const mine = page.getByRole('navigation', { name: '市场' }).getByRole('button', { name: '库存查询' })
+            await mine.waitFor()
+            expect(enterprise.gateway.call).not.toHaveBeenCalled()
+            await page.getByRole('button', { name: '在对话中使用', exact: true }).click()
+            await page.getByRole('button', { name: '在本对话中启用并使用' }).press('Enter')
+            const chip = page.locator('[data-composer-chip="actvero.application"]')
+            await chip.waitFor()
+            expect(await chip.textContent()).toContain('库存查询')
+            await market.click()
+            await mine.click()
+            await page.getByRole('button', { name: '断开授权' }).click()
+            const confirm = page.getByRole('dialog', { name: '断开个人授权？' })
+            await confirm.getByText(/所有使用此服务/).waitFor()
+            await confirm.getByText('取消', { exact: true }).click()
+            expect(enterprise.gateway.closed).toBe(false)
+            await page.getByRole('button', { name: '断开授权' }).click()
+            await confirm.getByRole('button', { name: '断开授权' }).click()
+            await authorize.waitFor()
+            expect(enterprise.gateway.closed).toBe(true)
             expect(errors).toEqual([])
             return
           }

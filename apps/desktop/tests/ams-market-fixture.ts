@@ -64,8 +64,8 @@ export async function distributionFixture() {
     config.duringDownload()
     return config.corrupt ? Buffer.from('partial') : data.bytes
   })
-  const account = { market: () => config.scope, distribution, refresh: async () => {} }
-  const create = (member: Pick<AmsAccount, 'market' | 'distribution' | 'refresh'> = account) =>
+  const account = { market: () => config.scope, distribution, refresh: async () => {}, personalCenter: async () => {} }
+  const create = (member: Pick<AmsAccount, 'market' | 'distribution' | 'refresh' | 'personalCenter'> = account) =>
     new AmsMarket({ root: join(root, 'market'), account: member, skills, changed, check })
   const market = create()
   type App = { id: string; releaseKey: string; skill: string; installation?: { enabled: boolean; version: string; update: boolean } }

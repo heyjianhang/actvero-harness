@@ -49,7 +49,7 @@ Local development uses AMS API `http://127.0.0.1:18601`, issuer `http://127.0.0.
 
 ## Delivery scope
 
-Enterprise models follow the current member’s catalog. Chat requires a budget plan and an available gateway. The existing [expert, skill and MCP managers](../packages/actvero/capability-ui/README.md) and [workbenches](workbenches.md) retain their local or original platform sources. See the [desktop reference](../apps/desktop/README.md) for packaging.
+Enterprise models follow the current member’s catalog. Chat requires a budget plan and an available gateway. The [market](../packages/actvero/capability-ui/README.md) offers authorized AMS apps, skills and enterprise MCP servers. Experts and [workbenches](workbenches.md) retain their local or original platform sources. See the [desktop reference](../apps/desktop/README.md) for packaging.
 
 [Capability integration and acceptance](capabilities.md).
 

@@ -8,18 +8,18 @@ import { expect, it, onTestFinished } from 'vitest'
 import { createDirectory, type CliSetup } from '../src/client/application-directory.ts'
 import { applicationSource } from '../src/client/application-input.ts'
 
-function setup(cli?: CliSetup) {
+function setup(cli?: CliSetup, enterpriseMcp = false) {
   const ctx = new Context()
   const actions: string[] = []
   const installation = { id: 'local-1', enabled: true, versionId: 'first', scope: 'profile', serviceId: '' }
-  const connection = { id: 'server', scope: 'account-1', name: 'Odoo', description: 'Orders', required: false }
+  const connection = { managed: enterpriseMcp, id: 'server', scope: 'account-1', name: 'Odoo', description: 'Orders', required: false }
   const selection = { enabled: ['server'], ready: ['server'], rows: [connection] }
   const subscription = new Set<() => void>()
   const subscribe = (fn: () => void) => { subscription.add(fn); return () => { subscription.delete(fn) } }
   const invalidate = () => { for (const fn of subscription) fn() }
   window.actveroSkills = { subscribe, request: async (action) => {
     actions.push(action)
-    return [{ id: 'minutes', name: 'Meeting notes', skill: 'actvero-app-minutes', installation, cli }]
+    return [{ id: 'minutes', name: 'Meeting notes', skill: enterpriseMcp ? '' : 'actvero-app-minutes', installation, cli, enterpriseMcp }]
   } }
   window.actveroConnectors = { subscribe, request: async (action) => {
     actions.push(action)
@@ -107,4 +107,18 @@ it('uses a linked app only while the same account and conversation still provide
   f.installation.serviceId = ''
   await expect(f.serialize(app!.value!)).rejects.toThrow('appInvalid')
   expect(f.actions).not.toContain('select')
+})
+
+it('offers one MCP-only application and rechecks its managed connection before sending', async () => {
+  const f = setup(undefined, true)
+  f.installation.serviceId = f.connection.id
+  f.connection.name = 'Meeting notes'
+  const apps = await f.candidates('meeting')
+  expect(apps).toHaveLength(1)
+  const ref = apps[0]!.value!
+  expect(await f.serialize(ref)).toBe('@Meeting notes')
+  f.selection.ready = []
+  await expect(f.serialize(ref)).rejects.toThrow('appInvalid')
+  f.invalidate()
+  expect(await f.candidates('meeting')).toEqual([])
 })

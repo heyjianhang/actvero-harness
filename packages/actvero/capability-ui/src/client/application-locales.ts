@@ -1,5 +1,14 @@
 /** Application directory, connection controls and composer feedback. */
 export const applicationZh = {
+  enterpriseMcp: '企业 MCP', mcpShared: '企业共享', mcpEmployee: '员工身份', mcpPersonal: '个人 OAuth', mcpNone: '无需额外认证',
+  mcpGranted: '已授权', mcpReady: '服务可用',
+  mcpCheck: '重新检查', mcpTools: '可用工具', mcpDenied: '暂无可用工具', mcpConfirm: '去确认', mcpAuthorize: '去授权',
+  mcpReview: '确认接入', mcpReviewAgain: '重新确认工具', mcpReviewChanged: '工具或权限已变更，请核对后重新确认。',
+  mcpPortalHint: '请在个人中心的「已连接服务」中完成授权，返回后会自动检查。',
+  mcpPortalFailed: '无法打开个人中心，请检查企业服务器设置。',
+  mcpDisconnect: '断开授权', mcpDisconnectTitle: '断开个人授权？',
+  mcpDisconnectHint: '所有使用此服务的应用和对话都会断开。如只想从本机移除，请选择「移除应用」。',
+  mcpDisconnectFailed: '无法确认断开结果，请重新检查连接状态。',
   enterprise: '通用', appUpdate: '更新', appUpdated: '应用已更新', appUpdateAvailable: '有更新',
   appInstalledVersion: '已安装版本', appReleaseNotes: '更新说明', appSetupNeeded: '待接入',
   appSetupHint: '此应用还需要外部服务、工具或其他接入步骤，当前版本仅支持查看详情。',
@@ -44,6 +53,15 @@ export const applicationZh = {
   appUnavailable: '请在桌面端接入应用。', appEdit: '管理自定义项', appBusy: '处理中…',
 }
 export const applicationEn: Record<keyof typeof applicationZh, string> = {
+  enterpriseMcp: 'Enterprise MCP', mcpShared: 'Shared credentials', mcpEmployee: 'Employee identity', mcpPersonal: 'Personal OAuth', mcpNone: 'No additional sign-in',
+  mcpGranted: 'Authorized', mcpReady: 'Available',
+  mcpCheck: 'Check again', mcpTools: 'Available tools', mcpDenied: 'No tools available', mcpConfirm: 'Confirm access', mcpAuthorize: 'Authorize',
+  mcpReview: 'Confirm connection', mcpReviewAgain: 'Review tools again', mcpReviewChanged: 'Tools or permissions changed. Review the updated list and confirm again.',
+  mcpPortalHint: 'Authorize this service under Connected services in your account. Access will be checked when you return.',
+  mcpPortalFailed: 'Could not open your account. Check the server settings.',
+  mcpDisconnect: 'Disconnect', mcpDisconnectTitle: 'Disconnect your account?',
+  mcpDisconnectHint: 'This disconnects the service in every app and conversation. Choose Remove app to remove just this app from the device.',
+  mcpDisconnectFailed: 'Could not confirm disconnection. Check the connection status again.',
   enterprise: 'General', appUpdate: 'Update', appUpdated: 'App updated', appUpdateAvailable: 'Update available',
   appInstalledVersion: 'Installed version', appReleaseNotes: 'Release notes', appSetupNeeded: 'Setup pending',
   appSetupHint: 'This app requires additional services, tools or setup steps. Only details are available in this version.',
