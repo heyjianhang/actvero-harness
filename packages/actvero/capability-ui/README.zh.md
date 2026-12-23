@@ -131,6 +131,6 @@ Host 提供者通过 Cordis effect 注册元信息、可选 JSON 适配器与专
 
 ### 开发备注
 
-无。
+客户端按[应用市场与配置向导](src/client/market/)、[资料库](src/client/library/)和[工作台](src/client/workbenches/)组织。[工作台服务](src/workbench-runtime.ts)调用[存储、投影与本机工具](src/workbench/)。插件和工作台模板通过包的公开导出使用这些能力。
 
 工作台数据生命周期使用 API 1.8：首次打开执行可重入初始化，数据版本变化执行迁移，成功后更新实例标记。卸载默认保留数据；显式清理先停止提供者、运行作者 cleanup、删除该提供者的托管数据，再由原生安装器卸载。失败分别报告数据与安装结果，不回滚已完成的副作用。详见[开发指南](../../../actvero/docs/development/workbench-development.zh.md#lifecycle)。外部 Agent 的开发资料导出为普通文件，完整编译器由独立开发套件提供。

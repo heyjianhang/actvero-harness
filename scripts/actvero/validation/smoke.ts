@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path'
 import { resolveDesktopTargetBuildPaths } from '../../../apps/desktop/scripts/desktop-build-paths.mjs'
 import { readDesktopRuntime, verifyDesktopRuntime } from '../../../apps/desktop/src/runtime-tree.ts'
 import { smokePreparedRuntime } from '../../../apps/desktop/scripts/smoke-prepared-runtime.ts'
-import type { BuildProduct } from '../../../apps/desktop/src/actvero/build-product.ts'
+import type { BuildProduct } from '../../../apps/desktop/src/actvero/runtime/build-product.ts'
 
 /** Verify that the actual ASAR carries the compiled Main bundle and resolves its external imports. */
 async function verifyMainImports(archive: string, executable: string): Promise<void> {

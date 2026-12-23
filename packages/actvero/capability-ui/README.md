@@ -131,6 +131,6 @@ Opening or closing a menu changes no model request prefix. Capability changes af
 
 ### Dev Note
 
-None.
+The client groups [market and setup](src/client/market/), [library](src/client/library/) and [workbench views](src/client/workbenches/). The [Workbench service](src/workbench-runtime.ts) uses [storage, projections and local tools](src/workbench/). Plugins and workbench templates consume the public package exports.
 
 Workbench data lifecycle uses API 1.8: first open runs restartable initialization, data-version changes run migration, and successful preparation updates the instance marker. Removal retains data by default; explicit cleanup stops the provider, invokes author cleanup, deletes that provider's managed data, then uses the native installer. Failures report data and installation outcomes separately without rolling back completed effects. See the [development guide](../../../actvero/docs/development/workbench-development.md#lifecycle). Guidance for external Agents is exported as ordinary files; the standalone developer kit supplies the complete compiler.

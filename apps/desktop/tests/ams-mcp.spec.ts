@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { AccountError } from '../src/actvero/policy.ts'
+import { AccountError } from '../src/actvero/account/policy.ts'
 import { mcpFixture } from './ams-mcp-fixture.ts'
 
 const signal = new AbortController().signal

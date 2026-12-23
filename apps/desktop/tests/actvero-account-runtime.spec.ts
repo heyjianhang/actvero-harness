@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AccountSnapshot } from '@actvero/dsh-client-account/protocol'
-import { ACCOUNT_IPC } from '../src/actvero/ipc.ts'
+import { ACCOUNT_IPC } from '../src/actvero/runtime/ipc.ts'
 
 const fake = vi.hoisted(() => ({
   handlers: new Map<string, (event: unknown, value?: unknown) => unknown>(),
@@ -19,8 +19,8 @@ vi.mock('electron', () => ({ app: { getPath: () => '/isolated', getAppPath: () =
   ipcMain: {
     handle: (name: string, action: (event: unknown, value?: unknown) => unknown) => fake.handlers.set(name, action), removeHandler: vi.fn(),
   } }))
-vi.mock('../src/actvero/secure-json.ts', () => ({ SecureJsonFile: class { async read(_p: string, fallback: unknown) { return fallback } async save() {} } }))
-vi.mock('../src/actvero/ams-account.ts', () => ({ AmsAccount: class {
+vi.mock('../src/actvero/account/secure-json.ts', () => ({ SecureJsonFile: class { async read(_p: string, fallback: unknown) { return fallback } async save() {} } }))
+vi.mock('../src/actvero/account/session.ts', () => ({ AmsAccount: class {
   constructor(options: { changed(value: AccountSnapshot): void }) {
     fake.changed = (value) => { fake.snapshot = value; options.changed(value) }
   }
@@ -33,7 +33,7 @@ vi.mock('../src/actvero/ams-account.ts', () => ({ AmsAccount: class {
   logout = fake.logout
   dispose() {}
 } }))
-const { installAccount } = await import('../src/actvero/runtime.ts')
+const { installAccount } = await import('../src/actvero/runtime/account.ts')
 const ready: AccountSnapshot = { phase: 'ready', baseUrl: 'https://example.test', brand: { name: 'ACTVERO' },
   user: { id: 'test', name: 'Test' }, organizations: [], organization: { tenantId: 'alpha', memberId: 'member', name: 'Alpha', status: 'active', needsLogin: false },
   quota: { phase: 'idle', windows: [] } }

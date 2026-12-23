@@ -1,6 +1,6 @@
 /** Display outcomes distinguish Client acknowledgement from business-data preparation. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { WorkbenchDisplay } from '../src/workbench-display.ts'
+import { WorkbenchDisplay } from '../src/workbench/display.ts'
 import type { WorkbenchDisplayCommand, WorkbenchDisplayState, WorkbenchId } from '../src/types.ts'
 
 const request = { id: 'test:display' as WorkbenchId, mode: 'business' as const }

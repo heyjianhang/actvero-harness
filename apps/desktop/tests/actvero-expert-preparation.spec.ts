@@ -17,7 +17,7 @@ vi.mock('electron',()=>({
   },
   shell:{ openExternal:async()=>{} },
 }))
-import { Capabilities } from '../src/actvero/capabilities/runtime.ts'
+import { Capabilities } from '../src/actvero/runtime/capabilities.ts'
 
 async function setup(){
   const root=await mkdtemp(join(tmpdir(),'actvero-expert-preparation-'))

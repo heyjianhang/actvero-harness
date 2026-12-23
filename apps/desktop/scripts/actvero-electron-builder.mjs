@@ -9,7 +9,7 @@ const appRoot = fileURLToPath(new URL('..', import.meta.url))
 
 /**
  * Create an unsigned local package without inheriting official publishing or signing settings.
- * @param {import('../src/actvero/build-product.ts').BuildProduct} product - Validated public defaults.
+ * @param {import('../src/actvero/runtime/build-product.ts').BuildProduct} product - Validated public defaults.
  * @param {string} directory - Prepared branding assets.
  * @param {NodeJS.ProcessEnv} env - Target environment.
  * @returns {object} electron-builder configuration; runtime verification runs before and after packing.

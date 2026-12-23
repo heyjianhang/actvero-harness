@@ -16,8 +16,8 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   const fs = await importOriginal<typeof import('node:fs/promises')>()
   return { ...fs, rename: (...args: Parameters<typeof fs.rename>) => native.rename(...args) }
 })
-const { SecureJsonFile } = await import('../src/actvero/secure-json.ts')
-const { configureProductIdentity } = await import('../src/actvero/native-identity.ts')
+const { SecureJsonFile } = await import('../src/actvero/account/secure-json.ts')
+const { configureProductIdentity } = await import('../src/actvero/runtime/native-identity.ts')
 const directories: string[] = []
 async function fixture() {
   const directory = await mkdtemp(join(tmpdir(), 'actvero-secure-json-'))

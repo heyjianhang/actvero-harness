@@ -423,11 +423,11 @@
     {
       // These existing Actvero views bind actions to individual rows. Keep diagnostics visible during their migration.
       "files": [
-        "packages/actvero/capability-ui/src/client/AppCapabilities.tsx",
-        "packages/actvero/capability-ui/src/client/Applications.tsx",
-        "packages/actvero/capability-ui/src/client/CommandSetup.tsx",
+        "packages/actvero/capability-ui/src/client/market/AppCapabilities.tsx",
+        "packages/actvero/capability-ui/src/client/market/Applications.tsx",
+        "packages/actvero/capability-ui/src/client/market/CommandSetup.tsx",
         "packages/actvero/capability-ui/src/client/Manager.tsx",
-        "packages/actvero/capability-ui/src/client/Market.tsx",
+        "packages/actvero/capability-ui/src/client/market/Market.tsx",
         "packages/actvero/capability-ui/src/client/SourceTabs.tsx",
         "packages/actvero/capability-ui/src/client/workbenches/Example.tsx",
         "packages/actvero/capability-ui/src/client/workbenches/Manager.tsx",

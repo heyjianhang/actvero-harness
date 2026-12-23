@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { prepareProductBranding, productAssetPath } from '../scripts/actvero-branding.ts'
 import { createActveroElectronBuilderConfig } from '../scripts/actvero-electron-builder.mjs'
 import { unpackIco } from '../scripts/render-tray-icon.ts'
-import { brandDesktopLocale } from '../src/actvero/brand-locale.ts'
+import { brandDesktopLocale } from '../src/actvero/runtime/brand-locale.ts'
 import { resolveDesktopLocale } from '../src/locale.ts'
 import { resolveDesktopPackageTarget } from '../scripts/package-target.ts'
 const repository = resolve(import.meta.dirname, '../../..')

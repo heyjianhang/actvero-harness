@@ -203,6 +203,8 @@ macOS and Linux GUI launches inherit only the session manager's environment, wit
 
 ## Develop
 
+For Actvero desktop development, start with the [launch and debugging guide](../../actvero/README.md). The main process separates [accounts and callbacks](src/actvero/account/), [AMS clients and catalogs](src/actvero/ams/), [installation and setup](src/actvero/installation/), [enterprise MCP](src/actvero/mcp/) and [startup and IPC](src/actvero/runtime/).
+
 The development application menu offers Reload Page (Cmd+R on macOS, Ctrl+R elsewhere) and Restart App and Host. Restart waits for Host shutdown before relaunching Electron and starting a new Host; neither action rebuilds source files.
 
 `dev:desktop` builds the current Host, client bundles, Web frontend, and Electron shell, projects the built CLI and private Desktop Host packages with their workspace dependencies into a disposable desktop npm project, and launches Electron without resolving dsh from npm:

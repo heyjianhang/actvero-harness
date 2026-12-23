@@ -2,8 +2,8 @@
 import { randomUUID } from 'node:crypto'
 import { onTestFinished, vi } from 'vitest'
 import { digest } from '@actvero/dsh-skills/package'
-import { marketItem, type Component, type DistributionAction, type MarketScope, type Selection } from '../src/actvero/ams-distribution.ts'
-import { cliPolicy } from '../src/actvero/ams-setup-policy.ts'
+import { marketItem, type Component, type DistributionAction, type MarketScope, type Selection } from '../src/actvero/ams/distribution.ts'
+import { cliPolicy } from '../src/actvero/installation/setup-policy.ts'
 import { distributionFixture } from './ams-market-fixture.ts'
 
 /** Supply an authorized app with a tool, alternate steps and an encrypted-storage test double.

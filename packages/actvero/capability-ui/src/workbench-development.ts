@@ -12,7 +12,7 @@ import { gt, valid } from 'semver'
 import { WORKBENCH_HOST_API_VERSION } from './workbench-version.ts'
 import { readWorkbenchPackage } from './workbench-archive.ts'
 import { localCapabilityCommand } from './workbench-local-protocol.ts'
-import { registerLocalCapabilities } from './workbench-local-tools.ts'
+import { registerLocalCapabilities } from './workbench/local-tools.ts'
 import type { WorkbenchRuntime } from './workbench-runtime.ts'
 import type { WorkbenchId } from './types.ts'
 

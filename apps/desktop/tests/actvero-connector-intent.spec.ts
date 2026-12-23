@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 const native = vi.hoisted(() => ({ root: '', handlers: new Map<string, unknown>() }))
 vi.mock('electron', () => ({ app: { getPath: () => native.root, once: () => {} }, dialog: {}, ipcMain: { handle: (name: string, handler: unknown) => native.handlers.set(name, handler), removeHandler: (name: string) => native.handlers.delete(name) }, safeStorage: { isEncryptionAvailable: () => true, encryptString: (value: string) => Buffer.from(value), decryptString: (value: Buffer) => value.toString() }, shell: { openExternal: async () => {} } }))
-import { Capabilities } from '../src/actvero/capabilities/runtime.ts'
-import type { CapabilityMainMessage } from '../src/actvero/capability-ipc.ts'
+import { Capabilities } from '../src/actvero/runtime/capabilities.ts'
+import type { CapabilityMainMessage } from '../src/actvero/runtime/capability-ipc.ts'
 
 function amsAccount(models: () => unknown[]) {
   return {

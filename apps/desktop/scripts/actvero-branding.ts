@@ -5,7 +5,7 @@ import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path
 import { createRequire } from 'node:module'
 import { readProductAssembly } from '../../../scripts/actvero/build/product.ts'
 import { packIco, TRAY_ICON_SIZES } from './render-tray-icon.ts'
-import type { BuildProduct } from '../src/actvero/build-product.ts'
+import type { BuildProduct } from '../src/actvero/runtime/build-product.ts'
 const sharp: typeof import('sharp').default = createRequire(new URL('../package.json', import.meta.url))('sharp')
 
 /**

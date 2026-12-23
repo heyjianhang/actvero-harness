@@ -1,11 +1,10 @@
 /** Native tool admission and Desktop IPC dispatch for local capability management. */
 import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
+import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { Context } from '@deepseek-ai/cordis'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
-import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
-import ToolRuntime from '@deepseek-ai/dsh-tools'
 import { expect, it, vi } from 'vitest'
-import { registerLocalCapabilities } from '../src/workbench-local-tools.ts'
+import { registerLocalCapabilities } from '../src/workbench/local-tools.ts'
 
 it('lists local Skills and refuses installation when the native approval path cannot authorize it', async () => {
   const ctx = new Context()
@@ -20,8 +19,7 @@ it('lists local Skills and refuses installation when the native approval path ca
   Object.defineProperty(process, 'send', { value: request, configurable: true })
   Object.defineProperty(process, 'connected', { value: true, configurable: true })
   try {
-    await ctx.plugin(SystemPrompt, {})
-    await ctx.plugin(ToolRuntime)
+    await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(Object.assign((scope: Context) => { registerLocalCapabilities(scope) }, { inject: ['tools'] }))
     const call = (operation: string, input?: object) => executeToolFixture(ctx, {
       name: 'local_capabilities', callId: ToolCallId(operation), signal: new AbortController().signal,

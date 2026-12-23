@@ -1,10 +1,10 @@
-import type { BuildProduct } from './actvero/build-product.ts'
-import { brandDesktopLocale } from './actvero/brand-locale.ts'
-import { configureProductIdentity } from './actvero/native-identity.ts'
-import { Capabilities } from './actvero/capabilities/runtime.ts'
-import { installAccount } from './actvero/runtime.ts'
-import { logoutConfirmation } from './actvero/logout-confirmation.ts'
-import type { NativeAccount } from './actvero/runtime.ts'
+import type { BuildProduct } from './actvero/runtime/build-product.ts'
+import { brandDesktopLocale } from './actvero/runtime/brand-locale.ts'
+import { configureProductIdentity } from './actvero/runtime/native-identity.ts'
+import { Capabilities } from './actvero/runtime/capabilities.ts'
+import { installAccount } from './actvero/runtime/account.ts'
+import { logoutConfirmation } from './actvero/account/logout-confirmation.ts'
+import type { NativeAccount } from './actvero/runtime/account.ts'
 /** Electron shell: desktop project ownership, custom protocol, windows, and lifecycle. */
 
 import { installFileActions } from './file-actions.ts'

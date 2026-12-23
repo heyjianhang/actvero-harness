@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { Skills } from '@actvero/dsh-skills/main'
 import { Connectors } from '@actvero/dsh-connectors/main'
-import { manageLocalCapability } from '../src/actvero/capabilities/local-management.ts'
+import { manageLocalCapability } from '../src/actvero/runtime/local-management.ts'
 
 it('installs a package for native discovery and edits one file without dropping its other resources', async () => {
   const root = await mkdtemp(join(tmpdir(), 'actvero-local-management-'))

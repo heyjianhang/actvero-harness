@@ -1,4 +1,4 @@
-import { isCapabilityHostMessage,type CapabilityHostMessage,type CapabilityMainMessage } from './actvero/capability-ipc.ts'
+import { isCapabilityHostMessage,type CapabilityHostMessage,type CapabilityMainMessage } from './actvero/runtime/capability-ipc.ts'
 /** Electron Node-mode child lifecycle for the shared Web application. */
 
 import { spawn, type ChildProcess, type Serializable } from 'node:child_process'

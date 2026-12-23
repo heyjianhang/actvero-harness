@@ -6,4 +6,4 @@ export { CapabilityIdentity } from './CapabilityIdentity.tsx'
 /** Consistent page rhythm and application rows for installed and available skills. */
 export { default as marketStyles } from './applications.module.css'
 /** Shared static icon renderer supporting remote AMS artwork for skills. */
-export { SkillMark } from './application-icons.tsx'
+export { SkillMark } from './market/application-icons.tsx'

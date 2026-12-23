@@ -4,8 +4,8 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { it, expect, vi, onTestFinished } from 'vitest'
 import type { AmsServer } from '@actvero/dsh-client-account/protocol'
 import type { LocalState } from '@actvero/dsh-skills/contracts'
-import { AmsClient, type AmsSession } from '../src/actvero/ams-client.ts'
-import { AmsAccount } from '../src/actvero/ams-account.ts'
+import { AmsClient, type AmsSession } from '../src/actvero/ams/client.ts'
+import { AmsAccount } from '../src/actvero/account/session.ts'
 import { distributionFixture } from './ams-market-fixture.ts'
 
 async function fixture(release?: Awaited<ReturnType<typeof distributionFixture>>['first']) {

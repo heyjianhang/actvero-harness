@@ -5,8 +5,8 @@ import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@actvero/dsh-skills/contracts'
 import type {} from '@actvero/dsh-connectors/contracts'
 import { expect, it, onTestFinished } from 'vitest'
-import { createDirectory, type CliSetup } from '../src/client/application-directory.ts'
-import { applicationSource } from '../src/client/application-input.ts'
+import { createDirectory, type CliSetup } from '../src/client/market/application-directory.ts'
+import { applicationSource } from '../src/client/market/application-input.ts'
 
 function setup(cli?: CliSetup, enterpriseMcp = false) {
   const ctx = new Context()

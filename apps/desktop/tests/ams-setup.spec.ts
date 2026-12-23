@@ -3,8 +3,8 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { MemberCli } from '../src/actvero/ams-cli.ts'
-import { cliPolicy } from '../src/actvero/ams-setup-policy.ts'
+import { MemberCli } from '../src/actvero/installation/cli.ts'
+import { cliPolicy } from '../src/actvero/installation/setup-policy.ts'
 import { setupFixture } from './ams-setup-fixture.ts'
 
 const unix = it.skipIf(process.platform === 'win32')

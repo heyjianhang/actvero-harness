@@ -1,5 +1,5 @@
 import type { Configuration, MacConfiguration, WindowsConfiguration, NsisOptions } from 'electron-builder'
-import type { BuildProduct } from '../src/actvero/build-product.ts'
+import type { BuildProduct } from '../src/actvero/runtime/build-product.ts'
 
 /** Concrete brand fields emitted for an unsigned local installer. */
 export interface ActveroElectronBuilderConfig extends Omit<Configuration, 'extraMetadata' | 'extraResources' | 'artifactName'> {

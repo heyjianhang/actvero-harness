@@ -169,7 +169,7 @@ vi.mock('../src/update-coordinator.ts', () => ({ DesktopUpdateCoordinator: class
   check = vi.fn(async () => this.state)
   dispose = vi.fn()
 } }))
-vi.mock('../src/actvero/runtime.ts', () => ({
+vi.mock('../src/actvero/runtime/account.ts', () => ({
   installAccount: (options: {
     enabled: boolean
     enter(value?: { activate?: boolean }): Promise<void>
@@ -274,9 +274,13 @@ it.each([false, true])('starts welcome onboarding without carrying update focus 
   expect(state.moveTopWorkspace).not.toHaveBeenCalled()
   expect(state.focusWorkspace).not.toHaveBeenCalled()
   expect(state.windowOptions).toMatchObject({
-    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 18 }, vibrancy: 'sidebar' } : {}),
+    ...(process.platform === 'darwin' ? {
+      titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 18 },
+      backgroundColor: '#f9fafb', acceptFirstMouse: true,
+    } : {}),
     webPreferences: { contextIsolation: true, sandbox: true },
   })
+  if (process.platform === 'darwin') expect(state.windowOptions).not.toHaveProperty('vibrancy')
   expect(state.closeWelcome).toHaveBeenCalledOnce()
   activate()
   expect(state.showWorkspace).toHaveBeenCalledTimes(3)

@@ -5,10 +5,10 @@ import { expect, onTestFinished, vi } from 'vitest'
 import type { LocalState } from '@actvero/dsh-skills/contracts'
 import { Skills } from '@actvero/dsh-skills/main'
 import { digest, fail } from '@actvero/dsh-skills/package'
-import type { AmsAccount } from '../src/actvero/ams-account.ts'
-import type { SetupHost } from '../src/actvero/ams-setup.ts'
-import { AmsMarket } from '../src/actvero/ams-market.ts'
-import type { MarketScope, MarketItem, DistributionAction, Selection } from '../src/actvero/ams-distribution.ts'
+import type { AmsAccount } from '../src/actvero/account/session.ts'
+import type { SetupHost } from '../src/actvero/installation/setup.ts'
+import { AmsMarket } from '../src/actvero/ams/market.ts'
+import type { MarketScope, MarketItem, DistributionAction, Selection } from '../src/actvero/ams/distribution.ts'
 
 /** Create a temporary catalog with independent app and skill releases and real native persistence.
  * @returns Test-only publisher, member store and download controls.

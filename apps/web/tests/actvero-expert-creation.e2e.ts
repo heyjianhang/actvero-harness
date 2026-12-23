@@ -8,7 +8,7 @@ import { createUserMessage, LlmAdapter, ToolCallId, type GenerateOptions, type S
 import * as ExpertHost from '@actvero/dsh-experts'
 import { Experts } from '@actvero/dsh-experts/main'
 import type { DependencyCatalog, ExpertAuthorDetail, ExpertSelection } from '@actvero/dsh-experts/contracts'
-import type { CapabilityHostMessage } from '../../desktop/src/actvero/capability-ipc.ts'
+import type { CapabilityHostMessage } from '../../desktop/src/actvero/runtime/capability-ipc.ts'
 import { launchWebScaffold } from './scaffold.ts'
 
 const skillContent = '编辑 SOP：先列提纲，保留报名与签到的数字口径，确认后才写成稿。'

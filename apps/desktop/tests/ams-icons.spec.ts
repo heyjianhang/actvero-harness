@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
-import { AmsIconResolver } from '../src/actvero/ams-icons.ts'
+import { AmsIconResolver } from '../src/actvero/ams/icons.ts'
 
 const cleanup: Array<() => Promise<void>> = []
 afterEach(async () => {

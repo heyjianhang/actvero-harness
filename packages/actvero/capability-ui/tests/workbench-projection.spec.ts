@@ -5,7 +5,7 @@ import { SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
 import { createLiveSession, MemorySessionDataService, restoreCheckpoint } from '@deepseek-ai/dsh-agent-loop-testkit'
 import Projections from '@deepseek-ai/dsh-session-projection'
 import { expect, it, onTestFinished } from 'vitest'
-import { workbenchProjection } from '../src/workbench-projection.ts'
+import { workbenchProjection } from '../src/workbench/projection.ts'
 import type { WorkbenchId, WorkbenchInstanceId } from '../src/types.ts'
 import type { WorkbenchObjectId } from '../src/workbench-reference.ts'
 

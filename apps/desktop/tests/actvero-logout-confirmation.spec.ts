@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { logoutConfirmation } from '../src/actvero/logout-confirmation.ts'
+import { logoutConfirmation } from '../src/actvero/account/logout-confirmation.ts'
 import { resolveDesktopLocale } from '../src/locale.ts'
 
 it('uses localized choices and cancellation for close, Escape and the default response', () => {

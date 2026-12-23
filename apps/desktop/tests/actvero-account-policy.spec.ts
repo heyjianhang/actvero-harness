@@ -1,7 +1,7 @@
 /** AMS URLs and loopback authentication callbacks are external input. */
 import { describe, expect, it } from 'vitest'
-import { listenCallback } from '../src/actvero/callback.ts'
-import { platformUrl, trustedUrl } from '../src/actvero/policy.ts'
+import { listenCallback } from '../src/actvero/account/callback.ts'
+import { platformUrl, trustedUrl } from '../src/actvero/account/policy.ts'
 
 const baseUrl = 'https://ams.example'
 const issuer = 'https://sso.example/oauth2'

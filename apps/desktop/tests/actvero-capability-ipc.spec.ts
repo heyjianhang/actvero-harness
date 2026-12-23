@@ -1,5 +1,5 @@
 import { describe,it,expect } from 'vitest'
-import { isCapabilityHostMessage } from '../src/actvero/capability-ipc.ts'
+import { isCapabilityHostMessage } from '../src/actvero/runtime/capability-ipc.ts'
 const id='11111111-1111-4111-8111-111111111111'
 describe('closed capability Host protocol',()=>{
   it('accepts a bounded chat body and cancellation without allowing caller-selected destinations', () => {

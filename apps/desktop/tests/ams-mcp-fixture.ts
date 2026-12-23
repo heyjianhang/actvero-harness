@@ -1,6 +1,6 @@
 /** Isolated AMS member catalog and gateway shared by UI, Host and Main tests. */
 import { vi } from 'vitest'
-import type { DistributionAction, MarketItem, McpMode, Selection, MarketScope } from '../src/actvero/ams-distribution.ts'
+import type { DistributionAction, MarketItem, McpMode, Selection, MarketScope } from '../src/actvero/ams/distribution.ts'
 import { distributionFixture } from './ams-market-fixture.ts'
 
 /** Build a member installation backed by an in-memory MCP gateway and a real package store.

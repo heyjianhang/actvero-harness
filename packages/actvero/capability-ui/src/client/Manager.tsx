@@ -1,7 +1,7 @@
 import { zh, en } from './locales.ts'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
-import { registerMarket } from './Market.tsx'
+import { registerMarket } from './market/Market.tsx'
 import { selectors } from './selectors.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'

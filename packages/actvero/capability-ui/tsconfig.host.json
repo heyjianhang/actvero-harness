@@ -12,6 +12,7 @@
     "src/index.ts",
     "src/types.ts",
     "src/workbench-*.ts",
+    "src/workbench/*.ts",
     "src/checklist.ts",
     "src/checklist-data.ts",
     "src/library.ts",

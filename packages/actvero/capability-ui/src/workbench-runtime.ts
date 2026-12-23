@@ -19,16 +19,16 @@ import type {} from './workbench-development.ts'
 import type {} from './workbench-expert-policy.ts'
 import type { WorkbenchActivation, WorkbenchProvider, WorkbenchRuntimeContext } from './workbench-provider.ts'
 import { prepareWorkbenchData } from './workbench-lifecycle.ts'
-import { WorkbenchDisplay } from './workbench-display.ts'
+import { WorkbenchDisplay } from './workbench/display.ts'
 import { workbenchAIEnabled, workbenchJsonStorage } from './workbench-provider.ts'
 import { resolveWorkbenchProtocol } from './workbench-protocol.ts'
-import { installedWorkbenchCli } from './workbench-cli.ts'
+import { installedWorkbenchCli } from './workbench/cli.ts'
 import type { WorkbenchActionRequest, WorkbenchBinding, WorkbenchBindRequest, WorkbenchDocument, WorkbenchId, WorkbenchDevelopmentResources,
   WorkbenchDisplayChannelId, WorkbenchDisplayCommand, WorkbenchDisplayRequest, WorkbenchDisplayRequestId, WorkbenchDisplayResult,
   WorkbenchEnvironment, WorkbenchInstanceId, WorkbenchRuntimeEntry, WorkbenchExpertEntry, WorkbenchSelection, WorkbenchTarget, WorkbenchObjectTarget } from './types.ts'
-import type { workbenchDomain } from './workbench-storage.ts'
+import type { workbenchDomain } from './workbench/storage.ts'
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
-import { workbenchIdSchema } from './workbench-projection.ts'
+import { workbenchIdSchema } from './workbench/projection.ts'
 import type { WorkbenchObjectId } from './workbench-reference.ts'
 
 /** Build-owned text resources embedded in the packaged Host; source execution reads the same asset tree. */
