@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { setupRecord } from './ams-setup.ts'
 import { z } from 'zod'
 import { LocalSkills } from '@actvero/dsh-skills/local'
 import { digest, fail, unpack } from '@actvero/dsh-skills/package'
@@ -14,6 +15,7 @@ const installed = z.object({
   release: z.string(),
   enabled: z.boolean(),
   entry: z.string(),
+  setup: setupRecord.optional(),
   mcp: z.object({
     servers: z.array(z.object({ source: z.string().min(1), name: z.string().min(1) })).min(1),
     approval: z.string().regex(/^[a-f0-9]{64}$/),
@@ -24,7 +26,7 @@ const installed = z.object({
     name: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
     source: z.string(),
   })),
-}).refine(row => row.skills.length > 0 || !!row.mcp)
+}).refine(row => row.skills.length > 0 || !!row.mcp || !!row.setup)
 export type Installation = z.infer<typeof installed>
 type Part = Installation['skills'][number]
 

@@ -11,7 +11,7 @@ import { applicationSource } from '../src/client/application-input.ts'
 function setup(cli?: CliSetup, enterpriseMcp = false) {
   const ctx = new Context()
   const actions: string[] = []
-  const installation = { id: 'local-1', enabled: true, versionId: 'first', scope: 'profile', serviceId: '' }
+  const installation = { configured: false, setupReady: true, id: 'local-1', enabled: true, versionId: 'first', scope: 'profile', serviceId: '' }
   const connection = { managed: enterpriseMcp, id: 'server', scope: 'account-1', name: 'Odoo', description: 'Orders', required: false }
   const selection = { enabled: ['server'], ready: ['server'], rows: [connection] }
   const subscription = new Set<() => void>()
@@ -19,6 +19,7 @@ function setup(cli?: CliSetup, enterpriseMcp = false) {
   const invalidate = () => { for (const fn of subscription) fn() }
   window.actveroSkills = { subscribe, request: async (action) => {
     actions.push(action)
+    if (action === 'applicationUse') return { commands: [{ name: 'helper', argv: ['~/demo/meeting helper'] }] }
     return [{ id: 'minutes', name: 'Meeting notes', skill: enterpriseMcp ? '' : 'actvero-app-minutes', installation, cli, enterpriseMcp }]
   } }
   window.actveroConnectors = { subscribe, request: async (action) => {
@@ -60,6 +61,17 @@ it('resolves an @app to an explicit skill only while the same installation is en
   f.installation.versionId = 'replacement'
   await expect(f.serialize(app!.value!)).rejects.toThrow('appInvalid')
   await expect(f.serialize('broken')).rejects.toThrow('appInvalid')
+})
+
+it('adds the verified command only when the configured app is explicitly sent', async () => {
+  const f = setup()
+  f.installation.configured = true
+  const [app] = await f.candidates('meeting')
+  expect(f.actions).not.toContain('applicationUse')
+  expect(await f.serialize(app!.value!)).toMatchInlineSnapshot('" /actvero-app-minutes (helper ["~/demo/meeting helper"]) "')
+  f.installation.setupReady = false
+  await expect(f.serialize(app!.value!)).rejects.toThrow('cliRequired')
+  expect(f.actions.filter(action => action === 'applicationUse')).toHaveLength(1)
 })
 
 it('hides unavailable apps and rechecks dependencies before sending an existing reference', async () => {

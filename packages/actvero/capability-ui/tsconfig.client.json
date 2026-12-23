@@ -22,6 +22,12 @@
   ],
   "references": [
     {
+      "path": "../../client/ui-connector-account/tsconfig.client.json"
+    },
+    {
+      "path": "../../client/ui-plugin-manager/tsconfig.client.json"
+    },
+    {
       "path": "../../api/workspace-files/tsconfig.client.json"
     },
     {
@@ -98,6 +104,9 @@
     },
     {
       "path": "../../client/ui-sidebar-documentpreview/tsconfig.client.json"
+    },
+    {
+      "path": "../../util/crypto/tsconfig.json"
     },
     {
       "path": "../../util/text-search/tsconfig.json"

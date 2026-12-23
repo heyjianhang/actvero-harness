@@ -6,6 +6,7 @@ import type { LocalState } from '@actvero/dsh-skills/contracts'
 import { Skills } from '@actvero/dsh-skills/main'
 import { digest, fail } from '@actvero/dsh-skills/package'
 import type { AmsAccount } from '../src/actvero/ams-account.ts'
+import type { SetupHost } from '../src/actvero/ams-setup.ts'
 import { AmsMarket } from '../src/actvero/ams-market.ts'
 import type { MarketScope, MarketItem, DistributionAction, Selection } from '../src/actvero/ams-distribution.ts'
 
@@ -65,8 +66,8 @@ export async function distributionFixture() {
     return config.corrupt ? Buffer.from('partial') : data.bytes
   })
   const account = { market: () => config.scope, distribution, refresh: async () => {}, personalCenter: async () => {} }
-  const create = (member: Pick<AmsAccount, 'market' | 'distribution' | 'refresh' | 'personalCenter'> = account) =>
-    new AmsMarket({ root: join(root, 'market'), account: member, skills, changed, check })
+  const create = (member: Pick<AmsAccount, 'market' | 'distribution' | 'refresh' | 'personalCenter'> = account, setupHost?: SetupHost) =>
+    new AmsMarket({ root: join(root, 'market'), account: member, skills, changed, check, ...(setupHost ? { setupHost } : {}) })
   const market = create()
   type App = { id: string; releaseKey: string; skill: string; installation?: { enabled: boolean; version: string; update: boolean } }
   const app = async () => (await market.dispatch('applications') as App[])[0]!
@@ -84,5 +85,8 @@ export async function distributionFixture() {
     config.app = app
     config.skill = skill
   }
-  return { config, create, market, state, name, app, first, second, publish, release, installApp, installSkill, distribution, changed }
+  return {
+    config, create, market, state, name, root, skills, app, first, second, publish, release,
+    installApp, installSkill, distribution, changed,
+  }
 }

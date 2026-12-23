@@ -49,6 +49,11 @@ export class Capabilities {
     this.skills=new Skills({ root:join(root,'skills'),identity:()=>this.identity(),issue,changed:(reason)=>{if(reason!=='identity')this.skillRevision++;changed()},syncHost:async(name,skillId)=>{await this.control('actvero:skills:sync',{ ...(name?{ name }:{}),...(skillId?{ skillId }:{}) })},openExternal:url=>shell.openExternal(url) })
     this.market = account instanceof AmsAccount ? new AmsMarket({
       account, skills: this.skills, root: join(root, 'distribution'),
+      setupHost: {
+        save: (path, value) => this.save(path, value), read: path => this.read(path, null),
+        connector: connector => this.control('actvero:skills:sync', { connector }),
+        open: url => shell.openExternal(url),
+      },
       changed: () => { this.skillRevision++; changed() },
       check: async (name, skillId) => { await this.control('actvero:skills:sync', { name, skillId }) },
     }) : this.skills
@@ -138,6 +143,7 @@ export class Capabilities {
     if (this.account instanceof AmsAccount) {
       const scope = this.account.market()
       if (this.marketScope?.items !== scope?.items || this.marketScope?.epoch !== scope?.epoch) {
+        if (this.market instanceof AmsMarket) this.market.setup.invalidate()
         this.enterprise?.invalidate()
         this.marketScope = scope
         this.skillRevision++
@@ -166,7 +172,7 @@ export class Capabilities {
   private save(path:string,value:unknown){return this.storage.save(path,value)}
   private authorize(event:IpcMainInvokeEvent){if(event.senderFrame!==event.sender.mainFrame||!this.windows().some(w=>w&&!w.isDestroyed()&&w.webContents===event.sender))throw new Error('unauthorized_sender');const url=new URL(event.senderFrame.url);if(url.protocol!==`${SCHEME}:`||url.hostname!=='app')throw new Error('unauthorized_origin')}
   attach(send:(message:CapabilityMainMessage)=>void){this.close();this.send=send}
-  close(){this.enterprise?.invalidate();this.workbenchPlatform.invalidate();this.selections.invalidate();this.send=undefined;for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(new Error('capability_host_unavailable'))}this.pending.clear();for(const c of this.active.values())c.abort();this.active.clear()}
+  close(){if(this.market instanceof AmsMarket)this.market.setup.invalidate();this.enterprise?.invalidate();this.workbenchPlatform.invalidate();this.selections.invalidate();this.send=undefined;for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(new Error('capability_host_unavailable'))}this.pending.clear();for(const c of this.active.values())c.abort();this.active.clear()}
   private changed(){for(const w of this.windows())if(w&&!w.isDestroyed())for(const kind of ['skills','connectors','experts'])w.webContents.send(`actvero:${kind}:changed`);try{this.send?.({ type:'actvero:skills:changed' });this.send?.({ type:'actvero:mcp:changed' });this.send?.({ type:'actvero:llm:changed' })}catch{/* Host restart republishes from persistent state. */}}
   private control(type:'actvero:skills:sync'|'actvero:experts:control',value:Record<string,unknown>):Promise<unknown>{return new Promise((resolve,reject)=>{if(!this.send){reject(new Error('capability_host_unavailable'));return}if(this.pending.size>=100){reject(new Error('operation_in_progress'));return}const id=randomUUID(),timer=setTimeout(()=>{this.pending.delete(id);reject(new Error('capability_host_timeout'))},45000);this.pending.set(id,{ resolve,reject,timer });try{this.send({ type,id,...value } as CapabilityMainMessage)}catch(e){clearTimeout(timer);this.pending.delete(id);reject(e as Error)}})}
   private async model(message: Extract<CapabilityHostMessage, { type:'actvero:llm:request' }>) {

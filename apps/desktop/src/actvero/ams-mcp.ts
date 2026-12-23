@@ -1,4 +1,5 @@
 /** Installed AMS services, with independent per-conversation consent and revocable Host bindings. */
+import { toolsReady } from './ams-setup.ts'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { digest } from '@actvero/dsh-skills/package'
@@ -156,10 +157,12 @@ export class AmsMcp {
     const empty = { rows: [], enabled: [], ready: [] }
     if (!scope || !scope.items.some(item => targets(item).length)) return empty
     const records = await this.store.read(scope)
+    const usable = await Promise.all(records.map(toolsReady))
     this.guard(scope, generation)
     const selected = new Set(choices.filter(choice => choice.enabled && choice.scope === scope.owner).map(choice => choice.id))
     const items = new Map(scope.items.map(item => [packageId(scope, item), item]))
-    const groups = records.flatMap((row) => {
+    const groups = records.flatMap((row, index) => {
+      if (!usable[index]) return []
       const grant = row.mcp
       if (!grant || !row.enabled) return []
       const item = items.get(row.id)

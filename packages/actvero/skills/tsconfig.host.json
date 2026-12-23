@@ -13,6 +13,9 @@
   ],
   "references": [
     {
+      "path": "../../client/ui-connector-account/tsconfig.host.json"
+    },
+    {
       "path": "../../../vendor/cordis/tsconfig.json"
     },
     {

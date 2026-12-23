@@ -1,10 +1,13 @@
 /** Member distribution adapter for the native skill provider and the application picker. */
 import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import type { Installed, LocalState, Skill } from '@actvero/dsh-skills/contracts'
 import type { Skills } from '@actvero/dsh-skills/main'
 import { digest, fail, SkillError } from '@actvero/dsh-skills/package'
 import type { AmsAccount } from './ams-account.ts'
 import { manifest, preview, type Component, type MarketItem, type MarketScope } from './ams-distribution.ts'
+import { AmsSetup, setupView, toolsReady, type SetupHost } from './ams-setup.ts'
+import { setupPlan } from './ams-setup-policy.ts'
 import { AmsMcp, mcpId } from './ams-mcp.ts'
 import { AmsPackages, locator, packageId, type Installation } from './ams-packages.ts'
 
@@ -26,8 +29,7 @@ function usesMcp(item: MarketItem) {
 
 function requiresSetup(item: MarketItem) {
   const app = item.application
-  return (!entry(item) && !usesMcp(item)) || !!app?.connector || !!app?.setup?.length || item.dependencies.some(key =>
-    key.startsWith('cli:') && !app?.optional_cli?.includes(key.slice(4)))
+  return (!entry(item) && !usesMcp(item)) || !!app?.connector || !!app?.setup?.length || item.dependencies.some(key => key.startsWith('cli:'))
 }
 
 function skillView(scope: MarketScope, item: MarketItem): Skill {
@@ -44,7 +46,7 @@ function skillView(scope: MarketScope, item: MarketItem): Skill {
   }
 }
 
-function appView(scope: MarketScope, item: MarketItem, row?: Installation) {
+function appView(scope: MarketScope, item: MarketItem, row?: Installation, ready = true) {
   const app = item.application
   const component = row?.skills.find(part => part.source === row.entry)
   return {
@@ -60,6 +62,7 @@ function appView(scope: MarketScope, item: MarketItem, row?: Installation) {
       installation: {
         id: row.id, versionId: row.versionId, enabled: row.enabled, scope: scope.owner,
         version: row.version, update: update(item, row),
+        ...(row.setup ? { configured: true, setupReady: ready } : {}),
         ...(row.mcp ? { serviceId: mcpId(row) } : {}),
       },
     } : {}),
@@ -78,6 +81,7 @@ type Account = Pick<AmsAccount, 'market' | 'distribution' | 'refresh' | 'persona
 type Options = {
   root: string
   account: Account
+  setupHost?: SetupHost
   skills: Skills
   changed(): void
   check(name: string, id: string): Promise<void>
@@ -85,9 +89,11 @@ type Options = {
 
 /** Exposes only currently authorized installations, with independent pins for apps and skills. */
 export class AmsMarket {
+  readonly setup: AmsSetup
   readonly mcp: AmsMcp
   private readonly store: AmsPackages
   constructor(private readonly options: Options) {
+    this.setup = new AmsSetup(options.root, options.setupHost)
     this.store = new AmsPackages(options.root)
     this.mcp = new AmsMcp(options.account, this.store, options.changed)
   }
@@ -106,6 +112,9 @@ export class AmsMarket {
     const expected = new Set(item.kind === 'app' ? item.dependencies : [resource(item)])
     if (scope.revision !== revision || resource(item) !== resource(selected) ||
       fingerprint(item) !== fingerprint(selected) || entry(item) !== entry(selected) ||
+      !isDeepStrictEqual(item.application?.setup, selected.application?.setup) ||
+      item.application?.connector !== selected.application?.connector ||
+      !isDeepStrictEqual(item.application?.optional_cli, selected.application?.optional_cli) ||
       expected.size !== components.length || !components.every(part => expected.delete(part.kind + ':' + part.source)))
       return fail('skill_version_changed')
     for (const part of components) {
@@ -143,11 +152,13 @@ export class AmsMarket {
       }
       skills.push({ name: part.name, entrypoint: 'SKILL.md', content: text.content, version: part.version })
     }
+    const setup = setupPlan(scope, item, components)
     const mcp = usesMcp(item) ? await this.mcp.detail(scope, item, components) : { servers: [] }
     this.guard(scope)
     return {
       skills,
       ...mcp,
+      ...(setup ? { setup: setupView(setup) } : {}),
       commands: components.filter(part => part.kind === 'cli').map(part => ({ name: part.name, version: part.version })),
     }
   }
@@ -156,8 +167,12 @@ export class AmsMarket {
     const id = packageId(scope, item)
     const main = entry(item)
     const expected = typeof input.sha256 === 'string' ? input.sha256 : undefined
-    if (requiresSetup(item) || (usesMcp(item) && !input.review)) return fail('application_setup_required')
+    if ((requiresSetup(item) && !input.setup) || (usesMcp(item) && !input.review)) return fail('application_setup_required')
     const parts = await this.components(scope, item)
+    const plan = setupPlan(scope, item, parts)
+    if (requiresSetup(item) && !plan) return fail('application_setup_required')
+    const setup = plan ? await this.setup.finish(scope, id, versionId, plan, input.setup) : undefined
+    this.guard(scope)
     let mcp: Installation['mcp']
     if (usesMcp(item)) {
       const result = await this.mcp.review(scope, item, parts)
@@ -178,8 +193,8 @@ export class AmsMarket {
       await this.options.check(target.name, target.id)
       skills.push(local)
     }
-    const row = { id, versionId, version: version(item), release: releaseKey(item, scope), enabled: true, entry: main ?? '', skills, mcp }
-    if (!main && mcp) return row
+    const row = { id, versionId, version: version(item), release: releaseKey(item, scope), enabled: true, entry: main ?? '', skills, mcp, setup }
+    if (!main && (mcp || setup)) return row
     const first = skills.find(part => part.source === main)
     if (!first) return fail('invalid_skill')
     const definition = await this.store.definition(scope, item, row, first)
@@ -202,7 +217,7 @@ export class AmsMarket {
           return { ...current, enabled: input.enabled }
         }
         if (releaseKey(item, scope) !== input.version_id) return fail('skill_version_changed')
-        if (current && !update(item, current) && !usesMcp(item)) return current
+        if (current && !update(item, current) && !usesMcp(item) && !requiresSetup(item)) return current
         const next = await this.prepare(scope, item, versionId, input)
         return { ...next, enabled: current?.enabled ?? true }
       })
@@ -210,6 +225,7 @@ export class AmsMarket {
       await this.store.discard(scope, versionId).catch(() => undefined)
       throw error
     }
+    if (input.setup && typeof input.setup === 'object' && 'session' in input.setup) this.setup.cancel(id, input.setup.session)
     if (item.kind !== 'skill') this.mcp.invalidate(id)
     this.options.changed()
   }
@@ -244,15 +260,36 @@ export class AmsMarket {
     if (action === 'applications') {
       if (!scope) return []
       const records = await this.store.read(scope)
+      const apps = await Promise.all(scope.items.filter(item => item.kind !== 'skill').map(async (item) => {
+        const row = records.find(row => row.id === packageId(scope, item))
+        return appView(scope, item, row, row ? await toolsReady(row) : true)
+      }))
       this.guard(scope)
-      return scope.items.filter(item => item.kind !== 'skill').map(item =>
-        appView(scope, item, records.find(row => row.id === packageId(scope, item))))
+      return apps
     }
     if (action.startsWith('application') || (typeof input.id === 'string' && input.id.startsWith('ams-'))) {
       if (!scope) return fail('reauthentication_required')
       const item = scope.items.find(item => packageId(scope, item) === input.id)
       if (!item) return fail('skill_unavailable')
       if (action === 'enable' || action === 'uninstall') return this.change(scope, item, action, input)
+      if (item.kind === 'app' && action === 'applicationSetup') {
+        const id = packageId(scope, item)
+        if (input.operation === 'stop') return this.setup.stop(id, input.session)
+        if (input.operation === 'cancel') return this.setup.cancel(id, input.session)
+        return this.setup.perform(scope, id, input, async () => {
+          const parts = await this.components(scope, item)
+          const plan = setupPlan(scope, item, parts)
+          if (!plan) return fail('application_setup_required')
+          return { plan, review: async () => !usesMcp(item) || !!(await this.mcp.review(scope, item, parts)).approval }
+        }, () => this.guard(scope))
+      }
+      if (item.kind === 'app' && action === 'applicationUse') {
+        const row = (await this.store.read(scope)).find(record => record.id === input.id && record.versionId === input.versionId)
+        if (!row) return fail('skill_version_changed')
+        const result = await this.setup.use(scope, row)
+        this.guard(scope)
+        return result
+      }
       const application = item.kind !== 'skill'
       if (application && (action === 'applicationAuthorize' || action === 'applicationDisconnect'))
         return this.mcp.manage(scope, item, action, input.server)
@@ -265,8 +302,10 @@ export class AmsMarket {
 
   private async active(scope: MarketScope) {
     const rows = await this.store.read(scope)
+    const usable = await Promise.all(rows.map(toolsReady))
     this.guard(scope)
-    return rows.flatMap((row) => {
+    return rows.flatMap((row, index) => {
+      if (!usable[index]) return []
       const item = scope.items.find(item => packageId(scope, item) === row.id)
       if (!row.enabled || !item) return []
       return row.skills.map(part => ({ item, row, part, target: locator(item, row.id, part) }))

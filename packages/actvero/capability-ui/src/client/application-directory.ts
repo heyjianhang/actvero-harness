@@ -2,6 +2,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { SetupOperation, SetupResult, SetupView } from './setup-types.ts'
 import type { CapabilityHub } from '../contracts.ts'
 
 interface Bridge {
@@ -39,7 +40,17 @@ interface Package extends Listing {
   cli?: CliSetup
   skill: string
   version: string
-  installation?: { id: string; versionId: string; enabled: boolean; scope: string; serviceId?: string; version?: string; update?: boolean }
+  installation?: {
+    id: string
+    versionId: string
+    enabled: boolean
+    scope: string
+    serviceId?: string
+    configured?: boolean
+    setupReady?: boolean
+    version?: string
+    update?: boolean
+  }
   conflict: boolean
 }
 
@@ -60,6 +71,7 @@ interface Connections {
 
 /** Public details of a release. No executable configuration or connection secrets. */
 export interface ApplicationDetail {
+  setup?: SetupView
   serviceUnavailable?: boolean
   mcpReview?: string
   mcpApproved?: boolean
@@ -113,6 +125,7 @@ export function installed(app: Application): boolean {
  * @returns True for apps without a command dependency or with a usable command.
  */
 export function cliAvailable(app: Application) {
+  if (app.kind === 'package' && app.installation?.setupReady === false) return false
   return app.kind !== 'package' || !app.cli || app.cli.status === 'ready' ||
     (!!app.installation && app.cli.status === 'found')
 }
@@ -209,6 +222,28 @@ export function createDirectory(ctx: Context, notify: CapabilityHub['notify']) {
       if (!disposed) notify(t('appFailed'))
     } finally { reload() }
   }
+  const setup = async (app: Application, operation: SetupOperation): Promise<SetupResult> => {
+    if (!skills || app.kind !== 'package') throw new Error('application_setup_required')
+    if (operation.operation !== 'finish') {
+      return await skills.request('applicationSetup', { id: app.id, ...operation }) as SetupResult
+    }
+    const { review, session, method, fingerprint, values, skipped } = operation
+    await skills.request('applicationInstall', {
+      id: app.id, version_id: app.releaseKey, review, setup: { session, method, fingerprint, values, skipped },
+    })
+    if (!disposed) {
+      notify(t(app.installation ? 'setupSaved' : 'appAdded'), 'success')
+      reload()
+    }
+    return { status: 'ready' }
+  }
+  const useSetup = async (app: Package) => {
+    if (!skills || !app.installation?.configured) return ''
+    const { commands, connector } = await skills.request('applicationUse', {
+      id: app.id, versionId: app.installation.versionId,
+    }) as { commands: { name: string; argv: string[] }[]; connector?: string }
+    return [connector, ...commands.map(tool => tool.name + ' ' + JSON.stringify(tool.argv))].filter(Boolean).join(' · ')
+  }
   const change = async (app: Application, action: 'install' | 'toggle' | 'remove' | 'check' | 'guide' | 'authorize' | 'disconnect', value?: string) => {
     if (!skills || app.kind !== 'package') return
     try {
@@ -282,7 +317,7 @@ export function createDirectory(ctx: Context, notify: CapabilityHub['notify']) {
     await connectors.request('select', { sessionId, id, enabled: true })
     return (await connected(sessionId)).find(app => app.id === id)
   }
-  return { state, available, watch, reload, inspect, link, change, suggest, enabled, connected, packages, enableService }
+  return { state, available, watch, reload, inspect, link, change, setup, useSetup, suggest, enabled, connected, packages, enableService }
 }
 
 /** UI operations share one plugin-scoped directory. */

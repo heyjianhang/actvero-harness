@@ -1,16 +1,18 @@
 /** Searchable app catalog and editable conversation starters for one installation. */
 import { TextSearchIndex } from '@deepseek-ai/dsh-util-text-search'
 import { useState } from 'react'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { PropsLocale, PropsRenderFactories } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button, ConfirmDialog, Input, Modal, RailIcon } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { AppIcon } from './application-icons.tsx'
 import { applicationKey, applicationService, cliAvailable, installed, type Application, type AppDirectory, type Directory } from './application-directory.ts'
 import { AppCapabilities, useApplicationDetail } from './AppCapabilities.tsx'
+import { ApplicationSetup } from './ApplicationSetup.tsx'
 import { CommandSetup } from './CommandSetup.tsx'
 import styles from './applications.module.css'
 
 type Locale = PropsLocale<'actvero.hub'>
-type Props = Locale & Pick<AppDirectory, 'change' | 'reload' | 'inspect' | 'link'> & {
+type Props = Locale & PropsRenderFactories & Pick<AppDirectory, 'change' | 'reload' | 'inspect' | 'link' | 'setup'> & {
+  openConnector(name: string): void
   directory: Directory
   selected?: string
   prepare(app: Application, prompt?: string): Promise<void>
@@ -33,7 +35,7 @@ function summary(app: Application, t: Locale['t']) {
 
 function appStatus(app: Application) {
   if (app.kind === 'package' && app.installation?.update) return 'appUpdateAvailable'
-  if (app.kind === 'package' && app.requiresSetup) return 'appSetupNeeded'
+  if (app.kind === 'package' && app.requiresSetup && !app.installation) return 'appSetupNeeded'
   if (!cliAvailable(app)) return 'cliPending'
   if (app.kind === 'package' && app.installation && !app.installation.enabled) return 'appDisabled'
   return installed(app) ? 'installedApp' : 'notInstalled'
@@ -44,12 +46,15 @@ function appStatus(app: Application) {
  * @returns App list, recovery view or detail page.
  */
 export function Applications({
-  directory, selected, t, change, reload, inspect, link, configure, detail, back, prepare, allServices, query, setQuery, custom,
+  directory, selected, t, change, reload, inspect, link, configure, detail, back, prepare, allServices,
+  query, setQuery, custom, setup, renderFactorySlot, openConnector,
 }: Props) {
+  const [wizard, configureApp] = useState<{ app: Extract<Application, { kind: 'package' }>; fingerprint: string }>()
   const [busy, setBusy] = useState<string>()
   const [remove, setRemove] = useState<Application>()
   const [enable, setEnable] = useState<{ app: Application; prompt?: string }>()
-  const current = directory.apps.find(item => applicationKey(item) === selected)
+  const current = directory.apps.find(item => applicationKey(item) === selected) ??
+    (directory.loading ? wizard?.app : undefined)
   const inspected = useApplicationDetail(current, inspect)
   const matches = new TextSearchIndex(directory.apps, app => ({
     fuzzy: [app.name, categoryName(app, t)], substring: [app.id, summary(app, t), ...app.examples],
@@ -67,12 +72,13 @@ export function Applications({
     else void perform(app, () => prepare(app, prompt))
   }
   const action = (app: Application, compact = false) => {
+    if (app.kind === 'package' && app.requiresSetup && (!app.installation || !cliAvailable(app) || !compact && app.enterpriseMcp && !inspected.detail?.mcpApproved)) {
+      return compact ? <Button className={styles.connect} onClick={() => detail(app)}>{t('cliConfigure')}</Button> : null
+    }
+    if (!compact && app.kind === 'package' && app.installation?.update && !cliAvailable(app)) return null
     if (!cliAvailable(app)) return <Button className={styles.connect} onClick={() => detail(app)}>
       <RailIcon name="cli" size={16} />{t('cliConfigure')}
     </Button>
-    if (app.kind === 'package' && app.requiresSetup && !app.installation) {
-      return compact ? <Button className={styles.connect} onClick={() => detail(app)}>{t('appSetupNeeded')}</Button> : null
-    }
     if (app.kind === 'package' && app.enterpriseMcp && !app.requiresSetup) {
       const snapshot = inspected.detail
       if (compact && !app.installation)
@@ -137,7 +143,10 @@ export function Applications({
     </div>}
   </>
   const appPage = (app: Application) => {
-    const usable = cliAvailable(app) && (app.kind === 'service' || !app.enterpriseMcp || inspected.detail?.mcpApproved) && (app.kind === 'package' ? app.installation?.enabled : app.added)
+    const plan = inspected.detail?.setup
+    const setting = app.kind === 'package' && app.requiresSetup && wizard?.app.id === app.id &&
+      wizard.app.installation?.versionId === app.installation?.versionId && wizard.fingerprint === plan?.fingerprint
+    const usable = !setting && cliAvailable(app) && (app.kind === 'service' || !app.enterpriseMcp || inspected.detail?.mcpApproved) && (app.kind === 'package' ? app.installation?.enabled : app.added)
     return <>
       <div className={styles.detail}>
         <AppIcon app={app} />
@@ -145,7 +154,12 @@ export function Applications({
           <div className={styles.name}><h1>{app.name}</h1><span className={styles.status}>{t(appStatus(app))}</span></div>
           <p>{summary(app, t)}</p>
         </div>
-        {cliAvailable(app) && <div className={styles.actions}>
+        {!setting && (cliAvailable(app) || (app.kind === 'package' && (app.requiresSetup || app.installation?.update))) && <div className={styles.actions}>
+          {app.kind === 'package' && app.requiresSetup && <Button
+            variant={app.installation && cliAvailable(app) ? 'outline' : 'primary'} disabled={!!busy || !plan}
+            onClick={() => { if (plan) configureApp({ app, fingerprint: plan.fingerprint }) }}>
+            {t(app.installation?.update ? 'appUpdate' : app.installation ? 'setupAgain' : 'setupStart')}
+          </Button>}
           {app.kind === 'service' && app.added && <Button variant="outline" onClick={() => manage(app)}>{t(app.id.startsWith('local-') ? 'appEdit' : 'appSettings')}</Button>}
           {app.kind === 'package' && app.installation?.update && !app.requiresSetup &&
             <Button variant="outline" disabled={!!busy || (!!app.enterpriseMcp && !inspected.detail?.mcpReview)}
@@ -155,7 +169,9 @@ export function Applications({
           {action(app)}
         </div>}
       </div>
-      {app.kind === 'package' && app.requiresSetup && <p className={styles.setupHint}>{t('appSetupHint')}</p>}
+      {setting && plan && <ApplicationSetup key={plan.fingerprint} plan={plan} app={app} t={t}
+        review={inspected.detail?.mcpReview} setup={setup} renderFactorySlot={renderFactorySlot}
+        openConnector={openConnector} close={() => configureApp(undefined)} />}
       {app.kind === 'package' && app.installation?.update && <div className={styles.release}>
         <strong>{t('appInstalledVersion')} {app.installation.version || '—'} → {app.version}</strong>
         {app.notes && <p>{app.notes}</p>}
@@ -163,7 +179,7 @@ export function Applications({
       {app.kind === 'package' && app.conflict && <p role="alert">{t('appConflict')}</p>}
       {app.kind === 'package' && app.cli && <CommandSetup cli={app.cli} t={t} busy={!!busy}
         run={action => perform(app, () => change(app, action))} />}
-      {app.examples.length > 0 && <section className={styles.examples} aria-label={t('appExamples')} data-app={app.id}>
+      {!setting && app.examples.length > 0 && <section className={styles.examples} aria-label={t('appExamples')} data-app={app.id}>
         {app.examples.slice(0, 3).map((prompt, index) => <button key={index} type="button"
           disabled={!usable || !!busy} onClick={() => use(app, prompt)}>
           <span className={styles.chip}><AppIcon app={app} small />{app.name}</span>
@@ -172,7 +188,7 @@ export function Applications({
         </button>)}
       </section>}
       <section className={styles.details}>
-        <AppCapabilities app={app} {...inspected} t={t} busy={!!busy}
+        <AppCapabilities app={app} {...inspected} t={t} busy={!!busy} setting={setting}
           manage={(action, id) => { void perform(app, () => change(app, action, id)) }}
           services={directory.apps.filter(item => item.kind === 'service' && item.added)}
           link={(id) => { void perform(app, () => link(app, id)) }} />
@@ -188,7 +204,7 @@ export function Applications({
             </>
             : <><dt>{t('appSource')}</dt><dd>{t(app.id.startsWith('local-') ? 'appLocalService' : 'appPlatform')}</dd></>}
         </dl>
-        {app.kind === 'package' && app.installation && <div className={styles.manage}>
+        {!setting && app.kind === 'package' && app.installation && <div className={styles.manage}>
           {app.installation.enabled && <Button variant="outline" disabled={!!busy} onClick={() => void perform(app, () => change(app, 'toggle'))}>{t('disableApp')}</Button>}
           <Button className={styles.remove} disabled={!!busy} onClick={() => setRemove(app)}>{t('removeApp')}</Button>
         </div>}

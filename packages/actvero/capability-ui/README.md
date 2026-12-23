@@ -32,7 +32,11 @@ Registers Capability Center in the official sidebar, after Workbenches and befor
 
 Market opens Apps with links to Workbenches, Skills and My apps. Search by name or description. Choose Add custom to configure an MCP server. App details show the skills, services and commands a release needs. Select an example to append an app reference and editable text to your draft. The Add menu and `@` offer enabled apps.
 
-For AMS apps, Update available opens the published version, release notes and the installed version. Select Update to switch versions. An app that requires a native connector, additional setup steps or a required external tool can be inspected, but cannot be connected here yet. In Skills, select an item to preview its instructions, install an update, pause it or remove it. New skill creates a local skill.
+Open Market → Apps and select Start setup in the app details. Choose one method if several are available. Changing methods clears the current draft. Check the device first. For a missing required tool, review its source and version before confirming installation, or follow the manual instructions and check again. Optional tools can be skipped. A recommended update allows continued use. A required update blocks setup until a suitable version passes the check.
+
+Fill in the fields and sign in through the connector. Select View connector to install or enable a missing plugin, then return and check again. For enterprise MCP, authorize the listed services and review their tools. Confirm the connection and select Use in chat to add the app to a draft. You can repeat setup after changing tools or accounts.
+
+Update available opens the release notes and both versions. Select Update and complete any setup steps to switch versions. In Skills, select an item to preview its instructions, update it, pause it or remove it. New skill creates a local skill.
 
 Choose a standalone server under Market → Apps → Enterprise MCP. App-specific servers appear in the corresponding app details. Review the authentication method and available tools. If asked to confirm employee access or authorize a personal account, open Connected services in your account and return to Desktop when finished. Choose Confirm connection, then Use in chat. Only conversations with access enabled can call tools. Review changes to the tool list before using it again.
 

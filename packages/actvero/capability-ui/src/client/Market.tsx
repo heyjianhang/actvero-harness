@@ -1,4 +1,5 @@
 /** Window history and navigation for the market, including installed applications. */
+import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import { useEffect, useState } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
@@ -23,7 +24,8 @@ interface Navigation {
   detail(app: Application): void
 }
 type Panel = Selection & Locale & Navigation & PropsRenderFactories
-  & Pick<CapabilityHub, 'notify'> & Pick<AppDirectory, 'watch' | 'reload' | 'change' | 'inspect' | 'link'>
+  & Pick<CapabilityHub, 'notify'> & Pick<AppDirectory, 'watch' | 'reload' | 'change' | 'inspect' | 'link' | 'setup'>
+  & { openConnector(name: string): void }
   & { prepare: ReturnType<typeof registerApplicationInput>['prepare'] }
 
 function MarketButton({ rail, t, usePanelInfo, show }: PropsRuntime<'sidebar.footer.action'> & Locale & { show(): void }) {
@@ -57,7 +59,7 @@ function MarketSections({ t, usePage, useDirectory, open, detail }: Locale & Sel
 }
 
 function MarketPanel({
-  t, usePage, useDirectory, renderFactorySlot, notify, open, detail, watch, reload, change, inspect, link, prepare,
+  t, usePage, useDirectory, renderFactorySlot, notify, open, detail, watch, reload, change, inspect, link, prepare, setup, openConnector,
 }: Panel) {
   const page = usePage(value => value)
   const directory = useDirectory(value => value)
@@ -82,7 +84,8 @@ function MarketPanel({
   if (page.section !== 'applications') return renderFactorySlot('actvero.catalog.page', { selected: page.section, notify })
   const connectionDialog: ConnectionDialog | undefined = dialog ? { kind: 'platform', id: dialog, close } : undefined
   return <>
-    <Applications t={t} directory={directory} selected={page.key} reload={reload} change={change}
+    <Applications t={t} directory={directory} key={page.key} selected={page.key} reload={reload} setup={setup}
+      renderFactorySlot={renderFactorySlot} openConnector={openConnector} change={change}
       query={query} setQuery={setQuery} custom={id => open(id ? { section: 'custom', id } : { section: 'custom' })}
       detail={detail} inspect={inspect} link={link} prepare={prepare} configure={setDialog} back={() => open({ section: 'applications' })}
       allServices={() => open({ section: 'connectors' })} />
@@ -109,6 +112,11 @@ export function registerMarket(ctx: Context, notify: CapabilityHub['notify']): C
     name: 'main', key: market, locale: 'actvero.hub',
     inject: () => ({
       hooks, notify, open, detail, prepare, inspect: directory.inspect, link: directory.link,
+      setup: directory.setup, openConnector: (name: string) => {
+        const navigation = ctx.get('pluginNavigation')
+        if (navigation) navigation.openBundle('@deepseek-ai/dsh-' + name)
+        else notify(t('setupConnectorMissing'))
+      },
       watch: directory.watch, change: directory.change, reload: directory.reload,
     }),
   }, MarketPanel))

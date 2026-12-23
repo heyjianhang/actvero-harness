@@ -51,6 +51,8 @@ Local development uses AMS API `http://127.0.0.1:18601`, issuer `http://127.0.0.
 
 Enterprise models follow the current member’s catalog. Chat requires a budget plan and an available gateway. The [market](../packages/actvero/capability-ui/README.md) offers authorized AMS apps, skills and enterprise MCP servers. Experts and [workbenches](workbenches.md) retain their local or original platform sources. See the [desktop reference](../apps/desktop/README.md) for packaging.
 
+For apps that need device tools or a connected account, select Start setup in the app details. [App setup](../packages/actvero/capability-ui/README.md) follows the installation and authorization steps published by your administrator.
+
 [Capability integration and acceptance](capabilities.md).
 
 See the [workbench runtime implementation plan](workbench-runtime-plan.md) for existing local capabilities, and the [workbench host extension architecture plan](workbench-architecture-plan.md) for the next stage's plugin bundles, host extensions, and session scopes.

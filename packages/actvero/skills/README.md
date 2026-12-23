@@ -26,6 +26,8 @@ Manages platform catalog access, exact-version installation, update checks, enab
 
 AMS apps and standalone skills install separately. An app keeps its own skill copies until the user accepts a new release published by the administrator. A standalone skill signals an update when its source stamp changes, even if its displayed version stays the same. Main checks the manifest and every package digest before switching the installation index. A failed download leaves the old version active and an update preserves the enable switch.
 
+Desktop Main verifies installations that require setup. The Host resolves a connector account by plugin package name and returns only its key, app link state and sign-in state. Replacing or removing a required tool hides the app’s skills until the tool passes setup again.
+
 In Market → Skills, choose New skill and enter a lowercase identifier, description and instructions. Creation validates and enables a local `SKILL.md` without uploading it. You can also import a file or folder. Local skills stay on this device across account switches.
 
 Profiles using the bundled catalog install device-local skills shared by all accounts. Other skills with the same name block installation. Apps require explicit selection.

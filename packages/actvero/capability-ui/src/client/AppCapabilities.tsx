@@ -81,26 +81,30 @@ export function useApplicationDetail(app: Application | undefined, inspect: AppD
   useEffect(() => {
     if (!app) return
     let active = true
-    setResult(undefined)
+    if (app.kind !== 'package' || !app.requiresSetup) setResult(undefined)
     void inspect(app).then((detail) => { if (active) setResult({ app, detail }) },
       () => { if (active) setResult({ app, detail: null }) })
     if (app.kind === 'package' && app.enterpriseMcp) window.addEventListener('focus', retry)
     return () => { active = false; window.removeEventListener('focus', retry) }
   }, [app, inspect, revision, retry])
-  return { detail: result?.app === app ? result?.detail : undefined, retry }
+  const sameSetup = result?.app.kind === 'package' && app?.kind === 'package' && app.requiresSetup &&
+    app.id === result.app.id && app.releaseKey === result.app.releaseKey &&
+    app.installation?.versionId === result.app.installation?.versionId
+  return { detail: result?.app === app || sameSetup ? result?.detail : undefined, retry }
 }
 
 /** Render instructions and the status of each service in the selected release.
  * @param props Visible release, connection operations and translations.
  * @returns Expandable skill instructions and MCP connection summaries.
  */
-export function AppCapabilities({ app, detail, retry, manage, t, services, link, busy }:
+export function AppCapabilities({ app, detail, retry, manage, t, services, link, busy, setting }:
   Locale & ReturnType<typeof useApplicationDetail> & {
     app: Application
     services: Application[]
     manage: Manage
     link(id: string): void
     busy: boolean
+    setting?: boolean
   }) {
   if (detail === undefined) return <p role="status">{t('appDetailLoading')}</p>
   if (!detail) return <p role="alert">{t('appDetailFailed')} <Button onClick={retry}>{t('appRetry')}</Button></p>
@@ -118,7 +122,7 @@ export function AppCapabilities({ app, detail, retry, manage, t, services, link,
         <pre className={styles.instructions}>{skill.content}</pre>
       </details>)}
     </section>}
-    {detail.commands?.map(command => <div className={styles.capability} key={command.name}>
+    {!setting && detail.commands?.map(command => <div className={styles.capability} key={command.name}>
       <div className={styles.line}><RailIcon name="cli" size={18} /><strong>{command.name}</strong><span>{command.version}</span></div>
     </div>)}
     <section aria-label={t('serverSection')}>

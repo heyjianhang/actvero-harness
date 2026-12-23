@@ -51,6 +51,8 @@ pnpm run actvero:prepare
 
 企业模型按当前成员的授权目录展示。成员需要有效预算方案和可用网关才能对话。[市场](../packages/actvero/capability-ui/README.zh.md)可接入已授权的 AMS 应用、技能和企业 MCP。专家及[工作台](workbenches.zh.md)仍使用本地或原平台来源。打包流程见[桌面端参考](../apps/desktop/README.zh.md)。
 
+遇到需要本机工具或账号连接的应用，在应用详情选择「开始设置」。[应用设置](../packages/actvero/capability-ui/README.zh.md)按管理员发布的方式引导检测、安装和授权。
+
 [能力集成与验收](capabilities.zh.md)。
 
 已有工作台本地运行能力见[工作台运行生态实施规划](workbench-runtime-plan.zh.md)；下一阶段的插件包、宿主扩展和会话作用范围见[工作台宿主扩展架构规划](workbench-architecture-plan.zh.md)。

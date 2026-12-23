@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import { chromium, type Locator } from 'playwright'
 import { mcpFixture } from '../../desktop/tests/ams-mcp-fixture.ts'
+import { setupFixture } from '../../desktop/tests/ams-setup-fixture.ts'
 import { distributionFixture } from '../../desktop/tests/ams-market-fixture.ts'
 import { DesktopHostProcess } from '../../desktop/src/host-process.ts'
 import { DesktopProjectManager } from '../../desktop/src/project-manager.ts'
@@ -332,6 +333,7 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
   it.each([
     { name: 'filters enterprise models and selects an effort with the desktop slider', scenario: 'ams' },
     { name: 'animates the fixed rail and opens platform catalogs and settings directly', scenario: 'rail' },
+    ...(process.platform === 'win32' ? [] : [{ name: 'sets up an AMS app with a verified CLI, a form and a review', scenario: 'setup' }]),
     { name: 'authorizes enterprise MCP and enables approved tools in the active conversation', scenario: 'enterprise' },
     { name: 'installs and upgrades member applications and skills independently and creates a local skill', scenario: 'distribution' },
     { name: 'installs applications, restores history and prepares editable app drafts', scenario: 'apps' },
@@ -372,7 +374,8 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
         issue: async () => { throw new Error('unexpected network login') },
         changed: () => { host?.sendCapabilityMessage({ type: 'actvero:skills:changed' }) }, syncHost: async () => {},
       })
-      const distribution = scenario === 'distribution' ? await distributionFixture() : undefined
+      const wizard = scenario === 'setup' ? await setupFixture() : undefined
+      const distribution = scenario === 'distribution' ? await distributionFixture() : wizard
       distribution?.changed.mockImplementation(() => { host?.sendCapabilityMessage({ type: 'actvero:skills:changed' }) })
       const enterprise = scenario === 'enterprise' ? await mcpFixture('personal_oauth') : undefined
       if (enterprise) enterprise.gateway.connected = false
@@ -685,6 +688,57 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             await confirm.getByRole('button', { name: '断开授权' }).click()
             await authorize.waitFor()
             expect(enterprise.gateway.closed).toBe(true)
+            expect(errors).toEqual([])
+            return
+          }
+          if (wizard) {
+            await page.locator('[data-expert-badge]').waitFor()
+            await page.emulateMedia({ colorScheme: 'light' })
+            await page.locator('[data-navigation-column]').getByRole('button', { name: '市场', exact: true }).click()
+            const row = page.getByRole('article', { name: '会议纪要', exact: true })
+            await row.getByRole('button', { name: '设置', exact: true }).press('Enter')
+            await page.getByRole('button', { name: '开始设置' }).click()
+            const panel = page.getByRole('region', { name: '应用设置' })
+            const next = panel.getByRole('button', { name: '下一步' })
+            await panel.getByRole('button', { name: '本地处理' }).click()
+            await panel.getByText('准备会议文件').waitFor()
+            await panel.getByRole('button', { name: '团队服务' }).press('Enter')
+            expect(await next.isDisabled()).toBe(true)
+            await panel.getByRole('button', { name: '检测本机' }).press('Enter')
+            const install = panel.getByRole('button', { name: '安装 会议助手' })
+            await install.hover()
+            await page.screenshot({ animations: 'disabled', path: join(repository, '.artifacts/market-setup-cli.png') })
+            await install.click()
+            const confirm = page.getByRole('dialog').or(page.getByRole('alertdialog')).filter({ hasText: '确认安装' })
+            await confirm.getByText('取消', { exact: true }).waitFor()
+            await page.screenshot({ animations: 'disabled', path: join(repository, '.artifacts/market-setup-confirm.png') })
+            await confirm.getByText('取消', { exact: true }).click()
+            expect(wizard.download).not.toHaveBeenCalled()
+            await install.press('Enter')
+            await confirm.getByRole('button', { name: '确认安装', exact: true }).click()
+            await panel.getByText(/检查通过/).waitFor()
+            await next.click()
+            expect(await next.isDisabled()).toBe(true)
+            await panel.getByLabel('团队名称').fill('产品工程部')
+            await panel.getByLabel('服务区域').selectOption('华东')
+            await panel.getByLabel('访问令牌').fill('placeholder')
+            await page.emulateMedia({ colorScheme: 'dark' })
+            await page.setViewportSize({ width: 1152, height: 820 })
+            await page.screenshot({ animations: 'disabled', path: join(repository, '.artifacts/market-setup-form.png') })
+            await page.setViewportSize({ width: 810, height: 760 })
+            expect(await panel.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+            await next.click()
+            await panel.getByRole('button', { name: '检查配置' }).press('Enter')
+            await next.click()
+            expect(await panel.innerText()).not.toContain('placeholder')
+            await page.screenshot({ animations: 'disabled', path: join(repository, '.artifacts/market-setup-review.png') })
+            await panel.getByRole('button', { name: '确认接入' }).click()
+            await page.getByRole('button', { name: '在对话中使用' }).waitFor()
+            await page.getByRole('button', { name: '重新配置' }).click()
+            await panel.getByRole('button', { name: '取消' }).click()
+            await page.getByRole('button', { name: '在对话中使用' }).click()
+            await page.locator('[data-composer-chip="actvero.application"]').waitFor()
+            expect(wizard.download).toHaveBeenCalledOnce()
             expect(errors).toEqual([])
             return
           }

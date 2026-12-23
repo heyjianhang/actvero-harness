@@ -76,10 +76,15 @@ export function applicationSource(ctx: Context, directory: AppDirectory): InputT
           const linked = serviceId && (await directory.connected(sessionId)).find(row => row.id === serviceId)
           signal.throwIfAborted()
           if (serviceId && !linked) throw new Error(t('appInvalid'))
-          if (app.enterpriseMcp && !app.skill && linked) return mention(linked)
+          const configured = app.installation.configured
+          const context = configured ? await directory.useSetup(app).catch(() => { throw new Error(t('setupRequired')) }) : ''
+          signal.throwIfAborted()
+          const suffix = context ? ' (' + context + ')' : ''
+          if (app.enterpriseMcp && !app.skill && linked) return mention(linked) + suffix
+          if (!app.skill && configured) return mention(app) + suffix
           const catalog = await nativeSkills(ctx, sessionId, signal)
           if (catalog.some(skill => skill.name === app.skill && !skill.modelInvocable)) {
-            return ' /' + app.skill + ' ' + (linked ? mention(linked) + ' ' : '')
+            return ' /' + app.skill + (linked ? ' ' + mention(linked) : '') + suffix + ' '
           }
         }
         throw new Error(t('appInvalid'))

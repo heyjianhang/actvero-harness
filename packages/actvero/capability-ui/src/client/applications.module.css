@@ -187,7 +187,7 @@ details[open] > .line > svg:last-child { transform: rotate(90deg); }
 .tools code { font-size: 12px; }
 .capability .none { padding: 0 18px 14px; }
 
-.release, .setupHint {
+.release {
   margin: 0 0 20px; padding: 14px 18px; border-radius: 12px; font-size: 14px;
   line-height: 1.55; background: var(--dsw-alias-interactive-bg-hover); overflow-wrap: anywhere;
 }

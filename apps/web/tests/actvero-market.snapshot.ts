@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { createUserMessage, LlmAdapter, type StreamChunk } from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-agent-default-model'
 import { expect, it } from 'vitest'
-import { distributionFixture } from '../../desktop/tests/ams-market-fixture.ts'
+import { setupFixture } from '../../desktop/tests/ams-setup-fixture.ts'
 import { fixtureUserPrompts, launchWebScaffold, recordFixture, webSnapshotMode } from './scaffold.ts'
 
 const directory = fileURLToPath(new URL('../../../snapshots/web/actvero-market', import.meta.url))
@@ -29,8 +29,12 @@ it.skipIf(webSnapshotMode() === 'record')('advertises the installed standalone s
   if (!existing && webSnapshotMode() !== 'refresh') throw new Error('Missing market recording')
   const prompt = existing ? fixtureUserPrompts(await readFile(fixture, 'utf8'))[0] : '我可以用哪个技能整理会议记录？'
   if (!prompt) throw new Error('Missing recorded market input')
-  const { market, installApp, installSkill, publish, second, app } = await distributionFixture()
-  await installApp()
+  const { market, item, config, first, source, begin, installSkill, publish, second, app } = await setupFixture()
+  item.application!.optional_cli = [source]
+  config.scope.items.push(first.skill)
+  const wizard = await begin()
+  await wizard.run(2, 'verify')
+  await wizard.finish({ team: 'Snapshot team', region: '华东', token: 'snapshot-credential' }, [source])
   await installSkill()
   publish(second, second)
   const entry = await app()
@@ -63,6 +67,9 @@ it.skipIf(webSnapshotMode() === 'record')('advertises the installed standalone s
     const reminders = JSON.stringify(agent.session.snapshotEvents().filter(event => event.type === 'user/message'))
     expect(reminders).toContain('meeting-minutes')
     expect(reminders).not.toContain(entry.skill)
+    expect(reminders).not.toContain(source)
+    expect(reminders).not.toContain('snapshot-credential')
+    expect(reminders).not.toContain('Snapshot team')
     await ctx.sessions.flush(agent.session)
     if (!existing && webSnapshotMode() === 'refresh') await recordFixture(scaffold, sessionId, fixture)
   } finally {

@@ -17,7 +17,7 @@ export type CapabilityHostMessage =
 export type CapabilityMainMessage =
  | { type:'actvero:llm:chunk';id:string;chunk:string }
  | { type:'actvero:skills:result'|'actvero:experts:result'|'actvero:mcp:result'|'actvero:llm:result'|'actvero:workbench:result';id:string;value?:unknown;error?:string }
- | { type:'actvero:skills:sync';id:string;name?:string;skillId?:string }
+ | { type:'actvero:skills:sync';id:string;name?:string;skillId?:string;connector?:string }
  | { type:'actvero:experts:control';id:string;action:'select'|'selection'|'connector-state'|'connector-select';input:Record<string,unknown> }
  | { type:'actvero:skills:changed'|'actvero:mcp:changed'|'actvero:llm:changed' }
 const id=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(v)

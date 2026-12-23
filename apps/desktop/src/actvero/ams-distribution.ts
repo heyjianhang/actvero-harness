@@ -1,5 +1,6 @@
 /** Public AMS distribution metadata. Execution policies and credentials stay out of the catalog. */
 import { z } from 'zod'
+import { cliPolicy, setupProperties } from './ams-setup-policy.ts'
 import { AccountError } from './policy.ts'
 
 const source = z.string().min(1).max(1024)
@@ -19,8 +20,7 @@ const publication = z.object({
 })
 const application = z.object({
   category: z.string(), details: z.string(), examples: z.array(z.string()).max(3),
-  entry_skill: source.nullish(), guide: z.string(), optional_cli: z.array(source).optional(),
-  connector: source.nullish(), setup: z.array(z.object({})).optional(),
+  entry_skill: source.nullish(), guide: z.string(), ...setupProperties,
 })
 /** Allowlisted subset of an authorized app, skill or MCP service. */
 export const marketItem = z.object({
@@ -38,7 +38,7 @@ export interface MarketScope {
 
 const component = z.object({
   kind: z.enum(['skill', 'mcp', 'cli']), source, name: source, version: z.string().nullish(),
-  edition: edition.nullish(), digest: checksum.nullish(),
+  edition: edition.nullish(), cli: cliPolicy.nullish(), digest: checksum.nullish(),
 })
 export type Component = z.infer<typeof component>
 export const manifest = z.object({ revision: z.number().int(), entry: marketItem, components: z.array(component) })
