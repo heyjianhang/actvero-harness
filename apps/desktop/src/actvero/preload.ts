@@ -6,11 +6,6 @@ export function exposeAccountBridge(): void {
   const invoke = (channel: string, value?: string): Promise<void> => ipcRenderer.invoke(channel, value)
   const api: AccountBridge = {
     snapshot: () => ipcRenderer.invoke(ACCOUNT_IPC.snapshot) as Promise<AccountSnapshot | null>,
-    workbenchBackend: input => ipcRenderer.invoke(ACCOUNT_IPC.workbenchBackend, input),
-    workbenchConfig: input => ipcRenderer.invoke(ACCOUNT_IPC.workbenchConfig, input) as Promise<Readonly<Record<string, string>>>,
-    workbenchCatalog: () => ipcRenderer.invoke(ACCOUNT_IPC.workbenchCatalog),
-    workbenchCheck: input => ipcRenderer.invoke(ACCOUNT_IPC.workbenchCheck, input),
-    workbenchDownload: input => ipcRenderer.invoke(ACCOUNT_IPC.workbenchDownload, input),
     subscribe(listener) {
       const receive = (_event: Electron.IpcRendererEvent, value: AccountSnapshot): void => {
         listener(value)
@@ -28,9 +23,7 @@ export function exposeAccountBridge(): void {
     refresh: () => invoke(ACCOUNT_IPC.refresh),
     quota: () => invoke(ACCOUNT_IPC.quota),
     logout: () => invoke(ACCOUNT_IPC.logout),
-    configure: value => invoke(ACCOUNT_IPC.configure, value),
     configureAms: value => ipcRenderer.invoke(ACCOUNT_IPC.configureAms, value),
-    selectOrganization: value => invoke(ACCOUNT_IPC.selectOrganization, value),
     personalCenter: () => invoke(ACCOUNT_IPC.personalCenter),
     local: () => invoke(ACCOUNT_IPC.local),
     show: () => invoke(ACCOUNT_IPC.show),

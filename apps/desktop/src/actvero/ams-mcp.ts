@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { digest } from '@actvero/dsh-skills/package'
 import type { AmsAccount } from './ams-account.ts'
 import type { Component, MarketItem, MarketScope } from './ams-distribution.ts'
+import type { RemoteIconInput, ResolvedIcon } from './ams-icons.ts'
 import { discoverMcp, invokeMcp } from './ams-mcp-tools.ts'
 import { packageId, type AmsPackages, type Installation } from './ams-packages.ts'
 import { AccountError } from './policy.ts'
@@ -42,7 +43,12 @@ export class AmsMcp {
   private readonly pending = new Set<string>()
   private generation = 0
 
-  constructor(private readonly account: Account, private readonly store: AmsPackages, private readonly changed: () => void) {}
+  constructor(
+    private readonly account: Account,
+    private readonly store: AmsPackages,
+    private readonly changed: () => void,
+    private readonly resolveIcon?: (icon?: RemoteIconInput | null) => Promise<ResolvedIcon | undefined>,
+  ) {}
 
   private current(scope: MarketScope) {
     const now = this.account.market()
@@ -98,7 +104,22 @@ export class AmsMcp {
         this.changed()
       }
     }
-    return { servers: result.servers, mcpReview: result.review, mcpApproved: approved }
+    const servers = await Promise.all(result.servers.map(async (server) => {
+      const partIcon = parts.find(part => part.kind === 'mcp' && part.source === server.id)?.icon
+      const catalogIcon = scope.items.find(entry => entry.kind === 'mcp' && entry.source === server.id)?.icon
+      const rawIcon = partIcon ?? catalogIcon ?? (item.kind === 'mcp' ? item.icon : undefined)
+      const resolved = rawIcon ? await this.resolveIcon?.(rawIcon) : undefined
+      const iconColor = resolved?.color ?? rawIcon?.color ?? undefined
+      return {
+        ...server,
+        ...(resolved?.image ? { icon: resolved.image } : rawIcon?.image ? { icon: rawIcon.image } : {}),
+        ...(resolved?.glyph ? { iconGlyph: resolved.glyph } : {}),
+        ...(iconColor ? { iconColor } : {}),
+        ...(resolved?.sprite ? { iconSprite: resolved.sprite } : {}),
+      }
+    }))
+    this.guard(scope, generation)
+    return { servers, mcpReview: result.review, mcpApproved: approved }
   }
 
   async manage(scope: MarketScope, item: MarketItem, action: string, server: unknown) {
@@ -183,12 +204,21 @@ export class AmsMcp {
       }
     }
     const ready = await Promise.all(enabled.map(entry => this.enable(scope, entry.item, entry.row, entry.grant, session)))
+    const icons = await Promise.all(groups.map(({ item }) => this.resolveIcon?.(item.icon)))
     this.guard(scope, generation)
     return {
-      rows: groups.map(({ id, item }) => ({
-        id, scope: scope.owner, name: item.name, description: item.description, ...(item.icon?.image ? { icon: item.icon.image } : {}),
-        required: false, managed: true,
-      })),
+      rows: groups.map(({ id, item }, index) => {
+        const resolved = icons[index]
+        const iconColor = resolved?.color ?? item.icon?.color ?? undefined
+        return {
+          id, scope: scope.owner, name: item.name, description: item.description,
+          ...(resolved?.image ? { icon: resolved.image } : item.icon?.image ? { icon: item.icon.image } : {}),
+          ...(resolved?.glyph ? { iconGlyph: resolved.glyph } : {}),
+          ...(iconColor ? { iconColor } : {}),
+          ...(resolved?.sprite ? { iconSprite: resolved.sprite } : {}),
+          required: false, managed: true,
+        }
+      }),
       enabled: enabled.map(entry => entry.id),
       ready: enabled.filter((_, index) => ready[index]).map(entry => entry.id),
     }

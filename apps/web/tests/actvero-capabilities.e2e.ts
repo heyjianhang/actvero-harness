@@ -1,4 +1,4 @@
-import { connectFreshWorkspaceZh, writeComposerDraft } from './support.ts'
+import { writeComposerDraft } from './support.ts'
 /** Real shipped Host and browser, with public display fixtures only; no credentials or model calls. */
 import { Skills } from '@actvero/dsh-skills/main'
 import { randomUUID } from 'node:crypto'
@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
-import { chromium, type Locator } from 'playwright'
+import { chromium } from 'playwright'
 import { mcpFixture } from '../../desktop/tests/ams-mcp-fixture.ts'
 import { setupFixture } from '../../desktop/tests/ams-setup-fixture.ts'
 import { distributionFixture } from '../../desktop/tests/ams-market-fixture.ts'
@@ -142,8 +142,6 @@ function installDisplayFixtures({ serviceIcon, native, enterprise }: { serviceIc
       refresh: async () => {},
       quota: async () => {},
       logout: async () => {},
-      configure: async () => {},
-      selectOrganization: async () => {},
       personalCenter: async () => {},
       local: async () => {},
       show: async () => {},
@@ -337,8 +335,7 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
     { name: 'authorizes enterprise MCP and enables approved tools in the active conversation', scenario: 'enterprise' },
     { name: 'installs and upgrades member applications and skills independently and creates a local skill', scenario: 'distribution' },
     { name: 'installs applications, restores history and prepares editable app drafts', scenario: 'apps' },
-    { name: 'offers expert creation choices before prefilling a request', scenario: 'create' },
-    { name: 'loads managers, retains data on failed refresh and fits official selectors', scenario: 'catalog' },
+    { name: 'opens market catalogs and fits official selectors without the removed capability center', scenario: 'catalog' },
   ])('$name', async ({ scenario }) => {
     const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'actvero-account-composition-')))
     mkdirSync(join(repository, '.artifacts'), { recursive: true })
@@ -556,8 +553,10 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             await row.waitFor()
             expect(await popup.getByText(/^(企业提供|个人配置)$/).count()).toBe(0)
             await row.click()
-            await popup.waitFor({ state:'hidden' })
             await expect.poll(() => trigger.innerText()).toBe('DeepSeek V4 Pro')
+            expect(await popup.isVisible()).toBe(true)
+            await page.keyboard.press('Escape')
+            await popup.waitFor({ state:'hidden' })
             for (const theme of ['light','dark'] as const) {
               await page.emulateMedia({ colorScheme:theme })
               await trigger.click()
@@ -610,16 +609,23 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
                 await popup.screenshot({ animations:'disabled',path:join(repository,'.artifacts',`ams-slider-${edge}-${theme}.png`) })
               }
               await page.mouse.up()
-              await popup.waitFor({ state:'hidden' })
               await page.getByRole('button',{ name:/选择模型.*DeepSeek V4 Pro.*高/ }).waitFor()
+              expect(await popup.isVisible()).toBe(true)
+              await page.mouse.click(20, 20)
+              await popup.waitFor({ state:'hidden' })
               await trigger.click()
               await popup.getByRole('button',{ name:/^推理强度/ }).click()
               await slider.waitFor()
               await page.screenshot({ animations:'disabled',path:join(repository,'.artifacts','ams-selector-'+theme+'.png') })
               if (theme === 'light') {
                 await slider.press('End')
-                await popup.waitFor({ state:'hidden' })
                 await page.getByRole('button',{ name:/选择模型.*DeepSeek V4 Pro.*高/ }).waitFor()
+                expect(await popup.isVisible()).toBe(true)
+                await slider.press('Escape')
+                await slider.waitFor({ state:'hidden' })
+                expect(await popup.isVisible()).toBe(true)
+                await page.keyboard.press('Escape')
+                await popup.waitFor({ state:'hidden' })
               } else {
                 await slider.press('Escape')
                 await slider.waitFor({ state:'hidden' })
@@ -638,6 +644,19 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             expect(JSON.stringify(turn)).toContain('Hello AMS')
             expect(turn).not.toHaveProperty('max_completion_tokens')
             await expect.poll(() => submitted.some(body => !body.tools && body.max_completion_tokens === 256)).toBe(true)
+            // Verify macOS expanded header alignment on an active conversation with a real title.
+            await page.evaluate(() => { document.documentElement.dataset.platform = 'darwin' })
+            await page.setViewportSize({ width: 1439, height: 1000 })
+            await page.locator('[data-navigation-toolbar]').waitFor()
+            const toolbarBox = await page.locator('[data-navigation-toolbar]').boundingBox()
+            const titleEl = page.getByText('Title reply', { exact: true }).first()
+            await titleEl.waitFor()
+            const titleBox = await titleEl.boundingBox()
+            expect(toolbarBox && titleBox ? titleBox.x - (toolbarBox.x + toolbarBox.width) : 999).toBeLessThan(48)
+            await page.emulateMedia({ colorScheme: 'dark' })
+            await page.screenshot({ animations: 'disabled', path: join(repository, '.artifacts', 'macos-active-header-dark.png') })
+            await page.emulateMedia({ colorScheme: 'light' })
+            await page.screenshot({ animations: 'disabled', path: join(repository, '.artifacts', 'macos-active-header-light.png') })
             expect(errors).toEqual([])
             return
           }
@@ -671,6 +690,8 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             await approve.click()
             const mine = page.getByRole('navigation', { name: '市场' }).getByRole('button', { name: '库存查询' })
             await mine.waitFor()
+            expect(await page.locator('summary').filter({ hasText: '可用工具' }).count()).toBe(0)
+            await page.screenshot({ path: join(repository, '.artifacts/market-mcp-approved.png') })
             expect(enterprise.gateway.call).not.toHaveBeenCalled()
             await page.getByRole('button', { name: '在对话中使用', exact: true }).click()
             await page.getByRole('button', { name: '在本对话中启用并使用' }).press('Enter')
@@ -734,7 +755,8 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             await page.screenshot({ animations: 'disabled', path: join(repository, '.artifacts/market-setup-review.png') })
             await panel.getByRole('button', { name: '确认接入' }).click()
             await page.getByRole('button', { name: '在对话中使用' }).waitFor()
-            await page.getByRole('button', { name: '重新配置' }).click()
+            await page.getByRole('button', { name: '更多操作' }).click()
+            await page.getByRole('menuitem', { name: '重新配置' }).click()
             await panel.getByRole('button', { name: '取消' }).click()
             await page.getByRole('button', { name: '在对话中使用' }).click()
             await page.locator('[data-composer-chip="actvero.application"]').waitFor()
@@ -766,23 +788,28 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             await page.getByRole('button', { name: '查看原文' }).press('Enter')
             expect(await page.locator('pre').innerText()).toContain('name: meeting-minutes')
             await page.getByRole('button', { name: '安装 1.0' }).click()
-            await page.getByText('已安装版本 1.0', { exact: true }).waitFor()
+            await page.getByText('已安装版本', { exact: true }).waitFor()
+            await page.getByRole('button', { name: '更多操作' }).click()
+            await page.getByRole('menuitem', { name: '停用技能' }).waitFor()
+            await page.getByRole('menuitem', { name: '卸载' }).waitFor()
+            await page.keyboard.press('Escape')
             await page.getByRole('button', { name: '技能', exact: true }).last().click()
-            await page.getByRole('button', { name: '新建技能' }).press('Enter')
-            const form = page.getByRole('dialog', { name: '新建本地技能' })
-            await form.getByLabel('技能标识').fill('local-notes')
-            await form.getByLabel('用途说明').fill('汇总我的笔记')
-            await form.getByLabel('技能指令').fill('按日期排列笔记。')
-            await form.getByRole('button', { name: '创建并启用' }).click()
-            await page.getByRole('article', { name: 'local-notes' }).waitFor()
+            const importBtn = page.getByRole('button', { name: '导入技能' })
+            const createBtn = page.getByRole('button', { name: '新建技能' })
+            const [importBox, createBox] = await Promise.all([importBtn.boundingBox(), createBtn.boundingBox()])
+            expect(Math.abs(importBox!.height - createBox!.height)).toBeLessThanOrEqual(1)
+            await createBtn.press('Enter')
+            const draftInput = page.locator('[data-composer-input]')
+            await expect.poll(() => draftInput.textContent()).toContain('请帮我根据')
+            await open.click()
+            await sections.getByRole('button', { name: '技能', exact: true }).click()
             publish(first, second)
             await notify()
             await skill.getByRole('button', { name: '有更新' }).hover()
-            await page.getByText('已创建本地技能', { exact: true }).waitFor({ state: 'hidden' })
             await page.screenshot({ path: join(repository, '.artifacts/market-member-skills.png') })
             await skill.getByRole('button', { name: '有更新' }).press('Enter')
             await page.getByRole('button', { name: '更新 2.0' }).click()
-            await page.getByText('已安装版本 2.0', { exact: true }).waitFor()
+            await page.getByText('2.0', { exact: true }).waitFor()
             await mine.click()
             await page.getByRole('button', { name: '在对话中使用' }).waitFor()
             expect(await page.getByRole('button', { name: '更新 2.0' }).count()).toBe(0)
@@ -830,7 +857,7 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             await examples.waitFor()
             const skills = page.getByRole('region', { name: '技能', exact: true })
             await skills.getByText('SKILL.md').waitFor()
-            await page.getByText('此应用无需连接 MCP 服务。').waitFor()
+            await page.getByText('此应用无需连接 MCP。').waitFor()
             await skills.locator('summary').press('Enter')
             expect(await skills.locator('pre').innerText()).toContain('disable-model-invocation: true')
             await skills.locator('summary').click()
@@ -852,6 +879,8 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             const option = page.getByRole('option', { name: /Fixture connector/ })
             const openAppMenu = async () => {
               await page.getByRole('button', { name: '添加文件或调用指令', exact: true }).click()
+              await page.getByRole('option', { name: /^MCP(?:\s|$)/ }).waitFor()
+              expect(await page.getByRole('option', { name: /^专家(?:\s|$)/ }).count()).toBe(0)
               await page.getByRole('option', { name: /^应用(?:\s|$)/ }).click()
               await option.locator('img').waitFor()
             }
@@ -881,7 +910,7 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             await expect.poll(() => chip.count()).toBe(3)
             await market.click()
             await sections.getByRole('button', { name: 'Fixture connector' }).click()
-            const services = page.getByRole('region', { name: 'MCP 服务' })
+            const services = page.getByRole('region', { name: 'MCP' })
             const checkServiceSummary = async () => {
               await services.getByText('Fixture connector', { exact: true }).waitFor()
               await services.getByText('Streamable HTTP').waitFor()
@@ -891,7 +920,7 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             await checkServiceSummary()
             await page.screenshot({ path: join(repository, '.artifacts/market-app-service-dark.png') })
             await mine.click()
-            await services.locator('summary').filter({ hasText: '关联 MCP 服务' }).press('Enter')
+            await services.locator('summary').filter({ hasText: '关联 MCP' }).press('Enter')
             await services.getByRole('button', { name: 'Fixture connector' }).click()
             await services.getByRole('button', { name: '解除关联' }).waitFor()
             await checkServiceSummary()
@@ -913,13 +942,15 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             await market.click()
             await mine.click()
             await services.getByRole('button', { name: '解除关联' }).click()
-            await services.getByText('此应用无需连接 MCP 服务。').waitFor()
-            await page.getByRole('button', { name: '停用', exact: true }).click()
+            await services.getByText('此应用无需连接 MCP。').waitFor()
+            await page.getByRole('button', { name: '更多操作' }).click()
+            await page.getByRole('menuitem', { name: '停用', exact: true }).click()
             await page.getByRole('button', { name: '启用', exact: true }).waitFor()
             expect(await apps.hostList()).toEqual([])
             await page.getByRole('button', { name: '启用', exact: true }).click()
             await page.getByRole('button', { name: '在对话中使用' }).waitFor()
-            await page.getByRole('button', { name: '移除应用' }).click()
+            await page.getByRole('button', { name: '更多操作' }).click()
+            await page.getByRole('menuitem', { name: '移除应用' }).click()
             await page.getByRole('dialog').getByRole('button', { name: '移除应用' }).click()
             await mine.waitFor({ state: 'hidden' })
             await sections.getByRole('button', { name: '应用', exact: true }).click()
@@ -974,7 +1005,8 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             await form.getByRole('button', { name: '保存并启用' }).click()
             await page.getByRole('heading', { name: '项目知识库' }).waitFor()
             await services.getByText('项', { exact: true }).waitFor()
-            await page.getByRole('button', { name: '管理自定义项' }).click()
+            await page.getByRole('button', { name: '更多操作' }).click()
+            await page.getByRole('menuitem', { name: '管理自定义项' }).click()
             const edit = page.getByRole('region', { name: '配置 MCP' })
             expect(await edit.getByRole('textbox', { name: '变量名 1' }).inputValue()).toBe('PROJECT_HOME')
             await sections.getByRole('button', { name: '应用', exact: true }).click()
@@ -1052,7 +1084,8 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             for (const [index, action] of ['去试试', '列出项目的待办事项'].entries()) {
               if (!await sections.isVisible()) await market.click()
               await sections.getByRole('button', { name: 'Fixture connector' }).click()
-              await page.getByRole('button', { name: '管理连接' }).click()
+              await page.getByRole('button', { name: '更多操作' }).click()
+              await page.getByRole('menuitem', { name: '管理连接' }).click()
               await page.getByRole('dialog').getByRole('button', { name: action, exact: true }).click()
               await expect.poll(() => chip.locator('img').count()).toBe(2 + index)
               expect(await chip.last().locator('img').getAttribute('src')).toBe(serviceIcon)
@@ -1071,7 +1104,8 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             const icons = column.locator('svg.ki[data-trigger="hover"]')
             const library = column.getByRole('button', { name: '资料库', exact: true })
             await library.locator('svg.ki[data-trigger="hover"]').waitFor()
-            expect(await icons.count()).toBe(8)
+            expect(await column.getByRole('button', { name: '能力中心', exact: true }).count()).toBe(0)
+            expect(await icons.count()).toBe(7)
             const teeth = settings.locator('[data-p="teeth"]')
             const rotation = () => teeth.evaluate(el => getComputedStyle(el).transform)
             expect(await rotation()).toBe('none')
@@ -1143,267 +1177,36 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             await sections.getByRole('button', { name: '技能', exact: true }).click()
             await sections.waitFor({ state: 'hidden' })
             await page.getByRole('heading', { name: '技能', exact: true }).waitFor()
+            // Verify macOS expanded navigation header clearance and full-height sidebar divider.
+            await page.setViewportSize({ width: 1440, height: 900 })
+            await column.getByRole('button', { name: '首页', exact: true }).click()
+            await page.locator('#sidebar-conversations').waitFor()
+            await page.evaluate(() => { document.documentElement.dataset.platform = 'darwin' })
+            await page.setViewportSize({ width: 1439, height: 900 })
+            await page.emulateMedia({ colorScheme: 'light' })
+            await page.screenshot({ animations: 'disabled', path: join(repository, '.artifacts/macos-header-expanded-light.png') })
+            await page.emulateMedia({ colorScheme: 'dark' })
+            await page.screenshot({ animations: 'disabled', path: join(repository, '.artifacts/macos-header-expanded-dark.png') })
             expect(errors).toEqual([])
             expect(messages.filter(message => message.includes('did not activate'))).toEqual([])
             return
           }
-          if (scenario === 'create') {
-            const capabilityCenter = page.getByRole('button', { name: '能力中心', exact: true })
-            await capabilityCenter.waitFor()
-            await connectFreshWorkspaceZh(page, root)
-            const input = page.locator('[data-composer-input]')
-            const prompt = '帮我创建一个【专家类型】专家，负责【主要工作】，输出【期望的结果】。'
-            const checkToolbarAction = async (button: Locator, border: 'none' | 'solid') => {
-              await button.waitFor()
-              expect(await button.locator('svg').count()).toBe(0)
-              expect(await button.evaluate((el) => {
-                const style = getComputedStyle(el)
-                return {
-                  border: style.borderTopStyle,
-                  filled: style.backgroundColor !== 'rgba(0, 0, 0, 0)',
-                  height: el.getBoundingClientRect().height,
-                }
-              })).toEqual({ border, filled: border === 'none', height: 32 })
-            }
-            for (const theme of ['light', 'dark'] as const) {
-              await page.emulateMedia({ colorScheme: theme })
-              const prefix = theme === 'dark' ? 'Keep this draft' : ''
-              await writeComposerDraft(page, input, prefix)
-              await capabilityCenter.click()
-              await page.getByRole('tab', { name: '技能', exact: true }).click()
-              await checkToolbarAction(page.getByRole('button', { name: '添加技能', exact: true }), 'none')
-              await page.getByRole('tab', { name: '连接器', exact: true }).click()
-              await checkToolbarAction(page.getByRole('button', { name: '自定义 MCP', exact: true }), 'none')
-              await page.getByRole('tab', { name: '专家', exact: true }).click()
-              const createExpert = page.getByRole('button', { name: '创建专家', exact: true })
-              await checkToolbarAction(page.getByRole('button', { name: '导入专家', exact: true }), 'solid')
-              await checkToolbarAction(createExpert, 'none')
-              if (theme === 'light') await createExpert.click()
-              else await createExpert.press('Enter')
-              const creator = page.getByRole('dialog', { name: '创建专家', exact: true })
-              await creator.getByRole('button', { name: '在 Harness 中创建', exact: true }).waitFor()
-              expect(await createExpert.isVisible()).toBe(true)
-              await page.evaluate(() => {
-                Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
-                  writeText: async (text: string) => { document.documentElement.dataset.expertCreationClipboard = text },
-                } })
-              })
-              await creator.getByRole('button', { name: '交给其他 Agent', exact: true }).click()
-              await expect.poll(() => page.evaluate(() => document.documentElement.dataset.expertCreationClipboard),
-                { timeout: 10000 }).toBeTruthy()
-              const handoff = await page.evaluate(() => document.documentElement.dataset.expertCreationClipboard)
-              expect(handoff).toContain('ExpertManifest v1 JSON')
-              expect(handoff).toContain('先提问并等待我的回答')
-              expect(handoff).toContain('能力中心 → 专家 → 导入专家')
-              const skillPath = handoff?.match(/专家创建 Skill：([^\n]+)/u)?.[1]
-              expect(skillPath).toBeTruthy()
-              expect(readFileSync(skillPath!, 'utf8')).toContain('name: expert-creator')
-              expect(handoff).toContain('connection.json')
-              expect(await createExpert.isVisible()).toBe(true)
-              expect(await creator.isVisible()).toBe(true)
-              await page.evaluate(() => {
-                Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
-                  writeText: async () => { throw new Error('clipboard denied') },
-                } })
-              })
-              await creator.getByRole('button', { name: '交给其他 Agent', exact: true }).click()
-              await page.getByText('复制失败，请允许剪贴板访问后重试', { exact: true }).waitFor()
-              expect(await creator.isVisible()).toBe(true)
-              await page.setViewportSize({ width: 390, height: 844 })
-              expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-              await page.screenshot({ animations: 'disabled', path: join(repository, `.artifacts/expert-creator-${theme}.png`) })
-              await page.setViewportSize({ width: 1440, height: 1000 })
-              await creator.getByRole('button', { name: '在 Harness 中创建', exact: true }).click()
-              await creator.waitFor({ state: 'hidden' })
-              const skillLabel = input.locator('[data-composer-chip="skill"]').getByText('expert-creator', { exact: true })
-              await skillLabel.waitFor()
-              const draft = `${prefix ? prefix + ' ' : ''}expert-creator ${prompt}`
-              await expect.poll(() => input.textContent()).toBe(draft)
-              await expect.poll(() => input.evaluate(el => el === document.activeElement)).toBe(true)
-              await page.keyboard.insertText('请用中文。')
-              await expect.poll(() => input.textContent()).toBe(`${draft}请用中文。`)
-            }
-            expect(errors).toEqual([])
-            return
-          }
-          await page.getByRole('button', { name: 'Capability Center', exact: true }).waitFor()
-          await page
-            .getByRole('button', { name: 'Capability Center', exact: true })
-            .click({ timeout: 20000 })
-          await page.getByRole('button', { name: 'Fixture expert', exact: true }).waitFor()
+          expect(await page.getByRole('button', { name: 'Capability Center', exact: true }).count()).toBe(0)
+          const marketButton = page.locator('[data-navigation-column]').getByRole('button', { name: 'Market', exact: true })
+          await marketButton.waitFor()
+          await marketButton.click({ timeout: 20000 })
+          const marketSections = page.getByRole('navigation', { name: 'Market', exact: true })
+          await marketSections.waitFor()
           expect(await page.locator('[data-actvero-default-mark]').count()).toBe(0)
           expect(await page.locator('#sidebar-conversations').isVisible()).toBe(false)
-          const catalog = page.locator('section > [aria-busy]').filter({ has: page.getByRole('button', { name: 'Fixture expert', exact: true }) })
-          await page.evaluate(() => window.dispatchEvent(new Event('actvero-fixture-expert-refresh')))
-          await expect.poll(() => catalog.getAttribute('aria-busy', { timeout: 500 })).toBe('true')
-          expect(await page.getByRole('button', { name: 'Fixture expert', exact: true }).isVisible()).toBe(true)
-          expect(await page.getByRole('status', { name: 'Loading…', exact: true }).count()).toBe(0)
-          await page.evaluate(() => window.dispatchEvent(new Event('actvero-fixture-expert-refresh-done')))
-          await expect.poll(() => catalog.getAttribute('aria-busy')).toBe('false')
           for (const theme of ['light', 'dark'] as const) {
             await page.emulateMedia({ colorScheme: theme })
-            await page.getByRole('tab', { name: 'Skills', exact: true }).click()
-            await page.getByRole('button', { name: /Fixture skill.*A display fixture/ }).waitFor()
-            await page.getByRole('button', { name: /Fixture skill.*A display fixture/ }).click()
-            await page.getByRole('dialog').waitFor()
-            await page.keyboard.press('Escape')
-            await page.getByRole('dialog').waitFor({ state: 'hidden' })
-            await page.getByRole('tab', { name: 'Connectors', exact: true }).click()
-            await page.locator('button:not([aria-haspopup])').getByText('Fixture connector', { exact: true }).waitFor()
-            await page.evaluate(() => {
-              window.dispatchEvent(new Event('actvero-fixture-refresh'))
-            })
-            await page.getByRole('status', { name: 'Loading…', exact: true }).waitFor()
-            await page.getByRole('status', { name: 'Loading…', exact: true }).waitFor({ state: 'hidden' })
-            await page.locator('button:not([aria-haspopup])').getByText('Fixture connector', { exact: true }).waitFor()
-            await page.screenshot({
-              animations: 'disabled',
-              path: join(repository, '.artifacts', `actvero-connectors-${theme}.png`),
-            })
-            await page.getByRole('tab', { name: 'Local connectors', exact: true }).click()
-            await page.getByRole('button', { name: 'Details Local fixture', exact: true }).waitFor()
-            expect(
-              await page
-                .locator('button:not([aria-haspopup])')
-                .getByText('Fixture connector', { exact: true })
-                .isVisible(),
-            ).toBe(false)
-            expect(await page.getByRole('switch', { name: 'Enable Local fixture', exact: true }).isDisabled()).toBe(
-              false,
-            )
-            await page.screenshot({
-              animations: 'disabled',
-              path: join(repository, '.artifacts', `actvero-local-connectors-${theme}.png`),
-            })
-            await page.getByRole('tab', { name: 'Platform connectors', exact: true }).click()
-            await page.locator('button:not([aria-haspopup])').getByText('Fixture connector', { exact: true }).waitFor()
-            await page.getByRole('tab', { name: 'Experts', exact: true }).click()
-            await page.getByRole('button', { name: 'Fixture expert', exact: true }).waitFor()
+            await marketSections.getByRole('button', { name: 'Skills', exact: true }).click()
+            await page.getByRole('heading', { name: 'Skills', exact: true }).waitFor()
+            await page.getByText('Fixture skill', { exact: true }).first().waitFor()
+            await marketSections.getByRole('button', { name: 'Apps', exact: true }).click()
+            await page.getByRole('article', { name: 'Fixture connector' }).waitFor()
           }
-          // Verify the rendered menu anchor is inside the card, before its primary action.
-          // A menu button can exist in the DOM but be clipped by a wrongly positioned wrapper.
-          const checkMenu = async (
-            name: string,
-            primaryRole: 'button' | 'switch',
-            primaryName: string,
-            entries: string[],
-            shot: string,
-          ) => {
-            const card = page
-              .locator('article')
-              .filter({ has: page.getByText(name, { exact: true }) })
-              .first()
-            const trigger = card.locator('button[aria-haspopup="menu"]')
-            await card.hover()
-            await expect.poll(() => trigger.evaluate(el => getComputedStyle(el.parentElement!).opacity)).toBe('1')
-            const bounds = await card.boundingBox(),
-              menu = await trigger.boundingBox(),
-              primary = await card.getByRole(primaryRole, { name: primaryName, exact: true }).boundingBox()
-            expect(bounds).not.toBeNull()
-            expect(menu).not.toBeNull()
-            expect(primary).not.toBeNull()
-            expect(menu!.x).toBeGreaterThanOrEqual(bounds!.x)
-            expect(menu!.y).toBeGreaterThanOrEqual(bounds!.y)
-            expect(menu!.y + menu!.height).toBeLessThanOrEqual(bounds!.y + bounds!.height)
-            expect(menu!.x + menu!.width).toBeLessThanOrEqual(primary!.x)
-            expect(Math.abs(menu!.y + menu!.height / 2 - primary!.y - primary!.height / 2)).toBeLessThanOrEqual(5)
-            await trigger.click()
-            for (const name of entries) await page.getByRole('menuitem', { name, exact: true }).waitFor()
-            await page.screenshot({ animations: 'disabled', path: join(repository, '.artifacts', shot + '.png') })
-            await page.keyboard.press('Escape')
-            await page.getByRole('menu').waitFor({ state: 'hidden' })
-            // Keyboard focus also reveals the auxiliary action without a mouse hover.
-            await page.mouse.move(0, 0)
-            await trigger.focus()
-            await expect.poll(() => trigger.evaluate(el => getComputedStyle(el.parentElement!).opacity)).toBe('1')
-          }
-          const checkRemoval = async (name: string, action: string, counter: string, shot: string) => {
-            const card = page.locator('article').filter({ has: page.getByText(name, { exact:true }) }).first()
-            const trigger = card.locator('button[aria-haspopup="menu"]')
-            const count = () => page.evaluate(key => Number(document.documentElement.dataset[key] ?? 0), counter)
-            const before = await count()
-            await trigger.click()
-            await page.getByRole('menuitem', { name:action,exact:true }).click()
-            const dialog = page.getByRole('dialog')
-            await dialog.getByText(name, { exact:true }).waitFor()
-            expect(await count()).toBe(before)
-            await page.screenshot({ animations:'disabled',path:join(repository,'.artifacts',shot+'.png') })
-            await page.keyboard.press('Escape')
-            await dialog.waitFor({ state:'hidden' })
-            expect(await count()).toBe(before)
-            await trigger.press('Enter')
-            await page.getByRole('menuitem', { name:action,exact:true }).click()
-            await dialog.getByRole('button', { name:action,exact:true }).click()
-            await expect.poll(count).toBe(before+1)
-            await dialog.getByRole('button', { name:'Cancel',exact:true }).waitFor()
-            expect(await card.isVisible()).toBe(true)
-            await dialog.getByRole('button', { name:'Cancel',exact:true }).click()
-          }
-          for (const theme of ['light', 'dark'] as const) {
-            await page.emulateMedia({ colorScheme: theme })
-            await page.getByRole('tab', { name: 'Experts', exact: true }).click()
-            await page.getByRole('tab', { name: 'My experts', exact: true }).click()
-            await checkMenu(
-              'Fixture expert',
-              'button',
-              'Summon expert Fixture expert',
-              ['Details', 'Export', 'Delete'],
-              `actvero-expert-menu-${theme}`,
-            )
-            await checkRemoval('Fixture expert','Delete','expertRemovals',`actvero-expert-confirmation-${theme}`)
-            await page.getByRole('tab', { name: 'Skills', exact: true }).click()
-            await page.getByRole('tab', { name: 'Local skills', exact: true }).click()
-            await checkMenu(
-              'Fixture skill',
-              'switch',
-              'Disable skill Fixture skill',
-              ['View', 'Uninstall'],
-              `actvero-skill-menu-${theme}`,
-            )
-            await checkRemoval('Fixture skill','Uninstall','skillRemovals',`actvero-skill-confirmation-${theme}`)
-            await page.getByRole('tab', { name: 'Connectors', exact: true }).click()
-            await page.getByRole('tab', { name: 'Local connectors', exact: true }).click()
-            await checkMenu(
-              'Local fixture',
-              'switch',
-              'Enable Local fixture',
-              ['Configure MCP', 'Remove'],
-              `actvero-connector-menu-${theme}`,
-            )
-            await checkRemoval('Local fixture','Remove','connectorRemovals',`actvero-connector-confirmation-${theme}`)
-          }
-          await page.getByRole('tab', { name: 'Experts', exact: true }).click()
-          await page.getByRole('button', { name: 'Import expert', exact: true }).click()
-          await page.getByRole('dialog', { name: 'Confirm expert import' }).waitFor()
-          await page.getByText('Version 1.0.0 → 1.1.0', { exact: true }).waitFor()
-          await page.getByRole('button', { name:'Confirm update',exact:true }).waitFor()
-          await page.getByText('Reuse existing', { exact: true }).waitFor()
-          await page.getByText('Install / save template', { exact: true }).waitFor()
-          await page.screenshot({
-            animations: 'disabled',
-            path: join(repository, '.artifacts', 'actvero-expert-zip-preview.png'),
-          })
-          await page.getByRole('button', { name: 'Cancel', exact: true }).click()
-          await page.getByRole('dialog').waitFor({ state: 'hidden' })
-          await page.getByRole('tab', { name: 'Connectors', exact: true }).click()
-          await page.getByRole('tab', { name: 'Platform connectors', exact: true }).click()
-          await page.locator('button:not([aria-haspopup])').getByText('Fixture connector', { exact: true }).waitFor()
-          await page.evaluate(() => {
-            window.dispatchEvent(new Event('actvero-fixture-fail'))
-          })
-          await page.getByText('Operation failed. Try again.', { exact: true }).waitFor()
-          expect(
-            await page.locator('button:not([aria-haspopup])').getByText('Fixture connector', { exact: true }).count(),
-          ).toBe(1)
-          await page.evaluate(() => {
-            window.dispatchEvent(new Event('actvero-fixture-storage'))
-          })
-          await page
-            .getByText('Unable to decrypt local connector configuration. The original is preserved.', { exact: true })
-            .waitFor()
-          expect(
-            await page.locator('button:not([aria-haspopup])').getByText('Fixture connector', { exact: true }).count(),
-          ).toBe(1)
           await page.getByRole('button', { name: 'Home', exact: true }).click()
           await page.locator('#sidebar-conversations')
             .getByRole('button', { name: /^New Session$/i })
@@ -1471,15 +1274,20 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
           await expect.poll(() => permission.getByText('Workspace Write', { exact: true }).isVisible()).toBe(true)
           await page.locator('[data-composer-input]').click()
           await page.keyboard.insertText('/')
-          await page.getByRole('option', { name: /^Skills(?:\s|$)/ }).click()
+          await page.getByRole('option', { name: /^MCP(?:\s|$)/ }).waitFor()
           await page.getByRole('option', { name: /^Fixture skill/ }).waitFor()
           await page.getByRole('option', { name: /^directory-fixture/ }).waitFor()
-          expect(await page.getByRole('option', { name: /Manage experts/ }).count()).toBe(0)
+          expect(await page.getByRole('option', { name: /^Skills(?:\s|$)/ }).count()).toBe(0)
+          expect(await page.getByRole('option', { name: /^(?:Experts|Manage experts)/ }).count()).toBe(0)
+          await page.screenshot({ animations: 'disabled', path: join(repository, '.artifacts', 'composer-slash-menu.png') })
           await page.keyboard.press('Escape')
           await page.getByRole('option', { name: /^Fixture skill/ }).waitFor({ state: 'hidden' })
-          // Both /skill and the native slash source insert the same badge; typing resumes to its right.
+          // Both + -> Skills and the native slash source insert the same badge; typing resumes to its right.
           await writeComposerDraft(page, page.locator('[data-composer-input]'), 'existing draft')
           await page.getByRole('button', { name: 'Add files or run commands', exact: true }).click()
+          await page.getByRole('option', { name: /^MCP(?:\s|$)/ }).waitFor()
+          expect(await page.getByRole('option', { name: /^Experts(?:\s|$)/ }).count()).toBe(0)
+          await page.screenshot({ animations: 'disabled', path: join(repository, '.artifacts', 'composer-plus-menu.png') })
           await page.getByRole('option', { name: /^Skills(?:\s|$)/ }).click()
           await page.getByRole('option', { name: /^directory-fixture/ }).click()
           await page.locator('[data-composer-chip="skill"]').waitFor()
@@ -1493,12 +1301,12 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             .poll(() => page.locator('[data-composer-input]').textContent())
             .toBe('existing draft directory-fixture right')
           await page.keyboard.insertText(' /fixture-skill')
-          await page.getByRole('option', { name: /^fixture-skill(?:\s|$)/ }).click()
+          await page.getByRole('option', { name: /^(?:Fixture skill|fixture-skill)(?:\s|$)/ }).click()
           await expect.poll(() => page.locator('[data-composer-chip="skill"]').count()).toBe(2)
           await page.keyboard.insertText('tail')
           await expect
             .poll(() => page.locator('[data-composer-input]').textContent())
-            .toBe('existing draft directory-fixture right fixture-skill tail')
+            .toBe('existing draft directory-fixture right Fixture skill tail')
           const chip = page.locator('[data-composer-chip="skill"]').first()
           await chip.hover()
           await chip.getByRole('button', { name: 'directory-fixture ×', exact: true }).click()
@@ -1510,48 +1318,10 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             path: join(repository, '.artifacts', 'actvero-skill-badges.png'),
           })
           await writeComposerDraft(page, page.locator('[data-composer-input]'), '')
-          // Directory skills are visible without import and expose original-file preview, not uninstall.
-          await page.getByRole('button', { name: 'Capability Center', exact: true }).click()
-          await page.getByRole('tab', { name: 'Skills', exact: true }).click()
-          await page.getByRole('tab', { name: 'Local skills', exact: true }).click()
-          await page.getByRole('button', { name: /^directory-fixture Local skill for browser verification/ }).click()
-          const directoryDetails = page.getByRole('dialog', { name: 'directory-fixture', exact: true })
-          await directoryDetails.waitFor()
-          await directoryDetails.getByRole('button', { name: 'View file', exact: true }).waitFor()
-          expect(await directoryDetails.getByRole('button', { name: 'Uninstall', exact: true }).count()).toBe(0)
-          expect(
-            await directoryDetails
-              .getByText(realpathSync(join(root, 'workspace', '.agents', 'skills', 'directory-fixture', 'SKILL.md')), {
-                exact: true,
-              })
-              .count(),
-          ).toBe(1)
-          await page.screenshot({
-            animations: 'disabled',
-            path: join(repository, '.artifacts', 'actvero-directory-skill.png'),
-          })
-          await directoryDetails.getByRole('button', { name: 'View file', exact: true }).click()
-          await page.locator('[data-textpreview-body]').waitFor()
-          await expect
-            .poll(async () =>
-              (await page.locator('[data-textpreview-body]').innerText()).includes(
-                'Read only verification instructions.',
-              ),
-            )
-            .toBe(true)
-          await page.getByRole('button', { name: 'Capability Center', exact: true }).click()
-          await page.getByRole('tab', { name: 'Skills', exact: true }).click()
-          await page.getByRole('tab', { name: 'Local skills', exact: true }).click()
-          await page.getByRole('button', { name: 'Use skill directory-fixture', exact: true }).click()
-          await page.locator('[data-composer-input]').waitFor()
-          await expect.poll(() => page.locator('[data-composer-chip="skill"]').count()).toBe(1)
-          await page.keyboard.insertText('manager')
-          await expect.poll(() => page.locator('[data-composer-input]').textContent()).toBe('directory-fixture manager')
-          await writeComposerDraft(page, page.locator('[data-composer-input]'), '')
           const collapseRight = page.getByRole('button', { name: 'Collapse right sidebar', exact: true })
           if (await collapseRight.isVisible()) await collapseRight.click()
           await page.getByRole('button', { name: 'Add files or run commands', exact: true }).click()
-          await page.getByRole('option', { name: /^Connectors(?:\s|$)/ }).click()
+          await page.getByRole('option', { name: /^MCP(?:\s|$)/ }).click()
           await page.getByRole('option', { name: /^Fixture connector/ }).waitFor()
           expect(await page.getByRole('option', { name: /Manage experts/ }).count()).toBe(0)
           const required = page.getByRole('switch', { name: 'Fixture connector', exact: true }),
@@ -1571,8 +1341,7 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
           await page.mouse.click(1100, 150)
           await page.getByRole('option', { name: /^Fixture connector/ }).waitFor({ state: 'hidden' })
           await page.setViewportSize({ width: 900, height: 700 })
-          await page.getByRole('button', { name: 'Add files or run commands', exact: true }).click()
-          await page.getByRole('option', { name: /^Experts(?:\s|$)/ }).click()
+          await expertBadge.getByRole('button', { name: 'Fixture expert', exact: true }).click()
           await page.getByRole('option', { name: /^Fixture expert/ }).waitFor()
           await page.getByText('Recently summoned', { exact: true }).waitFor()
           const avatar = page.getByRole('option', { name: 'Fixture expert', exact: true }).locator('img')

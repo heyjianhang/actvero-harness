@@ -25,7 +25,7 @@ Choose models authorized for the current desktop account. With AMS, the Host rec
 
 The [Actvero desktop composition](../../../actvero/README.md) mounts the plugin beside the native `llm` service. Select the platform provider in the model picker after connecting an eligible account. The platform owns endpoint and model access settings; this plugin accepts an empty configuration object and exposes no editable provider credential fields.
 
-By default the desktop reads branding from AMS at `platform.defaultUrl`. After enterprise sign-in, Main uses a device token to check membership, models and usage. Selecting an enterprise model sends conversation context, selected attachments, tool definitions and results to this AMS chat endpoint for routing. Automatic session titles can generate an additional request with an output limit of 256 tokens. If the cached directory lacks a budget plan, the desktop refreshes it before sending the chat request. Model IDs derive from the service, member and route. Local mode suspends enterprise calls. Personal models continue using their configured providers. Encrypted `ams-*.enc` files in the app user data directory hold credentials and the last catalog. Signing out clears local authorization and retains local conversations. On the original platform the Host uses short-lived `llm:catalog` and `llm:<model-uuid>` tokens.
+By default the desktop reads branding from AMS at `platform.defaultUrl`. After enterprise sign-in, Main uses a device token to check membership, models and usage. Selecting an enterprise model sends conversation context, selected attachments, tool definitions and results to this AMS chat endpoint for routing. Automatic session titles can generate an additional request with an output limit of 256 tokens. If the cached directory lacks a budget plan, the desktop refreshes it before sending the chat request. Model IDs derive from the service, member and route. Local mode suspends enterprise calls. Personal models continue using their configured providers. Encrypted `ams-*.enc` files in the app user data directory hold credentials and the last catalog. Signing out clears local authorization and retains local conversations.
 
 <a id="understand-the-implementation"></a>
 
@@ -34,7 +34,7 @@ By default the desktop reads branding from AMS at `platform.defaultUrl`. After e
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-The [adapter](src/index.ts) maps platform chat models to DSH model metadata, prepares a resource-specific route and converts native messages and tool schemas to OpenAI-compatible requests. Responses are converted from SSE or buffered JSON into native text, reasoning, tool-call, usage and finish chunks. Desktop account changes invalidate the Host catalog and prompt the model selector to reload it, including after first sign-in.
+The [adapter](src/index.ts) maps AMS chat models to DSH model metadata, converts native messages and tool schemas to OpenAI-compatible requests and streams them through the private Main IPC channel. Responses are converted from SSE into native text, reasoning, tool-call, usage and finish chunks. Desktop account changes invalidate the Host catalog and prompt the model selector to reload it, including after first sign-in.
 
 The catalog exposes the chat operation’s declared structured output capability. Requests with `structuredOutput` forward it as a strict `response_format.json_schema`.
 

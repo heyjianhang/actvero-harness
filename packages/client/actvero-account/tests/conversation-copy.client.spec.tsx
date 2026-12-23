@@ -20,7 +20,7 @@ it('installs localized copy and restores the native hero on unloading through th
   Object.assign(window, { actveroAccount: {
     snapshot: async () => ({ phase: 'signed-out', baseUrl: 'https://platform.example', brand: { name: 'ACTVERO' }, organizations: [], quota: { phase: 'unconfigured', windows: [] } }),
     subscribe: () => () => {}, login: async () => {}, logout: async () => {}, cancel: async () => {}, reopen: async () => {},
-    refresh: async () => {}, quota: async () => {}, configure: async () => {}, selectOrganization: async () => {},
+    refresh: async () => {}, quota: async () => {},
     personalCenter: async () => {}, local: async () => {}, show: async () => {},
     continueAccount: async () => {}, switchAccount: async () => {},
   } satisfies AccountBridge })

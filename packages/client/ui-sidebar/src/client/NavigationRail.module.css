@@ -30,6 +30,7 @@
   box-sizing: border-box;
   padding-inline: 12px;
 }
+:global([data-platform='darwin']) .chrome { z-index: 1; }
 :global([data-windows-titlebar]:not([data-fullscreen])) .shell { --chrome-height: 0px; }
 :global([data-windows-titlebar]:not([data-fullscreen])) .chrome {
   position: fixed;
@@ -94,7 +95,7 @@
 .browser:not([data-floating])::after {
   content: '';
   position: absolute;
-  inset-block: 12px;
+  inset-block: 0;
   inset-inline-end: 0;
   border-inline-end: 0.5px solid var(--dsw-alias-border-navigation);
   pointer-events: none;

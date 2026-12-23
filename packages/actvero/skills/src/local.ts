@@ -20,7 +20,7 @@ interface Options {
   syncHost(name?: string, id?: string): Promise<void>
 }
 const validId = (id: string) => /^local-[0-9a-f-]{36}$/.test(id)
-const reserved = new Set(['compact', 'export', 'feedback', 'goal', 'permission', 'plan', 'model'])
+const reserved = new Set(['compact', 'export', 'feedback', 'goal', 'mcp', 'model', 'permission', 'plan', 'skill-creator'])
 
 /** Device-owned imports. Original files are never modified or removed. */
 export class LocalSkills {

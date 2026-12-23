@@ -153,7 +153,13 @@ export function EffortSlider({
           {t('picker.effort')} <span>{display}</span>
         </strong>
         {current !== undefined && levels.length > explicit.length && (
-          <button type="button" onClick={() => choose(undefined)}>
+          <button
+            type="button"
+            onClick={() => {
+              choose(undefined)
+              slider.current?.focus({ preventScroll: true })
+            }}
+          >
             {t('picker.default')}
           </button>
         )}

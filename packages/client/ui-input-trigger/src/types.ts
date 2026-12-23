@@ -118,6 +118,8 @@ export interface CandidateRequest {
   readonly position: TriggerPosition
   /** Whether this menu was opened or last re-scoped by a drill pick; see {@link HeaderRequest.drilled}. */
   readonly drilled: boolean
+  /** True when opened via the composer + button rather than typing a trigger character. */
+  readonly launched?: boolean
   readonly signal: AbortSignal
 }
 

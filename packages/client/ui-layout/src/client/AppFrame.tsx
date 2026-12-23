@@ -339,6 +339,8 @@ export function AppFrame({
       ref={frameRef}
       className={css.frame}
       style={{
+        ...(rail
+          ? { '--dsh-navigation-sidebar-width': `${cols.sidebar}px` } : {}),
         ...(windowsTitlebar
           ? { '--dsh-windows-sidebar-width': `${cols.sidebar}px` } : {}),
         gridTemplateColumns:

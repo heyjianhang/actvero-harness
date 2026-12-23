@@ -1,11 +1,6 @@
 /** Fixed account IPC channels; Main verifies the owning top-level document. */
 export const ACCOUNT_IPC = {
   snapshot: 'actvero-account:snapshot',
-  workbenchBackend: 'actvero-account:workbench-backend',
-  workbenchConfig: 'actvero-account:workbench-config',
-  workbenchCatalog: 'actvero-account:workbench-catalog',
-  workbenchCheck: 'actvero-account:workbench-check',
-  workbenchDownload: 'actvero-account:workbench-download',
   state: 'actvero-account:state',
   login: 'actvero-account:login',
   continueAccount: 'actvero-account:continue',
@@ -15,9 +10,7 @@ export const ACCOUNT_IPC = {
   refresh: 'actvero-account:refresh',
   quota: 'actvero-account:quota',
   logout: 'actvero-account:logout',
-  configure: 'actvero-account:configure',
   configureAms: 'actvero-account:configure-ams',
-  selectOrganization: 'actvero-account:organization',
   personalCenter: 'actvero-account:personal-center',
   local: 'actvero-account:local',
   show: 'actvero-account:show',

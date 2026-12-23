@@ -1,20 +1,14 @@
 import { Context } from '@deepseek-ai/cordis'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
-import { expect, it, onTestFinished, vi } from 'vitest'
+import { expect, it, onTestFinished } from 'vitest'
 import * as gateway from '../src/index.ts'
 
-it('restarts a catalog read after the desktop account becomes available', async () => {
+it('restarts an AMS catalog read after the desktop account becomes available and rejects legacy token responses', async () => {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   const provider = 'actvero-platform'
-  const resource = 'llm:11111111-1111-4111-8111-111111111111'
-  const tokenEndpoint = 'https://platform.example/api/llm/v1'
-  let signedIn = false
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
-    expect(String(input)).toBe(`${tokenEndpoint}/models?page=1`)
-    return Response.json({ data: [{ id: 'flash', name: 'DeepSeek Flash', resource, operations: [{ kind: 'chat' }] }] })
-  })
-  onTestFinished(() => { vi.unstubAllGlobals() })
+  const id = 'ams-' + '1'.repeat(64)
+  let stage: 'signed-out' | 'legacy' | 'ready' = 'signed-out'
   const originalSend = Object.getOwnPropertyDescriptor(process, 'send')
   onTestFinished(() => {
     if (originalSend) Object.defineProperty(process, 'send', originalSend)
@@ -23,23 +17,31 @@ it('restarts a catalog read after the desktop account becomes available', async 
   Object.defineProperty(process, 'send', { configurable: true, writable: true,
     value: (request: { type: string; id: string }) => {
       expect(request.type).toBe('actvero:llm:request')
-      process.emit('message', { type: 'actvero:llm:result', id: request.id,
-        ...(signedIn ? { value: { access_token: 'catalog-token', token_type: 'Bearer', resource: 'llm:catalog',
-          endpoint: tokenEndpoint, expires_in: 60 } } : { error: 'reauthentication_required' }) }, undefined)
+      process.emit('message', {
+        type: 'actvero:llm:result',
+        id: request.id,
+        ...(stage === 'ready'
+          ? { value: { kind: 'ams', models: [{ id, name: 'DeepSeek Flash' }] } }
+          : stage === 'legacy'
+            ? { value: { access_token: 'catalog-token', token_type: 'Bearer', resource: 'llm:catalog', endpoint: 'https://platform.example/api/llm/v1', expires_in: 60 } }
+            : { error: 'reauthentication_required' }),
+      }, undefined)
       return true
     } })
   await ctx.plugin(LlmRuntime)
   await ctx.plugin(gateway, {})
   await expect(ctx.llm.listModels(provider)).rejects.toThrow('reauthentication_required')
+  stage = 'legacy'
+  await expect(ctx.llm.listModels(provider)).rejects.toThrow('企业模型目录响应无效')
   let reloaded: ReturnType<typeof ctx.llm.listModels> | undefined
   const stop = ctx.on('llm/adapters-updated', () => {
     reloaded = ctx.llm.listModels(provider)
   })
   onTestFinished(() => { stop() })
-  signedIn = true
+  stage = 'ready'
   process.emit('message', { type: 'actvero:llm:changed' }, undefined)
   expect(reloaded).toBeDefined()
-  await expect(reloaded).resolves.toMatchObject([{ id: 'flash', name: 'DeepSeek Flash' }])
+  await expect(reloaded).resolves.toMatchObject([{ id, name: 'DeepSeek Flash' }])
 })
 
 it('keeps AMS model capabilities explicit and rejects an interrupted stream without replaying it', async () => {

@@ -43,13 +43,13 @@ pnpm run actvero:prepare
 
 `product.json` owns product identity, public defaults and update configuration. `upstream.lock.json` pins the official baseline; `plugins.lock.json` pins selected plugin versions. Preparation emits configuration-only metadata and does not install plugins. Runtime code and build scripts never read sibling repositories.
 
-Local development uses AMS API `http://127.0.0.1:18601`, issuer `http://127.0.0.1:18644` and portal `http://127.0.0.1:18600/account`. Register a public client with a loopback redirect such as `http://127.0.0.1:8765/actvero/callback`. The OS assigns the runtime port. Bind the registered application to Harness in AMS and select the members who can sign in. Model grants and budgets are separate. Set the same `AMS_SSO_ORIGIN` on Web and API and point `AMS_SSO_LOGIN_ORIGIN` on API to Web. Set the assigned ID in `platform.ams.clientId` and configure `platform.defaultUrl`, `platform.ams.issuer` and `platform.ams.portal` together. Remote deployments require HTTPS. Omitting `platform.ams` or pointing `ACTVERO_PLATFORM_URL` to another platform selects the [original sign-in flow](account-recovery.md).
+Local development uses unified AMS origin `http://127.0.0.1:8080` (API, issuer `http://127.0.0.1:8080`, and portal `http://127.0.0.1:8080/account`). Register a public client with a loopback redirect such as `http://127.0.0.1:8765/actvero/callback`. The OS assigns the runtime port. Bind the registered application to Harness in AMS and select the members who can sign in. Model grants and budgets are separate. Set the same `AMS_SSO_ORIGIN` on Web and API and point `AMS_SSO_LOGIN_ORIGIN` on API to Web. Set the assigned ID in `platform.ams.clientId` and configure `platform.defaultUrl`, `platform.ams.issuer` and `platform.ams.portal` together. Remote deployments require HTTPS. Omitting `platform.ams` derives default AMS endpoints from `platform.defaultUrl`.
 
 [Configurable builds](building/README.md) define brand assets, build/package commands and host requirements.
 
 ## Delivery scope
 
-Enterprise models follow the current member’s catalog. Chat requires a budget plan and an available gateway. The [market](../packages/actvero/capability-ui/README.md) offers authorized AMS apps, skills and enterprise MCP servers. Experts and [workbenches](workbenches.md) retain their local or original platform sources. See the [desktop reference](../apps/desktop/README.md) for packaging.
+Enterprise models follow the current member’s catalog. Chat requires a budget plan and an available gateway. The [market](../packages/actvero/capability-ui/README.md) offers authorized AMS apps, skills and enterprise MCP servers. Local experts and [workbenches](workbenches.md) retain their local sources. See the [desktop reference](../apps/desktop/README.md) for packaging.
 
 For apps that need device tools or a connected account, select Start setup in the app details. [App setup](../packages/actvero/capability-ui/README.md) follows the installation and authorization steps published by your administrator.
 

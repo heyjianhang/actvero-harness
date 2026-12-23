@@ -11,7 +11,7 @@ export const creatorZh = {
 
 使用下方连接文件定位目标 Harness，通过 actvero-workbench expert 命令查询本机能力、创建或更新专家，再回读和检查。只做已授权的本机维护，不默认上传或发布。保存、依赖就绪和真实试用分别报告。
 
-不能连接时交付 ExpertManifest v1 JSON，明确尚未保存；引导我到“能力中心 → 专家 → 导入专家”核对和绑定本机能力。`,
+不能连接时交付 ExpertManifest v1 JSON，明确尚未保存；引导我使用本机 actvero-workbench expert 命令核对并导入。`,
 }
 
 export const creatorEn: Record<keyof typeof creatorZh, string> = {
@@ -26,5 +26,5 @@ export const creatorEn: Record<keyof typeof creatorZh, string> = {
 
 Use the connection file below to address the target Harness. Run actvero-workbench expert operations to inspect local capabilities, create or update the expert, then read it back and check dependencies. Perform authorized local maintenance without assuming upload or publication. Report saving, dependency readiness and actual trials separately.
 
-If the connection is unavailable, deliver ExpertManifest v1 JSON and state that it has not been saved. Direct me to Capability center → Experts → Import expert to review and bind local capabilities.`,
+If the connection is unavailable, deliver ExpertManifest v1 JSON and state that it has not been saved. Direct me to review and import it with the local actvero-workbench expert command.`,
 }

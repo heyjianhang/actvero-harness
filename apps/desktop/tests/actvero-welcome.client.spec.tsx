@@ -21,7 +21,7 @@ function mount(snapshot = initial, language = 'zh-CN') {
     login: vi.fn(async () => {}), continueAccount: vi.fn(async () => {}), switchAccount: vi.fn(async () => {}),
     cancel: vi.fn(async () => {}), reopen: vi.fn(async () => {}), refresh: vi.fn(async () => {}), quota: vi.fn(async () => {}),
     configureAms: vi.fn<NonNullable<AccountBridge['configureAms']>>(async () => null),
-    logout: vi.fn(async () => {}), configure: vi.fn(async () => {}), selectOrganization: vi.fn(async () => {}),
+    logout: vi.fn(async () => {}),
     personalCenter: vi.fn(async () => {}), local: vi.fn(async () => {}), show: vi.fn(async () => {}) } satisfies AccountBridge
   const api = resolveDesktopLocale(language) as WelcomeApi
   const view = render(<ActveroWelcome bridge={bridge} initial={snapshot} api={api} />)

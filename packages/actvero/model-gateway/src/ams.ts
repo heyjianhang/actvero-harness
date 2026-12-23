@@ -8,14 +8,13 @@ function record(value: unknown): Record<string, unknown> | undefined {
 const supported = new Set(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
 
 /**
- * Convert the Main projection into chat operations, preserving the order selected by AMS.
+ * Convert the Main AMS projection into chat operations, preserving the order selected by AMS.
  * @param raw Untrusted reply from the desktop.
- * @returns Undefined for the previous platform's catalog-token response.
+ * @returns Validated AMS chat model entries.
  */
 export function amsCatalog(raw: unknown) {
   const value = record(raw)
-  if (value?.kind !== 'ams') return
-  if (!Array.isArray(value.models)) throw new LlmError('企业模型目录响应无效', 'INVALID_RESPONSE')
+  if (value?.kind !== 'ams' || !Array.isArray(value.models)) throw new LlmError('企业模型目录响应无效', 'INVALID_RESPONSE')
   return value.models.map((item) => {
     const row = record(item)
     if (!row || typeof row.id !== 'string' || !/^ams-[a-f0-9]{64}$/.test(row.id) || typeof row.name !== 'string')

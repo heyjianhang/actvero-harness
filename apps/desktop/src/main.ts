@@ -1746,23 +1746,22 @@ async function main(): Promise<void> {
   }
   actveroAccount = installAccount({ changed:()=>actveroCapabilities?.accountChanged(), enabled: actveroEnabled,
     ...(buildProduct?.ams && (!process.env.ACTVERO_PLATFORM_URL || process.env.ACTVERO_PLATFORM_URL === buildProduct.defaultUrl)
-      ? { ams:buildProduct.ams } : {}),
-    baseUrl: process.env.ACTVERO_PLATFORM_URL ?? buildProduct?.defaultUrl ?? process.env.ACTVERO_PLATFORM_DEFAULT ?? 'http://127.0.0.1:5194',
+      ? { ams: buildProduct.ams } : {}),
+    baseUrl: process.env.ACTVERO_PLATFORM_URL ?? buildProduct?.defaultUrl ?? process.env.ACTVERO_PLATFORM_DEFAULT ?? 'http://127.0.0.1:8080',
     ...(buildProduct ? { defaultBrand: {
       name: buildProduct.displayName,
       logoUrl: buildProduct.logoDataUrl,
       ...(buildProduct.wordmarkDataUrl === undefined ? {} : { wordmarkUrl: buildProduct.wordmarkDataUrl }),
       ...(buildProduct.sidebarLogoDataUrl === undefined ? {} : { sidebarLogoUrl: buildProduct.sidebarLogoDataUrl }),
     } } : {}),
-    version: buildProduct?.version ?? process.env.ACTVERO_APP_VERSION ?? app.getVersion(), windows: () => [mainWindow, welcomeWindow],
+    windows: () => [mainWindow, welcomeWindow],
     enter: enterWorkspace,
     confirmLogout: async () => (await ordinaryMessageBox(logoutConfirmation(locale))).response === 0,
     local: enterWorkspace, show: async () => { ++workspaceTransition; enteredWorkspace = false; await showWelcome() },
   })
-  if(actveroAccount) actveroCapabilities=new Capabilities(actveroAccount,()=>[mainWindow])
   if (actveroAccount) {
-    if (actveroAccount.snapshot().ams) void actveroAccount.restore()
-    else await actveroAccount.restore()
+    actveroCapabilities = new Capabilities(actveroAccount, () => [mainWindow])
+    void actveroAccount.restore()
     actveroAccount.startPolling()
   }
   automaticCheck()

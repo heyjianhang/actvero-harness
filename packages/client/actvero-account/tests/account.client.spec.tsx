@@ -25,7 +25,6 @@ function mount(initial: AccountSnapshot, copy = en) {
     snapshot: vi.fn(async () => snapshot), subscribe: vi.fn(() => () => {}),
     login: vi.fn(async () => {}), cancel: vi.fn(async () => {}), reopen: vi.fn(async () => {}),
     refresh: vi.fn(async () => {}), quota: vi.fn(async () => {}), logout: vi.fn(async () => {}),
-    configure: vi.fn(async () => {}), selectOrganization: vi.fn(async () => {}),
     continueAccount: vi.fn(async () => {}), switchAccount: vi.fn(async () => {}),
     personalCenter: vi.fn(async () => {}), local: vi.fn(async () => {}), show: vi.fn(async () => {}),
   } satisfies AccountBridge
@@ -36,38 +35,21 @@ function mount(initial: AccountSnapshot, copy = en) {
   return { bridge, update: (next: AccountSnapshot) => { snapshot = next; view.rerender(component()) } }
 }
 
-it.each([en, zh])('keeps organization with its platform and account actions in the sidebar', async (copy) => {
+it.each([en, zh])('shows enterprise connection, refreshable usage and portal link without inline login or platform edit', async (copy) => {
   const { bridge } = mount(ready(), copy)
   const connection = screen.getByRole('group', { name: copy.connection })
   expect(within(connection).getByText('https://platform.example')).toBeTruthy()
   expect(within(connection).getByText(first.name)).toBeTruthy()
-  for (const name of [copy.refresh, copy.login, copy.logout]) expect(screen.queryByRole('button', { name })).toBeNull()
+  expect(screen.queryByRole('button', { name: copy.change })).toBeNull()
+  expect(screen.queryByRole('button', { name: copy.choose })).toBeNull()
+  for (const name of [copy.login, copy.logout]) expect(screen.queryByRole('button', { name })).toBeNull()
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: copy.refresh })) })
+  expect(bridge.refresh).toHaveBeenCalledOnce()
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: copy.accountInfo })) })
   expect(bridge.personalCenter).toHaveBeenCalledOnce()
 })
 
-it('displays a single organization without offering a switch', () => {
-  mount({ ...ready(), organizations: [first] })
-  expect(screen.getByText(first.name)).toBeTruthy()
-  expect(screen.queryByRole('button', { name: en.choose })).toBeNull()
-})
-
-it('switches eligible organizations, dismisses the menu and rejects unavailable rows', async () => {
-  const unavailable = { ...second, tenantId: 'blocked', name: 'Unavailable organization', status: 'blocked' }
-  const needsLogin = { ...second, tenantId: 'verify', name: 'Verification required', needsLogin: true }
-  const { bridge } = mount({ ...ready(), organizations: [first, second, unavailable, needsLogin] })
-  fireEvent.click(screen.getByRole('button', { name: en.choose }))
-  expect(screen.getByRole('menuitem', { name: unavailable.name }).hasAttribute('disabled')).toBe(true)
-  expect(screen.getByRole('menuitem', { name: needsLogin.name }).hasAttribute('disabled')).toBe(true)
-  await act(async () => { fireEvent.click(screen.getByRole('menuitem', { name: second.name })) })
-  expect(bridge.selectOrganization).toHaveBeenCalledWith(second.tenantId)
-  expect(screen.queryByRole('menu')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: en.choose }))
-  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
-  expect(screen.queryByRole('menu')).toBeNull()
-})
-
-it('queries quota on entry and organization changes without querying on quota updates', () => {
+it('queries quota on entry and account changes without querying on quota updates', () => {
   const initial = ready()
   const { bridge, update } = mount(initial)
   expect(bridge.quota).toHaveBeenCalledTimes(1)
@@ -82,16 +64,6 @@ it('queries quota on entry and organization changes without querying on quota up
   expect(bridge.quota).toHaveBeenCalledTimes(2)
   update({ ...initial, organization: second })
   expect(bridge.quota).toHaveBeenCalledTimes(3)
-})
-
-it('cancels address editing without changing the platform or login', () => {
-  const { bridge } = mount(ready())
-  fireEvent.click(screen.getByRole('button', { name: en.change }))
-  fireEvent.change(screen.getByRole('textbox', { name: en.address }), { target: { value: 'https://different.example' } })
-  fireEvent.click(screen.getByRole('button', { name: en.cancelEdit }))
-  expect(bridge.configure).not.toHaveBeenCalled()
-  expect(bridge.logout).not.toHaveBeenCalled()
-  expect(screen.getByText('https://platform.example')).toBeTruthy()
 })
 
 

@@ -25,13 +25,25 @@ export interface CliSetup {
   version?: string
 }
 
+/** Sprite-sheet slice coordinates used to display remote AMS brand icons. */
+export interface IconSprite {
+  src: string
+  side: number
+  x: number
+  y: number
+  dark?: boolean
+  invert?: boolean
+}
+
 interface Package extends Listing {
   category: 'office' | 'documents' | 'data' | 'media' | 'enterprise' | 'enterpriseMcp'
   categoryName?: string
   releaseKey?: string
   icon?: string | null
+  iconGlyph?: string
   iconKey?: string
   iconColor?: string
+  iconSprite?: IconSprite
   requiresSetup?: boolean
   enterpriseMcp?: boolean
   guide?: string
@@ -60,13 +72,27 @@ interface Connector {
   description: string
   examples: string[]
   icon?: string | null
+  iconGlyph?: string
+  iconColor?: string
+  iconSprite?: IconSprite
 }
 
 interface Connections {
   added: string[]
   enabled: string[]
   ready: string[]
-  rows?: { id: string; name: string; description: string; icon?: string | null; required: boolean; scope: string; managed?: boolean }[]
+  rows?: {
+    id: string
+    name: string
+    description: string
+    icon?: string | null
+    iconGlyph?: string
+    iconColor?: string
+    iconSprite?: IconSprite
+    required: boolean
+    scope: string
+    managed?: boolean
+  }[]
 }
 
 /** Public details of a release. No executable configuration or connection secrets. */
@@ -80,6 +106,10 @@ export interface ApplicationDetail {
   servers: {
     name: string
     id?: string
+    icon?: string | null
+    iconGlyph?: string
+    iconColor?: string
+    iconSprite?: IconSprite
     mode?: 'none' | 'employee' | 'shared' | 'personal_oauth'
     tools?: { name: string; description: string }[]
     canDisconnect?: boolean
@@ -93,6 +123,9 @@ export type Application = (Package & { kind: 'package' }) | (Listing & {
   kind: 'service'
   category: 'services'
   icon?: string | null
+  iconGlyph?: string
+  iconColor?: string
+  iconSprite?: IconSprite
   added: boolean
   managed?: boolean
   scope?: string
@@ -104,6 +137,7 @@ export interface Directory {
   loading: boolean
   failed: boolean
   available: boolean
+  revision: number
 }
 
 /** Stable key for history and selectors across different catalogs.
@@ -149,7 +183,8 @@ async function services(bridge: Bridge): Promise<Application[]> {
   for (const detail of details) if (detail.status === 'fulfilled') items.set(detail.value.id, detail.value)
   return Array.from(items.values(), item => ({
     kind: 'service', id: item.id, category: 'services', name: item.display_name, description: item.description,
-    icon: item.icon, examples: item.examples ?? [], added: state.added.includes(item.id),
+    icon: item.icon, iconGlyph: item.iconGlyph, iconColor: item.iconColor, iconSprite: item.iconSprite,
+    examples: item.examples ?? [], added: state.added.includes(item.id),
   }))
 }
 
@@ -165,10 +200,14 @@ export function createDirectory(ctx: Context, notify: CapabilityHub['notify']) {
   }
   const t = ctx.locale.bind('actvero.hub')
   const available = !!skills || !!connectors
-  const state = createSnapshotStore<Directory>({ apps: [], loading: available, failed: false, available })
+  const state = createSnapshotStore<Directory>({ apps: [], loading: available, failed: false, available, revision: 0 })
   let suggestion: { sessionId: SessionId; rows: Promise<Application[]> } | undefined
   let generation = 0
   let watching = 0
+  let loaded = false
+  let lastLoadedAt = 0
+  let lastLocale = ''
+  let inFlight = false
   let disposed = false
   const packages = async (): Promise<Application[]> => {
     if (!skills) return []
@@ -189,28 +228,64 @@ export function createDirectory(ctx: Context, notify: CapabilityHub['notify']) {
       return { ...result, serviceUnavailable: true }
     }
   }
-  const reload = () => {
+  const fetchCatalog = (force = false) => {
+    if (!available || disposed) return
+    const locale = ctx.locale.getSnapshot().active
+    if (!force && loaded && lastLocale === locale && (inFlight || Date.now() - lastLoadedAt < 30_000)) return
     suggestion = undefined
     const current = ++generation
-    if (!watching || disposed) return
-    const results: Application[][] = [[], []]
-    let pending = 2, failed = false
-    const publish = () => {
-      if (!disposed && current === generation) state.set({ apps: results.flat(), loading: pending > 0, failed, available })
+    inFlight = true
+    // Preserve populated catalog entries during background revalidation to avoid blank flashes.
+    if (!loaded) {
+      const prev = state.getSnapshot()
+      if (!prev.loading || prev.failed) state.set({ ...prev, loading: true, failed: false })
     }
-    publish()
-    for (const [index, task] of [packages(), connectors ? services(connectors) : Promise.resolve([])].entries()) {
-      void task.then((rows) => { results[index] = rows }, () => { failed = true }).finally(() => { pending--; publish() })
+    void Promise.allSettled([packages(), connectors ? services(connectors) : Promise.resolve([])]).then(([pkgRes, svcRes]) => {
+      if (disposed || current !== generation) return
+      inFlight = false
+      const failed = pkgRes.status === 'rejected' || svcRes.status === 'rejected'
+      const pkgRows = pkgRes.status === 'fulfilled' ? pkgRes.value : []
+      const svcRows = svcRes.status === 'fulfilled' ? svcRes.value : []
+      if (pkgRes.status === 'rejected' && svcRes.status === 'rejected' && loaded) {
+        return
+      }
+      const nextApps = [
+        ...(pkgRes.status === 'fulfilled' ? pkgRows : state.getSnapshot().apps.filter(row => row.kind === 'package')),
+        ...(svcRes.status === 'fulfilled' ? svcRows : state.getSnapshot().apps.filter(row => row.kind === 'service')),
+      ]
+      loaded = true
+      lastLoadedAt = Date.now()
+      lastLocale = locale
+      const nextRevision = state.getSnapshot().revision + 1
+      state.set({ apps: nextApps, loading: false, failed: failed && nextApps.length === 0, available, revision: nextRevision })
+    })
+  }
+  const reload = () => {
+    suggestion = undefined
+    if (!watching || disposed) {
+      lastLoadedAt = 0
+      return
     }
+    fetchCatalog(true)
   }
   const watch = () => {
-    if (++watching === 1) reload()
-    return () => { if (--watching === 0) generation++ }
+    if (++watching === 1) fetchCatalog(false)
+    return () => { if (--watching === 0 && !loaded) generation++ }
   }
-  const invalidated = () => { reload() }
+  const invalidated = () => {
+    suggestion = undefined
+    lastLoadedAt = 0
+    if (watching > 0) fetchCatalog(true)
+  }
   ctx.effect(() => {
     const stop = [skills?.subscribe(invalidated), connectors?.subscribe(invalidated)]
-    return () => { disposed = true; generation++; for (const unsubscribe of stop) unsubscribe?.() }
+    const prewarm = available ? setTimeout(() => { if (!loaded && !disposed) fetchCatalog(false) }, 600) : undefined
+    return () => {
+      disposed = true
+      generation++
+      if (prewarm !== undefined) clearTimeout(prewarm)
+      for (const unsubscribe of stop) unsubscribe?.()
+    }
   })
   ctx.on('locale/change', invalidated)
   const link = async (app: Application, serviceId: string) => {
@@ -296,7 +371,8 @@ export function createDirectory(ctx: Context, notify: CapabilityHub['notify']) {
     const result = await connectors.request('state', { sessionId }) as Connections
     return (result.rows ?? []).filter(row => (row.required || result.enabled.includes(row.id)) && result.ready.includes(row.id))
       .map(row => ({ kind: 'service', category: 'services', id: row.id, scope: row.scope, name: row.name,
-        description: row.description, icon: row.icon, examples: [], added: true, managed: !!row.managed }))
+        description: row.description, icon: row.icon, iconGlyph: row.iconGlyph, iconColor: row.iconColor,
+        iconSprite: row.iconSprite, examples: [], added: true, managed: !!row.managed }))
   }
   const enabled = async (sessionId: SessionId) => {
     const results = await Promise.allSettled([packages(), connected(sessionId)])

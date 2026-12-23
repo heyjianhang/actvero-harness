@@ -180,7 +180,6 @@ export function ActveroWelcome({
 }) {
   const [account, setAccount] = useState(initial),
     [editing, setEditing] = useState(false),
-    [address, setAddress] = useState(initial.baseUrl),
     [draft, setDraft] = useState<AmsServer>(),
     [serverError, setServerError] = useState<string>(),
     [advanced, setAdvanced] = useState(false),
@@ -232,12 +231,12 @@ export function ActveroWelcome({
   const wordmark = account.brand.wordmarkUrl
   const avatar = account.user?.avatarUrl
   const appearance = account.ams?.appearance
-  const primaryStyle = account.ams ? { backgroundColor: appearance?.accent ?? '#246bff', color: 'white' } : undefined
+  const primaryStyle = { backgroundColor: appearance?.accent ?? '#246bff', color: 'white' }
   const connection = account.ams?.connection
   const hasAccount = !!account.user || !!account.hasSavedSession || ['offline', 'restoring'].includes(account.phase)
   const confirmed = account.phase === 'ready' && !!account.user && !!account.organization
   const waiting = ['waiting', 'exchanging', 'restoring'].includes(account.phase)
-  const entering = !!account.ams && !hasAccount && !waiting
+  const entering = !hasAccount && !waiting
   const canConfigure = entering && !!connection && !!bridge.configureAms
   const settingsLabel = label('服务器设置', 'Server settings')
   const registrationError = account.error?.code === 'invalid_client' || account.error?.code === 'invalid_registration'
@@ -245,7 +244,6 @@ export function ActveroWelcome({
   const customServer = connection && (['baseUrl', 'issuer', 'clientId', 'portal'] as const)
     .some(key => connection.current[key] !== connection.defaults[key])
   const openSettings = (expand: boolean) => {
-    setAddress(account.baseUrl)
     setDraft(connection?.current)
     setAdvanced(expand)
     setActionError(false)
@@ -313,17 +311,13 @@ export function ActveroWelcome({
           <div className="actvero-login-panel">
             <section className="actvero-content" aria-live="polite">
               <h1 id="actvero-welcome-title">
-                {editing
-                  ? draft ? settingsLabel : label('连接平台服务', 'Platform address')
-                  : account.phase === 'select-organization'
-                    ? label('选择组织', 'Choose an organization')
-                    : account.phase === 'no-organization'
-                      ? label('等待加入组织', 'Join an organization')
-                      : waiting
-                        ? label('正在完成登录', 'Completing sign in')
-                        : confirmed
-                          ? label('继续使用这个账号？', 'Continue with this account?')
-                          : appearance?.welcome ?? label('欢迎回来', 'Welcome back')}
+                {editing && draft
+                  ? settingsLabel
+                  : waiting
+                    ? label('正在完成登录', 'Completing sign in')
+                    : confirmed
+                      ? label('继续使用这个账号？', 'Continue with this account?')
+                      : appearance?.welcome ?? label('欢迎回来', 'Welcome back')}
               </h1>
               {editing && draft && connection && bridge.configureAms ? (
                 <form id="actvero-address" className="ams-settings"
@@ -370,38 +364,6 @@ export function ActveroWelcome({
                   </details>
                   {serverError && <p role="alert" className="key-error">{accountErrorMessage(serverError, zh)}</p>}
                 </form>
-              ) : editing ? (
-                <form
-                  id="actvero-address"
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    void run(async () => {
-                      await bridge.configure(address)
-                      const next = await bridge.snapshot()
-                      if (next && !next.error) setEditing(false)
-                    })
-                  }}
-                >
-                  <label>
-                    {label('平台地址', 'Platform address')}
-                    <input
-                      type="url"
-                      required
-                      value={address}
-                      onChange={(event) => {
-                        setAddress(event.target.value)
-                      }}
-                      disabled={busy}
-                      autoFocus
-                    />
-                  </label>
-                  <p>
-                    {label(
-                      '更改平台会退出当前账号，本机文件和对话会保留。',
-                      'Changing platform signs out this account. Local files and conversations are retained.',
-                    )}
-                  </p>
-                </form>
               ) : (
                 <>
                   {account.user && (
@@ -415,40 +377,6 @@ export function ActveroWelcome({
                         {account.user.email && <div className="actvero-identity-email">{account.user.email}</div>}
                       </div>
                     </div>
-                  )}
-                  {['select-organization', 'blocked'].includes(account.phase) && (
-                    <div className="actvero-organizations">
-                      {account.organizations.map(org => (
-                        <button
-                          key={org.tenantId}
-                          className="secondary"
-                          type="button"
-                          disabled={busy || org.status !== 'active' || org.needsLogin}
-                          onClick={() => {
-                            void run(() => bridge.selectOrganization(org.tenantId))
-                          }}
-                        >
-                          {org.name}
-                          {org.status !== 'active' || org.needsLogin ? label('（暂不可用）', ' (unavailable)') : ''} →
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {account.phase === 'no-organization' && (
-                    <p>
-                      {label(
-                        '账号已经登录。请联系管理员加入组织，然后点击刷新。',
-                        'You are signed in. Ask your administrator to add you to an organization, then refresh.',
-                      )}
-                    </p>
-                  )}
-                  {account.phase === 'blocked' && (
-                    <p>
-                      {label(
-                        '当前组织不可用，请选择其他组织或联系管理员。',
-                        'This organization is unavailable. Choose another organization or contact your administrator.',
-                      )}
-                    </p>
                   )}
                   {account.phase === 'offline' && (
                     <p>{label('当前离线，已保留登录状态。', 'Offline. Your saved login is retained.')}</p>
@@ -465,25 +393,13 @@ export function ActveroWelcome({
                     <p>{label('未能恢复已保存的登录状态，可重试连接或重新登录。', 'Could not restore your saved sign-in. Retry the connection or sign in again.')}</p>
                   )}
                   {!hasAccount && !waiting && (
-                    <p>{account.ams ? label('登录后继续使用 Harness', 'Sign in to continue to Harness')
-                      : label('登录平台账号，继续你的工作。', 'Sign in to your platform account to continue.')}</p>
+                    <p>{label('登录后继续使用 Harness', 'Sign in to continue to Harness')}</p>
                   )}
                   {confirmed && <p>{label('确认账号后继续，或切换账号登录。', 'Confirm this account to continue, or sign in with another account.')}</p>}
                   {entering && customServer && (
                     <p className="ams-host" title={connection.current.baseUrl}>
                       {new URL(connection.current.baseUrl).host}
                     </p>
-                  )}
-                  {!account.ams && (
-                    <div className="actvero-address">
-                      <div className="actvero-connection">
-                        {account.organization && <span className="actvero-organization">{account.organization.name}</span>}
-                        <span title={account.baseUrl}>{account.baseUrl}</span>
-                      </div>
-                      <button ref={addressButton} type="button" disabled={busy} onClick={() => openSettings(false)}>
-                        {label('更改', 'Change')}
-                      </button>
-                    </div>
                   )}
                 </>
               )}
@@ -500,23 +416,16 @@ export function ActveroWelcome({
               )}
             </section>
             <div className={draft ? 'actions ams-footer' : 'actions'}>
-              {editing ? (
+              {editing && draft && connection ? (
                 <>
-                  {draft && connection && (
-                    <button className="ams-reset" type="button" disabled={busy}
-                      onClick={() => {
-                        setDraft(connection.defaults)
-                        setServerError(undefined)
-                      }}>{label('恢复默认', 'Restore defaults')}</button>
-                  )}
+                  <button className="ams-reset" type="button" disabled={busy}
+                    onClick={() => {
+                      setDraft(connection.defaults)
+                      setServerError(undefined)
+                    }}>{label('恢复默认', 'Restore defaults')}</button>
                   <button className="primary" style={primaryStyle} type="submit" form="actvero-address" disabled={busy}>
-                    {draft ? busy ? label('正在验证…', 'Verifying…') : label('验证并保存', 'Verify and save') : label('保存', 'Save')}
+                    {busy ? label('正在验证…', 'Verifying…') : label('验证并保存', 'Verify and save')}
                   </button>
-                  {!draft && (
-                    <button className="secondary" type="button" onClick={closeSettings} disabled={busy}>
-                      {label('取消', 'Cancel')}
-                    </button>
-                  )}
                 </>
               ) : waiting ? (
                 <>
@@ -544,10 +453,10 @@ export function ActveroWelcome({
                       {label('取消登录', 'Cancel sign in')}
                     </button>
                   )}
-                  {account.ams && <button className="actvero-local" type="button" disabled={busy}
+                  <button className="actvero-local" type="button" disabled={busy}
                     onClick={() => { void run(() => bridge.local()) }}>
                     {label('暂不登录，使用本地工作区', 'Continue with local workspace')}
-                  </button>}
+                  </button>
                 </>
               ) : (
                 <>
@@ -560,7 +469,7 @@ export function ActveroWelcome({
                       void run(() => confirmed ? bridge.continueAccount() : hasAccount ? bridge.refresh() : bridge.login())
                     }}
                   >
-                    {confirmed ? label('继续使用此账号', 'Continue with this account') : hasAccount ? label('重试连接', 'Retry connection') : account.ams ? label('使用企业账号登录', 'Sign in with your organization') : label('使用平台账号登录', 'Sign in')}
+                    {confirmed ? label('继续使用此账号', 'Continue with this account') : hasAccount ? label('重试连接', 'Retry connection') : label('使用企业账号登录', 'Sign in with your organization')}
                     {entering && (
                       <svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true">
                         <path d="M6 18 18 6M6 6h12v12" />

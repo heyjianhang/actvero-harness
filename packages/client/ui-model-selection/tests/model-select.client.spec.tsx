@@ -1264,6 +1264,43 @@ it('filters the desktop list by brand and changes only the selected model effort
   expect(select).toHaveBeenCalledWith({ ...model.current,reasoningEffort:'low' })
 })
 
+it('keeps the desktop menu open after switching models or effort until Escape or outside click', async () => {
+  Object.defineProperty(window, 'actveroAccount', { value: {}, configurable: true })
+  onTestFinished(() => { Reflect.deleteProperty(window, 'actveroAccount') })
+  const directory = createSnapshotStore(state({
+    groups: [
+      ...state().groups,
+      { id: 'actvero-platform', name: 'AMS', models: [{ id: 'ams-1', name: 'Qwen Plus', reasoning }] },
+    ],
+  }))
+  const select = vi.fn(async (selection: ModelSelection) => {
+    directory.update((snapshot) => { snapshot.current = selection })
+    return { ok: true as const, value: undefined }
+  })
+  render(<ModelSelect {...responsiveHooks()} renderSlot={renderLabel} locked={false} available
+    directory={directory} load={vi.fn()} resolveText={resolveText} select={select} t={t} />)
+  fireEvent.click(screen.getByRole('button', { name: /选择模型/ }))
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Qwen Plus' }))
+  await waitFor(() => { expect(select).toHaveBeenCalledWith({ provider: 'actvero-platform', model: 'ams-1' }) })
+  expect(screen.getByRole('group', { name: t('menu.aria') })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '推理强度 高' }))
+  const slider = screen.getByRole('slider')
+  fireEvent.change(slider, { target: { value: '0' } })
+  fireEvent.keyUp(slider, { key: 'Home' })
+  await waitFor(() => { expect(select).toHaveBeenCalledWith({ provider: 'actvero-platform', model: 'ams-1', reasoningEffort: 'low' }) })
+  expect(screen.getByRole('slider')).toBeTruthy()
+  expect(screen.getByRole('group', { name: t('menu.aria') })).toBeTruthy()
+  fireEvent.keyDown(slider, { key: 'Escape' })
+  expect(screen.queryByRole('slider')).toBeNull()
+  expect(screen.getByRole('group', { name: t('menu.aria') })).toBeTruthy()
+  fireEvent.keyDown(screen.getByRole('group', { name: t('menu.aria') }), { key: 'Escape' })
+  expect(screen.queryByRole('group', { name: t('menu.aria') })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /选择模型/ }))
+  expect(screen.getByRole('group', { name: t('menu.aria') })).toBeTruthy()
+  fireEvent.pointerDown(document.body)
+  expect(screen.queryByRole('group', { name: t('menu.aria') })).toBeNull()
+})
+
 it('keeps the provider of each desktop result when two models share a name and ID', async () => {
   Object.defineProperty(window, 'actveroAccount', { value: {}, configurable: true })
   onTestFinished(() => { Reflect.deleteProperty(window, 'actveroAccount') })

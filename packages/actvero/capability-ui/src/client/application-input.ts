@@ -43,6 +43,10 @@ export function applicationSource(ctx: Context, directory: AppDirectory): InputT
   const t = ctx.locale.bind('actvero.hub')
   return {
     name: source, trigger: '@', order: -5, showGroupTitle: false,
+    warm({ sessionId }) {
+      if (ctx.sessions.subagentAddress(sessionId) !== undefined) return
+      void directory.suggest(sessionId).catch(() => undefined)
+    },
     async candidates({ sessionId }, { query, quoted, drilled, signal }) {
       if (quoted || drilled || ctx.sessions.subagentAddress(sessionId) !== undefined) return []
       const apps = await directory.suggest(sessionId)
@@ -111,7 +115,7 @@ export function registerApplicationInput(ctx: Context, directory: AppDirectory, 
   }, ApplicationReferenceIcon))
   ctx.effect(() => ctx.inputTriggers.registerSource(applicationSource(ctx, directory)))
   ctx.effect(() => ctx.commandUi.register({
-    name: 'application', section: 'add', label: () => t('applications'), description: () => t('appHelp'),
+    name: 'application', section: 'add', launcherOnly: true, label: () => t('applications'), description: () => t('appHelp'),
     icon: ApplicationsGlyph, available: () => directory.available,
     ui: {
       kind: 'popupSelect',

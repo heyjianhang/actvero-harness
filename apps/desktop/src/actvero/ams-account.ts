@@ -99,16 +99,14 @@ export class AmsAccount {
   snapshot() {
     return this.state
   }
-  identityRevision() {
-    return this.epoch
-  }
-  async resourceToken(_resource: string): Promise<never> {
-    throw new AccountError('platform_unavailable')
-  }
   personalCenter(tab?: 'connections') {
     const url = new URL(this.api.registration.portal)
     if (tab) url.searchParams.set('tab', tab)
     return this.options.open(url.href)
+  }
+  portalOrigin(): string | undefined {
+    try { return new URL(this.api.registration.portal).origin }
+    catch (_error) { return undefined }
   }
   private present(phase: 'ready' | 'offline', error?: AccountError) {
     const session = this.session

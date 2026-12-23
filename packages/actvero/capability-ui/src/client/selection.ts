@@ -35,13 +35,21 @@ declare module '@deepseek-ai/dsh-api-session-controller/client' {
  * @param foreground Optional conversation whose blank ordinary draft may be reused.
  * @returns The opened creation conversation identity.
  */
-export async function prepareCreation(ctx: Context, skill: { name: string }, prompt: string, foreground?: SessionId): Promise<SessionId> {
-  const result = await ctx.remote.actveroWorkbench.startAuthoring(foreground ? { sessionId: foreground } : {})
+export async function prepareCreation(
+  ctx: Context,
+  skill: { name: string; label?: string; display_name?: string },
+  prompt: string,
+  foreground?: SessionId,
+): Promise<SessionId> {
+  const workbench = ctx.get('remote.actveroWorkbench')
+  const uiWorkspace = ctx.get('uiWorkspace')
+  if (!workbench || !uiWorkspace) throw new Error('workbench_unavailable')
+  const result = await workbench.startAuthoring(foreground ? { sessionId: foreground } : {})
   if (!result.ok) throw result.error
   const sessionId = result.value.sessionId
   await ctx.sessions.refresh()
   return ctx.sessions.using(sessionId, { source: 'actveroCreation' }, (reference) => {
-    ctx.uiWorkspace.openSession(sessionId)
+    uiWorkspace.openSession(sessionId)
     const scope = reference.binding.ctx
     const input = ctx.conversation.input.for(scope)
     if (!input.state.getSnapshot().occurrences.some(item => item.source === 'skill' && item.ref === `/${skill.name}` && !item.invalid)) {
@@ -54,6 +62,40 @@ export async function prepareCreation(ctx: Context, skill: { name: string }, pro
     requestAnimationFrame(() => { input.focus() })
     return sessionId
   })
+}
+
+/** Open or reuse a standard conversation with one Skill chip and an editable prompt; no message is sent.
+ * @param ctx Client services for workspace navigation, Session retention and composer editing.
+ * @param skill Creation Skill to pin as a composer reference chip.
+ * @param prompt Editable guidance text appended after the Skill chip.
+ * @param foreground Optional currently open conversation whose workspace is preferred.
+ */
+export async function prepareSkillCreation(
+  ctx: Context,
+  skill: { name: string; label?: string; display_name?: string },
+  prompt: string,
+  foreground?: SessionId,
+): Promise<void> {
+  const uiWorkspace = ctx.get('uiWorkspace')
+  if (uiWorkspace) {
+    const items = uiWorkspace.workspacesView.getSnapshot().items
+    const target = (foreground ? items.find(item => item.sessionIds.includes(foreground)) : undefined) ?? items[0]
+    if (target) {
+      await uiWorkspace.openWorkspace(target.workspaceId, (sessionId) => {
+        const scope = ctx.sessions.scope(sessionId)
+        if (!scope) throw new Error('session_unavailable')
+        const input = ctx.conversation.input.for(scope)
+        if (!input.state.getSnapshot().occurrences.some(item => item.source === 'skill' && item.ref === `/${skill.name}` && !item.invalid)) {
+          insertSkill(ctx, sessionId, skill, prompt)
+        } else {
+          requestAnimationFrame(() => { input.focus() })
+        }
+      })
+      return
+    }
+  }
+  if (!foreground) throw new Error('workspace_required')
+  insertSkill(ctx, foreground, skill, prompt)
 }
 
 /**
@@ -78,10 +120,15 @@ export async function nativeSkills(ctx: Context, sessionId: SessionId, signal?: 
  * @param sessionId - live conversation that owns the draft.
  * @param skill - catalog-verified invocation name.
  */
-export function insertSkill(ctx: Context, sessionId: SessionId, skill: { name: string }): void {
+export function insertSkill(
+  ctx: Context,
+  sessionId: SessionId,
+  skill: { name: string; label?: string; display_name?: string },
+  prompt?: string,
+): void {
   insertReference(ctx, sessionId, {
-    source: 'skill', ref: `/${skill.name}`, label: skill.name, appearance: 'skill', clipboardText: `/${skill.name}`,
-  })
+    source: 'skill', ref: `/${skill.name}`, label: skill.label || skill.display_name || skill.name, appearance: 'skill', clipboardText: `/${skill.name}`,
+  }, prompt)
 }
 
 /** Append a reference and optional editable example at the current draft's logical end.

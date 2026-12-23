@@ -201,7 +201,7 @@ export class InputTriggerController {
     this.menu.set(seedGroups(this.menu.getSnapshot(), [match]))
     this.reduce({ type: 'hit', hit })
     this.refreshHeaders(hit, [match])
-    this.fetchCandidates(hit, [match])
+    this.fetchCandidates(hit, [match], true)
   }
 
   /**
@@ -536,7 +536,7 @@ export class InputTriggerController {
   }
 
   /** Launch the candidate fetch for one hit generation, superseding the previous one. */
-  private fetchCandidates(hit: TriggerHit, roster: readonly InputTriggerSource[]): void {
+  private fetchCandidates(hit: TriggerHit, roster: readonly InputTriggerSource[], launched = false): void {
     this.stopFetch()
     const controller = new AbortController()
     this.fetch = controller
@@ -549,6 +549,7 @@ export class InputTriggerController {
           quoted: hit.quoted,
           position: hit.position,
           drilled: this.drilled,
+          ...(launched ? { launched: true } : {}),
           signal: controller.signal,
         })
         .then(

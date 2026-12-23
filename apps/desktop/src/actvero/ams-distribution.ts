@@ -38,7 +38,7 @@ export interface MarketScope {
 
 const component = z.object({
   kind: z.enum(['skill', 'mcp', 'cli']), source, name: source, version: z.string().nullish(),
-  edition: edition.nullish(), cli: cliPolicy.nullish(), digest: checksum.nullish(),
+  edition: edition.nullish(), cli: cliPolicy.nullish(), digest: checksum.nullish(), icon: icon.nullish(),
 })
 export type Component = z.infer<typeof component>
 export const manifest = z.object({ revision: z.number().int(), entry: marketItem, components: z.array(component) })

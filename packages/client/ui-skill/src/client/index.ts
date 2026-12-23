@@ -23,13 +23,34 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 // Type-only: pulls the SlotRegistry service merge (ctx.slots).
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import { type Config, SKILL_CONFIG_GLOBAL } from '../config.ts'
-import { IconSkillOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { ComponentType } from 'react'
+import { IconSkillOutlineMedium, type IconProps } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { SkillRow } from './SkillRow.tsx'
 import { SkillReference, type SkillReferenceInjected } from './SkillReference.tsx'
 import { skillReferenceRule } from './user-text-rules.ts'
 export type {} from './user-text-rules.ts'
 import { en, ja, es, fr, de, ru, pt, NS, zh, type SkillKey } from './locales.ts'
+
+/** Optional display enrichment supplied synchronously by host capability overlays (friendly label & static avatar). */
+export interface SkillCandidateMeta {
+  readonly label?: string
+  readonly icon?: ComponentType<IconProps>
+}
+
+declare module '@deepseek-ai/cordis' {
+  interface Events {
+    /**
+     * Resolve optional friendly display metadata for a skill listed in the `/` menu.
+     * @param name - Skill invocation name.
+     * @returns Display label and/or avatar component, or undefined to use the default.
+     * @mode bail
+     */
+    'ui-skill/candidate-meta'(name: string): SkillCandidateMeta | undefined
+  }
+}
+
+const INTERNAL_APP_SKILL = /^(?:app-.+-[0-9a-f]{12}|actvero-app-[a-z0-9-]+)$/
 
 declare module '@deepseek-ai/dsh-api-session-controller/client' {
   interface SessionReferenceSourceMap {
@@ -161,15 +182,22 @@ export function apply(ctx: ClientContext, config: Partial<Config> = {}): void {
     order: 2,
     async candidates(session, { query, signal }) {
       if (sessions.subagentAddress(session.sessionId) !== undefined) return []
-      if (referenceChips) invalidate(session.sessionId)
       const skills = await fetchCatalog(session.sessionId).promise
       // Superseded keystroke: the shared fetch stays warm, this caller yields.
       if (signal.aborted) return []
-      // The same filter as the command group of this menu, over names only.
-      return new TextSearchIndex(skills, skill => ({ fuzzy: [skill.name] })).search(query)
-        .map(skill => ({
+      // Hide app-internal generated skill locators from the standalone / skill list (apps live under @).
+      const visible = referenceChips ? skills.filter(skill => !INTERNAL_APP_SKILL.test(skill.name)) : skills
+      const enriched = visible.map((skill) => {
+        const meta = referenceChips ? ctx.bail('ui-skill/candidate-meta', skill.name) : undefined
+        return { skill, meta }
+      })
+      return new TextSearchIndex(enriched, ({ skill, meta }) => ({
+        fuzzy: meta?.label ? [skill.name, meta.label] : [skill.name],
+      })).search(query)
+        .map(({ skill, meta }) => ({
           name: skill.name,
-          ...(referenceChips ? { icon: IconSkillOutlineMedium } : {}),
+          ...(meta?.label ? { label: meta.label } : {}),
+          ...(referenceChips ? { icon: meta?.icon ?? IconSkillOutlineMedium } : {}),
           // The user-only marker rides the description (the menu's only
           // secondary text); `hint` is the claim-state ghost text, not a badge.
           description: skill.modelInvocable ? skill.description : `${t('menu.userOnly')} · ${skill.description}`,
@@ -215,7 +243,8 @@ export function apply(ctx: ClientContext, config: Partial<Config> = {}): void {
     },
     onPick({ candidate }) {
       // Both presentations retain the Host's deterministic user skill gesture.
-      return referenceChips ? { insert:{ source:'skill',ref:`/${candidate.name}`,label:candidate.name,appearance:'skill',clipboardText:`/${candidate.name}` } } : { text: `/${candidate.name} ` }
+      const label = candidate.label ?? candidate.name
+      return referenceChips ? { insert:{ source:'skill',ref:`/${candidate.name}`,label,appearance:'skill',clipboardText:`/${candidate.name}` } } : { text: `/${candidate.name} ` }
     },
   } satisfies InputTriggerSource
 
@@ -241,8 +270,11 @@ export function apply(ctx: ClientContext, config: Partial<Config> = {}): void {
   ctx.remote.$on('plugin-manager/changed', clearAll)
   ctx.on('connection/reset', clearAll)
   ctx.effect(() => {
+    const host = globalThis as typeof globalThis & { actveroSkills?: { subscribe?(listener: () => void): () => void } }
+    const offSkills = host.actveroSkills?.subscribe?.(clearAll)
     const unregister = inputTriggers.registerSource(source)
     return () => {
+      offSkills?.()
       unregister()
       clearAll()
     }

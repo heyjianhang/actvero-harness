@@ -1,9 +1,9 @@
-/** Keep each application recognizable across the market and both composer menus. */
+/** Keep each application, skill, and MCP mark static and recognizable across the market and composer. */
 import { useEffect, useState, type ComponentProps } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { RailIcon, type IconProps } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { Application } from './application-directory.ts'
+import type { Application, IconSprite } from './application-directory.ts'
 import styles from './applications.module.css'
 
 function glyph(name: ComponentProps<typeof RailIcon>['name']) {
@@ -28,55 +28,168 @@ const symbols = new Map([
 ])
 
 const swatches = ['#356bc1', '#206d78', '#8d4bb4', '#ae5353', '#43754e', '#6954c7']
+const SAFE_IMAGE = /^data:image\/(?:png|jpeg|webp|svg\+xml);base64,/
+const SAFE_GLYPH = /^data:image\/svg\+xml;base64,/
+const SAFE_WEBP = /^data:image\/webp;base64,/
 
-/** Display only embedded artwork. Missing or unreadable images use a stable name badge.
- * @param props Public service identity and optional compact layout.
- * @returns A static, decorative avatar.
+/** Shared static icon renderer for remote AMS images, WebP sprite slices, SVG glyphs, and fallbacks.
+ * @param props Remote icon data, optional color, size mode, and fallback slot.
+ * @returns A static decorative mark matching AMS Admin styling.
  */
-export function ServiceAvatar({ name, icon, small }: { name: string; icon?: string | null | undefined; small?: boolean | undefined }) {
+export function RemoteMark({
+  image, glyph: glyphData, sprite, color, appId, small, serviceName, fallback,
+}: {
+  image?: string | null | undefined
+  glyph?: string | null | undefined
+  sprite?: IconSprite | undefined
+  color?: string | null | undefined
+  appId?: string | undefined
+  small?: boolean | undefined
+  serviceName?: string | undefined
+  fallback?: ComponentProps<typeof RailIcon>['name'] | undefined
+}) {
   const [failed, setFailed] = useState<string>()
-  const image = icon && icon !== failed && /^data:image\/(png|jpeg|webp);base64,/.test(icon) ? icon : undefined
-  const initial = Array.from(name.trim())[0]?.toUpperCase()
-  const color = swatches[Array.from(name).reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 0) % swatches.length]
-  return <span className={styles.mark} data-app="service" data-small={small} aria-hidden="true"
-    style={image ? undefined : { backgroundColor: color }}>
-    {image ? <img src={image} alt="" draggable={false} onError={() => setFailed(image)} /> : initial}
-  </span>
-}
-
-function PackageIcon({ app, small }: { app: Extract<Application, { kind: 'package' }>; small?: boolean | undefined }) {
-  const id = symbols.get(app.iconKey ?? '') ?? app.id
-  const Icon = (Object.hasOwn(marks, id) && marks[id]) || ApplicationsGlyph
-  return <span className={`ki-trigger ${styles.mark}`} data-app={id} data-color={app.iconColor} data-small={small} aria-hidden="true">
+  const validImage = image && image !== failed && SAFE_IMAGE.test(image) ? image : undefined
+  if (validImage) {
+    return <span className={styles.mark} data-app="service" data-small={small} aria-hidden="true">
+      <img src={validImage} alt="" draggable={false} onError={() => setFailed(validImage)} />
+    </span>
+  }
+  if (sprite && SAFE_WEBP.test(sprite.src) && sprite.side > 0) {
+    const denom = Math.max(1, sprite.side - 1)
+    return <span className={styles.mark} data-app="service" data-sprite-tone={sprite.dark ? 'dark' : 'light'}
+      data-small={small} aria-hidden="true">
+      <span className={styles.sprite} style={{
+        backgroundImage: `url(${sprite.src})`,
+        backgroundSize: `${sprite.side * 100}% ${sprite.side * 100}%`,
+        backgroundPosition: `${(sprite.x * 100) / denom}% ${(sprite.y * 100) / denom}%`,
+        ...(sprite.invert ? { filter: 'invert(1)' } : {}),
+      }} />
+    </span>
+  }
+  const validGlyph = glyphData && glyphData !== failed && SAFE_GLYPH.test(glyphData) ? glyphData : undefined
+  if (validGlyph) {
+    return <span className={styles.mark} data-app={appId ?? 'glyph'} data-color={color || undefined}
+      data-small={small} aria-hidden="true">
+      <img className={styles.glyph} src={validGlyph} alt="" draggable={false} onError={() => setFailed(validGlyph)} />
+    </span>
+  }
+  if (serviceName !== undefined) {
+    const initial = Array.from(serviceName.trim())[0]?.toUpperCase()
+    const bg = swatches[Array.from(serviceName).reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 0) % swatches.length]
+    return <span className={styles.mark} data-app="service" data-small={small} aria-hidden="true"
+      style={{ backgroundColor: bg }}>
+      {initial}
+    </span>
+  }
+  const id = appId ?? 'applications'
+  const Icon = fallback ? glyph(fallback) : ((Object.hasOwn(marks, id) && marks[id]) || ApplicationsGlyph)
+  return <span className={styles.mark} data-app={id} data-color={color || undefined} data-small={small} aria-hidden="true">
     <Icon size={small ? 13 : 23} />
   </span>
 }
 
-/** Render a compact or full-size application mark.
+/** Display remote MCP artwork or a stable colored monogram badge.
+ * @param props Public service identity, optional remote icon data, and compact layout flag.
+ * @returns A static, decorative avatar.
+ */
+export function ServiceAvatar({
+  name, icon, glyph: glyphData, color, sprite, small,
+}: {
+  name: string
+  icon?: string | null | undefined
+  glyph?: string | null | undefined
+  color?: string | null | undefined
+  sprite?: IconSprite | undefined
+  small?: boolean | undefined
+}) {
+  return <RemoteMark image={icon} glyph={glyphData} sprite={sprite} color={color} small={small} serviceName={name} />
+}
+
+/** Render a compact or full-size application mark using remote AMS artwork when available.
  * @param props App metadata and compact presentation preference.
- * @returns A decorative mark named by the adjacent text.
+ * @returns A static decorative mark named by the adjacent text.
  */
 export function AppIcon({ app, small }: { app: Application; small?: boolean }) {
-  return app.kind === 'service' || app.icon ? <ServiceAvatar name={app.name} icon={app.icon} small={small} />
-    : <PackageIcon app={app} small={small} />
+  if (app.kind === 'service') {
+    return <ServiceAvatar name={app.name} icon={app.icon} glyph={app.iconGlyph} color={app.iconColor}
+      sprite={app.iconSprite} small={small} />
+  }
+  const id = symbols.get(app.iconKey ?? '') ?? app.id
+  return <RemoteMark image={app.icon} glyph={app.iconGlyph} sprite={app.iconSprite}
+    color={app.iconColor} appId={id} small={small} />
+}
+
+/** Render a static skill icon honoring remote AMS images, sprites, and SVG glyphs.
+ * @param props Skill icon metadata and compact size flag.
+ * @returns A static skill mark.
+ */
+export function SkillMark({
+  icon, source, small,
+}: {
+  icon?: { image?: string; glyph?: string; color?: string; sprite?: IconSprite } | undefined
+  source?: 'platform' | 'local' | undefined
+  small?: boolean | undefined
+}) {
+  const defaultColor = source === 'local' ? 'green' : 'violet'
+  return <RemoteMark image={icon?.image} glyph={icon?.glyph} sprite={icon?.sprite}
+    color={icon?.color || defaultColor} appId="skill" fallback="skills" small={small} />
 }
 
 const menuIcons = new WeakMap<Application, typeof ApplicationsGlyph>()
 
-/** Bind the same mark to the command menu and mention picker.
+/** Bind the same static mark to the command menu and mention picker.
  * @param app App listed in the menu.
- * @returns Sized menu component.
+ * @returns Sized menu icon component.
  */
 export function applicationGlyph(app: Application) {
   const existing = menuIcons.get(app)
   if (existing) return existing
   function ApplicationGlyph({ size = 19, className }: IconProps) {
-    return <span className={`${styles.menuMark} ${className ?? ''}`} style={{ width: size, height: size }}>
+    const px = Math.max(size, 18)
+    return <span className={`${styles.menuMark} ${className ?? ''}`} style={{ width: px, height: px }}>
       <AppIcon app={app} small />
     </span>
   }
   menuIcons.set(app, ApplicationGlyph)
   return ApplicationGlyph
+}
+
+/** Create a menu icon component for a skill row using its remote or default static avatar.
+ * @param icon Skill icon metadata.
+ * @param source Skill source determining the default tint.
+ * @returns Sized menu icon component.
+ */
+export function skillMenuGlyph(
+  icon?: { image?: string; glyph?: string; color?: string; sprite?: IconSprite },
+  source?: 'platform' | 'local',
+) {
+  return function SkillMenuGlyph({ size = 19, className }: IconProps) {
+    const px = Math.max(size, 18)
+    return <span className={`${styles.menuMark} ${className ?? ''}`} style={{ width: px, height: px }}>
+      <SkillMark icon={icon} source={source} small />
+    </span>
+  }
+}
+
+/** Create a menu icon component for an MCP row using its remote or monogram avatar.
+ * @param row MCP display name and optional remote icon fields.
+ * @returns Sized menu icon component.
+ */
+export function mcpMenuGlyph(row: {
+  name: string
+  icon?: string | null | undefined
+  iconGlyph?: string | undefined
+  iconColor?: string | undefined
+  iconSprite?: IconSprite | undefined
+}) {
+  return function McpMenuGlyph({ size = 19, className }: IconProps) {
+    const px = Math.max(size, 18)
+    return <span className={`${styles.menuMark} ${className ?? ''}`} style={{ width: px, height: px }}>
+      <ServiceAvatar name={row.name} icon={row.icon} glyph={row.iconGlyph} color={row.iconColor}
+        sprite={row.iconSprite} small />
+    </span>
+  }
 }
 
 /** Resolve draft artwork from the active session without adding images to saved references.

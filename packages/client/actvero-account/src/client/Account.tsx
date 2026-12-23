@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
-  Button, Input, Menu, MenuItemButton, Tooltip, LogoutIcon, IconSettingsOutlineRegular,
-  IconUserOutlineMedium, IconRightUpOutlineRegular, IconChevronDownOutlineRegular,
+  Button, Menu, MenuItemButton, Tooltip, LogoutIcon, IconSettingsOutlineRegular,
+  IconUserOutlineMedium, IconRightUpOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { AccountBridge, AccountSnapshot } from '../protocol.ts'
@@ -15,19 +15,18 @@ type SectionProps = PropsRuntime<'settings.section'> & PropsLocale<'actvero.acco
 type MenuProps = PropsRuntime<'settings.launcher'> & PropsLocale<'actvero.account'> & InjectFace<Operations>
 function Usage({ account, t }: { account: AccountSnapshot; t: PropsLocale<'actvero.account'>['t'] }) {
   const quota = account.quota
+  const ams = account.ams
   return (
     <div className={css.usage} aria-live="polite">
-      {account.ams && <>
-        {account.ams.gatewayReady === false && <p>{t('gatewayOffline')}</p>}
-        {account.ams.models === 0 && <p>{t('noModels')}</p>}
-        {account.ams.plan && <div className={css.detail}>
-          {t('rates', { rpm: account.ams.plan.rpm.toLocaleString(), tpm: account.ams.plan.tpm.toLocaleString() })}
-        </div>}
-        {account.ams.matched === false && <p>{t('planSync')}</p>}
-        {account.ams.unbilled && <p>{t('notYetBilled')}</p>}
-      </>}
+      {ams?.gatewayReady === false && <p>{t('gatewayOffline')}</p>}
+      {ams?.models === 0 && <p>{t('noModels')}</p>}
+      {ams?.plan && <div className={css.detail}>
+        {t('rates', { rpm: ams.plan.rpm.toLocaleString(), tpm: ams.plan.tpm.toLocaleString() })}
+      </div>}
+      {ams?.matched === false && <p>{t('planSync')}</p>}
+      {ams?.unbilled && <p>{t('notYetBilled')}</p>}
       {quota.phase === 'loading' && !quota.windows.length && <p>{t('loading')}</p>}
-      {quota.phase === 'unconfigured' && <p>{t(account.ams ? 'noPlan' : 'unconfigured')}</p>}
+      {quota.phase === 'unconfigured' && <p>{t('noPlan')}</p>}
       {quota.phase === 'failed' && (
         <p role="status">
           {t('unavailable')} {quota.windows.length > 0 && t('stale')}
@@ -54,11 +53,10 @@ function Usage({ account, t }: { account: AccountSnapshot; t: PropsLocale<'actve
             <progress
               max={100}
               value={percent}
-              aria-label={`${name}: ${t('remaining')} ${window.remaining} / ${window.limit} ${t(account.ams ? 'usd' : 'points')}`}
+              aria-label={`${name}: ${t('remaining')} ${window.remaining} / ${window.limit} ${t('usd')}`}
             />
             <div className={css.detail}>
-              {account.ams ? <>{t('spent')} {Number(window.used).toLocaleString(undefined,{ maximumFractionDigits:6 })} / {limit} {t('usd')}</>
-                : <>{Math.round(remaining)} / {Math.round(limit)} {t('points')}</>}
+              {t('spent')} {Number(window.used).toLocaleString(undefined, { maximumFractionDigits: 6 })} / {limit} {t('usd')}
               {window.resetsAt && (
                 <span>
                   {' '}
@@ -72,79 +70,23 @@ function Usage({ account, t }: { account: AccountSnapshot; t: PropsLocale<'actve
     </div>
   )
 }
-function PlatformConnection({ account, bridge, t }: {
+function PlatformConnection({ account, t }: {
   account: AccountSnapshot
-  bridge: AccountBridge
   t: SectionProps['t']
 }) {
-  const [editing, setEditing] = useState(false),
-    [address, setAddress] = useState(''),
-    [choosing, setChoosing] = useState(false)
-  useEffect(() => {
-    setEditing(false)
-    setChoosing(false)
-  }, [account.baseUrl])
   const organization = account.organization
-  const canChoose = ['ready', 'select-organization', 'blocked'].includes(account.phase)
   return (
     <div className={css.card} role="group" aria-label={t('connection')}>
       <div className={css.line}>
         <span>{t('address')}</span>
-        {!account.ams && !editing && <Button size="sm"
-          onClick={() => {
-            setAddress(account.baseUrl)
-            setEditing(true)
-          }}
-        >{t('change')}</Button>}
       </div>
-      {editing ? (
-        <form className={css.form}
-          onSubmit={(event) => {
-            event.preventDefault()
-            void bridge.configure(address)
-            setEditing(false)
-          }}
-        >
-          <label className={css.label}>
-            {t('address')}
-            <Input value={address} type="url" required
-              onChange={(event) => { setAddress(event.target.value) }} />
-          </label>
-          <p className={css.detail}>{t('switchNotice')}</p>
-          <div className={css.actions}>
-            <Button variant="outline" onClick={() => { setEditing(false) }}>{t('cancelEdit')}</Button>
-            <Button type="submit" variant="primary">{t('save')}</Button>
-          </div>
-        </form>
-      ) : <p className={css.detail}>{account.baseUrl}</p>}
-      {account.user && (
+      <p className={css.detail}>{account.baseUrl}</p>
+      {account.user && organization && (
         <div className={css.organizationRow}>
           <span>{t('organization')}</span>
-          {account.organizations.length > 1 || account.phase === 'select-organization' || account.phase === 'blocked' ? (
-            <Menu open={choosing} portal autoFocus align="end" className={css.organizationAnchor} listClassName={css.organizationMenu}
-              selectedId={organization?.tenantId}
-              items={account.organizations.map(org => ({
-                id: org.tenantId, label: org.name, disabled: org.status !== 'active' || org.needsLogin,
-              }))}
-              onClose={() => { setChoosing(false) }}
-              onSelect={(id) => {
-                setChoosing(false)
-                if (id !== organization?.tenantId) void bridge.selectOrganization(id)
-              }}
-              anchor={
-                <Button size="sm" className={css.organizationButton} disabled={!canChoose || editing}
-                  aria-label={t('choose')} aria-haspopup="menu" aria-expanded={choosing}
-                  onClick={() => { setChoosing(value => !value) }}>
-                  <span>{organization?.name ?? t('choose')}</span>
-                  <IconChevronDownOutlineRegular size={12} />
-                </Button>
-              }
-            />
-          ) : <span className={css.organizationName}>{organization?.name ?? t('noOrganizationName')}</span>}
+          <span className={css.organizationName}>{organization.name}</span>
         </div>
       )}
-      {account.phase === 'no-organization' && <p className={css.detail}>{t('noOrganization')}</p>}
-      {account.phase === 'blocked' && <p className={css.detail}>{t('blocked')}</p>}
       {account.phase === 'offline' && !account.error && <p role="status" className={css.detail}>{t('offline')}</p>}
       {account.error && <p role="alert" className={css.detail}>{t(errorKey(account.error.code))}</p>}
     </div>
@@ -177,13 +119,13 @@ export function AccountSection({ useAccount, bridge, t }: SectionProps) {
         <div className={css.card}>
           <div className={css.line}>
             <span className={css.heading}>{t('usage')}</span>
-            {account.ams && <Button size="sm" disabled={account.quota.phase === 'loading'}
-              onClick={() => { void bridge.refresh() }}>{t('refresh')}</Button>}
+            <Button size="sm" disabled={account.quota.phase === 'loading'}
+              onClick={() => { void bridge.refresh() }}>{t('refresh')}</Button>
           </div>
           <Usage account={account} t={t} />
         </div>
       )}
-      <PlatformConnection account={account} bridge={bridge} t={t} />
+      <PlatformConnection account={account} t={t} />
     </section>
   )
 }
@@ -233,7 +175,6 @@ export function AccountMenu({ useAccount, bridge, wide, openSettings, settingsSh
         {portrait}
         <div className={css.identityCopy}>
           <span className={css.name}>{account.user?.name ?? t('signedOut')}</span>
-          {!account.ams && account.user && account.organization && <span className={css.organization}>{account.organization.name}</span>}
         </div>
       </div>}
       {account.phase === 'offline' && !account.error && <p className={css.detail}>{t('offline')}</p>}
@@ -263,7 +204,7 @@ export function AccountMenu({ useAccount, bridge, wide, openSettings, settingsSh
           {t('center')}
         </MenuItemButton>
       )}
-      {account.ams && account.user && (
+      {account.user && (
         <MenuItemButton icon={<IconUserOutlineMedium size={16} />}
           onSelect={() => { close(); void bridge.show().then(() => bridge.switchAccount()) }}>
           {t('switchAccount')}

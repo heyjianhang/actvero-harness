@@ -390,3 +390,6 @@
 :global([data-platform='darwin'][data-fullscreen]) .frame[data-navigation-secondary][data-sidebar-collapsed] { --dsh-frame-leading-clearance: 72px; }
 :global([data-platform='darwin']) .frame[data-navigation-home][data-sidebar-collapsed] { --dsh-frame-leading-clearance: 184px; }
 :global([data-platform='darwin'][data-fullscreen]) .frame[data-navigation-home][data-sidebar-collapsed] { --dsh-frame-leading-clearance: 108px; }
+:global([data-platform='darwin']) .frame[data-navigation-home]:not([data-sidebar-collapsed]) { --dsh-frame-leading-clearance: 148px; }
+:global([data-platform='darwin'][data-fullscreen]) .frame[data-navigation-home]:not([data-sidebar-collapsed]) { --dsh-frame-leading-clearance: 72px; }
+:global([data-platform='darwin']) .frame[data-navigation-home]:not([data-sidebar-collapsed]) .centerCol { overflow: visible; }

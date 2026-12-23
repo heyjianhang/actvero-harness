@@ -258,8 +258,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
     /** Connector-page brand mark; receives the pixel size and replaces the link icon fallback when occupied. */
     'actvero.connector.brand.mark':{ kind:'single';scope:'root';owner:{ size:number } }
     /**
-     * Register one catalog. The market shows platform entries, while the capability center also supports local management.
-     * A registration replaces the same key's manager; an unoccupied tab shows the localized unavailable-content fallback.
+     * Register one market catalog section.
+     * A registration replaces the same key's manager; an unoccupied section shows the localized unavailable-content fallback.
      */
     'actvero.capability.content':{ kind:'keyed';scope:'root';entryKey:CapabilityTab|'workbenches';owner:{ market?:boolean;connectionDialog?:ConnectionDialog;notify(text:string,tone?:'success'):void;setBackNavigation?:(navigation:CapabilityBackNavigation|undefined)=>void } }
   }

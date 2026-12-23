@@ -43,13 +43,13 @@ pnpm run actvero:prepare
 
 `product.json` 管理产品身份、公开默认值和更新配置。`upstream.lock.json` 锁定官方基线，`plugins.lock.json` 锁定所选插件版本。准备命令只生成配置元数据，不安装插件。运行与构建代码不读取同级仓库。
 
-本机联调默认使用 AMS API `http://127.0.0.1:18601`、签发方 `http://127.0.0.1:18644` 和个人中心 `http://127.0.0.1:18600/account`。为 Harness 登记公共客户端，回调可填 `http://127.0.0.1:8765/actvero/callback`，运行时端口由系统分配。在 AMS 中把客户端所属应用绑定到 Harness，并设置允许登录的成员。登录资格、模型权限和预算分别配置。Web 和 API 使用相同的 `AMS_SSO_ORIGIN`，API 的 `AMS_SSO_LOGIN_ORIGIN` 指向 Web。将实际客户端 ID 写入 `platform.ams.clientId`，同步配置 `platform.defaultUrl`、`platform.ams.issuer` 和 `platform.ams.portal`。远程部署使用 HTTPS。省略 `platform.ams` 或用 `ACTVERO_PLATFORM_URL` 指向其他平台时，桌面端沿用[原平台登录](account-recovery.zh.md)。
+本机联调默认使用统一 AMS 入口 `http://127.0.0.1:8080`（API、签发方 `http://127.0.0.1:8080` 和个人中心 `http://127.0.0.1:8080/account`）。为 Harness 登记公共客户端，回调可填 `http://127.0.0.1:8765/actvero/callback`，运行时端口由系统分配。在 AMS 中把客户端所属应用绑定到 Harness，并设置允许登录的成员。登录资格、模型权限和预算分别配置。Web 和 API 使用相同的 `AMS_SSO_ORIGIN`，API 的 `AMS_SSO_LOGIN_ORIGIN` 指向 Web。将实际客户端 ID 写入 `platform.ams.clientId`，同步配置 `platform.defaultUrl`、`platform.ams.issuer` 和 `platform.ams.portal`。远程部署使用 HTTPS。省略 `platform.ams` 时会按 `platform.defaultUrl` 推导默认 AMS 端点。
 
 [可配置构建](building/README.zh.md)说明品牌资源、构建/打包命令和主机要求。
 
 ## 交付范围
 
-企业模型按当前成员的授权目录展示。成员需要有效预算方案和可用网关才能对话。[市场](../packages/actvero/capability-ui/README.zh.md)可接入已授权的 AMS 应用、技能和企业 MCP。专家及[工作台](workbenches.zh.md)仍使用本地或原平台来源。打包流程见[桌面端参考](../apps/desktop/README.zh.md)。
+企业模型按当前成员的授权目录展示。成员需要有效预算方案和可用网关才能对话。[市场](../packages/actvero/capability-ui/README.zh.md)可接入已授权的 AMS 应用、技能和企业 MCP。本机专家及[工作台](workbenches.zh.md)继续使用本机来源。打包流程见[桌面端参考](../apps/desktop/README.zh.md)。
 
 遇到需要本机工具或账号连接的应用，在应用详情选择「开始设置」。[应用设置](../packages/actvero/capability-ui/README.zh.md)按管理员发布的方式引导检测、安装和授权。
 

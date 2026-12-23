@@ -1280,15 +1280,4 @@ export function apply(ctx: Context) {
       ExpertBadge,
     ),
   )
-  ctx.effect(() =>
-    ctx.commandUi.register({
-      name: 'expert',
-      section: 'add',
-      label: () => t('selector'),
-      description: () => t('expertHelp'),
-      icon: IconAgentPresetOutlineMedium,
-      available: () => true,
-      ui: expertPopup,
-    }),
-  )
 }

@@ -1,5 +1,5 @@
 import { SourceTabs, CapabilityIdentity, catalogStyles } from '@actvero/dsh-capability-ui/client/sources'
-import { nativeSkills, insertSkill, type NativeSkill } from '@actvero/dsh-capability-ui/client/selection'
+import { nativeSkills, insertSkill, prepareSkillCreation, type NativeSkill } from '@actvero/dsh-capability-ui/client/selection'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { fileAddressFor } from '@deepseek-ai/dsh-util-workspace-path'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
@@ -50,6 +50,9 @@ const request = async <T,>(action: string, input: Record<string, unknown> = {}):
   if (!window.actveroSkills) throw new Error('skills_unavailable')
   return (await window.actveroSkills.request(action, input)) as T
 }
+let cachedSkillState: LocalState | undefined
+const cachedSkillDetail = new Map<string, SkillDetail>()
+const skillDetailKey = (item: Skill) => `${item.id}|${item.current_version.id}|${item.revision}`
 function errorText(error: unknown, t: T) {
   const code = error instanceof Error ? error.message : ''
   return t(
@@ -89,6 +92,7 @@ function Panel({
   market,
   t,
   useSkill,
+  startCreate,
   useSessions,
   listNative,
   useNative,
@@ -97,6 +101,7 @@ function Panel({
 }: PropsRuntime<'actvero.capability.content'> &
   PropsLocale<'actvero.skills'> & {
     useSkill: (item: Skill) => Promise<void>
+    startCreate: (prompt: string) => Promise<void>
     listNative: (id: SessionId, signal: AbortSignal) => Promise<readonly NativeSkill[]>
     useNative: (skill: NativeSkill) => Promise<void>
     previewNative: (skill: NativeSkill) => void
@@ -113,8 +118,8 @@ function Panel({
     [page, setPage] = useState(1)
   const [catalog, setCatalog] = useState<Catalog>(),
     [categories, setCategories] = useState<Category[]>([]),
-    [local, setLocal] = useState<LocalState>({ available: false, items: [], busy: [], checkFailed: false })
-  const [loading, setLoading] = useState(true),
+    [local, setLocal] = useState<LocalState>(() => cachedSkillState ?? { available: false, items: [], busy: [], checkFailed: false })
+  const [loading, setLoading] = useState(() => !cachedSkillState),
     [error, setError] = useState(''),
     [revision, setRevision] = useState(0)
   const [selected, setSelected] = useState<SkillDetail>(),
@@ -123,7 +128,7 @@ function Panel({
   const [importOpen, setImportOpen] = useState(false)
   const [removeTarget, setRemoveTarget] = useState<Skill>(),
     [working, setWorking] = useState(false)
-  const identityScope = useRef<string | undefined>(undefined),
+  const identityScope = useRef<string | undefined>(cachedSkillState?.scope),
     toolbar = useRef<HTMLElement>(null)
   const detailEpoch = useRef(0),
     trigger = useRef<HTMLElement | null>(null),
@@ -146,8 +151,10 @@ function Panel({
       void request<LocalState>('state')
         .then((state) => {
           if (!disposed && stamp === seq) {
+            cachedSkillState = state
             if (identityScope.current !== state.scope) {
               identityScope.current = state.scope
+              cachedSkillDetail.clear()
               setCatalog(undefined)
               setCategories([])
               close()
@@ -287,15 +294,18 @@ function Panel({
   const choose = async (item: Skill) => {
     trigger.current = document.activeElement as HTMLElement
     const epoch = ++detailEpoch.current
-    setSelected(undefined)
-    setDetailLoading(true)
+    const cacheKey = skillDetailKey(item)
+    const cached = cachedSkillDetail.get(cacheKey)
+    setSelected(cached)
+    setDetailLoading(!cached)
     setDetailError('')
     setRemoveTarget(undefined)
     try {
       const detail = await request<SkillDetail>('detail', { id: item.id })
+      cachedSkillDetail.set(cacheKey, detail)
       if (epoch === detailEpoch.current) setSelected(detail)
     } catch (e) {
-      if (epoch === detailEpoch.current) {
+      if (epoch === detailEpoch.current && !cached) {
         if (market || local.items.some(r => r.skill.id === item.id))
           setSelected({ ...item, entrypoint: '', skill_md: '', files: [] })
         setDetailError(errorText(e, t))
@@ -390,18 +400,11 @@ function Panel({
       inspect={choose} selected={selected} reading={detailLoading} detailError={detailError} close={close}
       install={install} toggle={toggle} remove={setRemoveTarget} use={use} importSkill={() => setImportOpen(true)}
       refresh={() => {
-        void request<LocalState>('marketRefresh').then((state) => { setLocal(state); setError('') },
+        void request<LocalState>('marketRefresh').then((state) => { cachedSkillState = state; setLocal(state); setError('') },
           error => setError(errorText(error, t)))
       }}
-      create={async (input) => {
-        try {
-          await request('localCreate', input)
-          clear()
-          notify(t('createSuccess'), 'success')
-          return undefined
-        } catch (error) {
-          return error instanceof Error && error.message === 'invalid_skill' ? t('createError') : errorText(error, t)
-        }
+      startCreate={() => {
+        void startCreate(t('createGuidedPrompt')).catch((e) => { notify(errorText(e, t)) })
       }} />
     {dialogs}
   </>
@@ -783,7 +786,20 @@ export const inject = [
   'sidebarRight',
 ]
 export function apply(ctx: Context) {
-  ctx.effect(() => window.actveroSkills?.subscribe(() =>{  ctx.emit('actvero/skills-changed') }) ?? (() => {}))
+  ctx.effect(() => {
+    const off = window.actveroSkills?.subscribe(() => {
+      cachedSkillDetail.clear()
+      ctx.emit('actvero/skills-changed')
+    })
+    // Prewarm the skill catalog once in the background so opening Skills is instant.
+    const warm = window.actveroSkills ? setTimeout(() => {
+      void request<LocalState>('state').then((state) => { cachedSkillState = state }, () => undefined)
+    }, 800) : undefined
+    return () => {
+      if (warm !== undefined) clearTimeout(warm)
+      off?.()
+    }
+  })
   ctx.effect(() => ctx.locale.register('actvero.skills', { zh, en }))
   ctx.slots.inject('actvero.capability.content', () =>
     ctx.slots.register(
@@ -820,6 +836,19 @@ export function apply(ctx: Context) {
             if (!(await nativeSkills(ctx, id)).some(row => row.name === item.name))
               throw new Error('skill_unavailable')
             insertSkill(ctx, id, item)
+          },
+          startCreate: async (prompt: string) => {
+            const sessions = ctx.sessions,
+              foreground = Object.values(sessions.list.getSnapshot().byId).find(s => (s.retainedBy?.mainView ?? 0) > 0)?.id
+            const state = await request<LocalState>('state').catch(() => undefined)
+            const creator = state?.items.find(r => r.skill.name === 'skill-creator')
+            if (creator && !creator.enabled) {
+              await request('enable', { id: creator.skill.id, enabled: true }).catch(() => undefined)
+            }
+            const skill = creator?.skill.display_name
+              ? { name: 'skill-creator', display_name: creator.skill.display_name }
+              : { name: 'skill-creator' }
+            await prepareSkillCreation(ctx, skill, prompt, foreground)
           },
         }),
       },

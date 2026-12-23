@@ -8,6 +8,7 @@ import type { AmsAccount } from './ams-account.ts'
 import { manifest, preview, type Component, type MarketItem, type MarketScope } from './ams-distribution.ts'
 import { AmsSetup, setupView, toolsReady, type SetupHost } from './ams-setup.ts'
 import { setupPlan } from './ams-setup-policy.ts'
+import { AmsIconResolver, type ResolvedIcon } from './ams-icons.ts'
 import { AmsMcp, mcpId } from './ams-mcp.ts'
 import { AmsPackages, locator, packageId, type Installation } from './ams-packages.ts'
 
@@ -32,12 +33,17 @@ function requiresSetup(item: MarketItem) {
   return (!entry(item) && !usesMcp(item)) || !!app?.connector || !!app?.setup?.length || item.dependencies.some(key => key.startsWith('cli:'))
 }
 
-function skillView(scope: MarketScope, item: MarketItem): Skill {
+function skillView(scope: MarketScope, item: MarketItem, resolved?: ResolvedIcon): Skill {
   const category = item.edition?.category ?? ''
   return {
     id: packageId(scope, item), name: item.source, display_name: item.name, description: item.description,
     category: { id: category, name: category }, revision: scope.revision, source: 'platform',
-    icon: { source: item.icon?.key ?? '', color: item.icon?.color ?? '', image: item.icon?.image ?? '', sha256: '' },
+    icon: {
+      source: item.icon?.key ?? '', color: resolved?.color ?? item.icon?.color ?? '',
+      image: resolved?.image ?? item.icon?.image ?? '', sha256: '',
+      ...(resolved?.glyph ? { glyph: resolved.glyph } : {}),
+      ...(resolved?.sprite ? { sprite: resolved.sprite } : {}),
+    },
     current_version: {
       id: releaseKey(item, scope), version: version(item), sha256: '', size: 0,
       published_at: item.edition?.updated_at ?? '', release_notes: '',
@@ -46,14 +52,16 @@ function skillView(scope: MarketScope, item: MarketItem): Skill {
   }
 }
 
-function appView(scope: MarketScope, item: MarketItem, row?: Installation, ready = true) {
+function appView(scope: MarketScope, item: MarketItem, row?: Installation, ready = true, resolved?: ResolvedIcon) {
   const app = item.application
   const component = row?.skills.find(part => part.source === row.entry)
   return {
     id: packageId(scope, item), name: item.name, description: item.description,
     category: item.kind === 'mcp' ? 'enterpriseMcp' : 'enterprise', enterpriseMcp: usesMcp(item),
     categoryName: app?.category, examples: app?.examples ?? [],
-    icon: item.icon?.image, iconKey: item.icon?.key, iconColor: item.icon?.color,
+    icon: resolved?.image ?? item.icon?.image, iconKey: item.icon?.key, iconColor: resolved?.color ?? item.icon?.color,
+    ...(resolved?.glyph ? { iconGlyph: resolved.glyph } : {}),
+    ...(resolved?.sprite ? { iconSprite: resolved.sprite } : {}),
     details: app?.details, guide: app?.guide, version: version(item),
     releaseKey: releaseKey(item, scope), notes: item.release?.notes,
     requiresSetup: requiresSetup(item), conflict: false,
@@ -77,7 +85,9 @@ function selection(item: MarketItem, part: Component) {
   }
 }
 
-type Account = Pick<AmsAccount, 'market' | 'distribution' | 'refresh' | 'personalCenter'>
+type Account = Pick<AmsAccount, 'market' | 'distribution' | 'refresh' | 'personalCenter'> & {
+  portalOrigin?(): string | undefined
+}
 type Options = {
   root: string
   account: Account
@@ -92,10 +102,12 @@ export class AmsMarket {
   readonly setup: AmsSetup
   readonly mcp: AmsMcp
   private readonly store: AmsPackages
+  private readonly icons: AmsIconResolver
   constructor(private readonly options: Options) {
     this.setup = new AmsSetup(options.root, options.setupHost)
     this.store = new AmsPackages(options.root)
-    this.mcp = new AmsMcp(options.account, this.store, options.changed)
+    this.icons = new AmsIconResolver(options.root, () => options.account.portalOrigin?.())
+    this.mcp = new AmsMcp(options.account, this.store, options.changed, icon => this.icons.resolve(icon))
   }
 
   private guard(scope: MarketScope) {
@@ -146,7 +158,7 @@ export class AmsMarket {
       if (part.kind !== 'skill') continue
       const text = await this.inspect(scope, item, part)
       if (item.kind === 'skill') {
-        const skill = skillView(scope, item)
+        const skill = skillView(scope, item, await this.icons.resolve(item.icon))
         return { ...skill, skill_md: text.content, entrypoint: 'SKILL.md', files: [],
           current_version: { ...skill.current_version, sha256: text.digest } }
       }
@@ -236,9 +248,10 @@ export class AmsMarket {
     const rows = await this.store.read(scope)
     const items: Installed[] = [...state.items]
     const market = []
-    for (const item of scope.items) {
-      if (item.kind !== 'skill') continue
-      const skill = skillView(scope, item)
+    const skillItems = scope.items.filter(item => item.kind === 'skill')
+    const resolved = await Promise.all(skillItems.map(item => this.icons.resolve(item.icon)))
+    for (const [index, item] of skillItems.entries()) {
+      const skill = skillView(scope, item, resolved[index])
       market.push(skill)
       const row = rows.find(row => row.id === skill.id)
       if (row) items.push({
@@ -262,7 +275,8 @@ export class AmsMarket {
       const records = await this.store.read(scope)
       const apps = await Promise.all(scope.items.filter(item => item.kind !== 'skill').map(async (item) => {
         const row = records.find(row => row.id === packageId(scope, item))
-        return appView(scope, item, row, row ? await toolsReady(row) : true)
+        const [ready, icon] = await Promise.all([row ? toolsReady(row) : true, this.icons.resolve(item.icon)])
+        return appView(scope, item, row, ready, icon)
       }))
       this.guard(scope)
       return apps

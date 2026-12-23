@@ -453,9 +453,20 @@
 :global([data-platform='darwin']) :global([data-navigation-home]) .root:has(:global([data-shell-panel-body])) {
   background: transparent;
 }
+:global([data-platform='darwin']) :global([data-navigation-home]:not([data-sidebar-collapsed])) .root[data-phase='active'] {
+  overflow: visible;
+}
 :global([data-platform='darwin']) :global([data-navigation-home]) .header {
   border-bottom: 0;
   background: var(--dsh-navigation-frame);
+}
+:global([data-platform='darwin']) :global([data-navigation-home]:not([data-sidebar-collapsed])) .header {
+  position: relative;
+  z-index: 14;
+  margin-inline-start: calc(52px - var(--dsh-navigation-sidebar-width, 52px));
+}
+:global([data-platform='darwin']) :global([data-navigation-home]:not([data-sidebar-collapsed])) .header .tabs {
+  margin-inline-start: calc(var(--dsh-navigation-sidebar-width, 52px) - 52px);
 }
 
 :global([data-platform='darwin']) :global([data-navigation-home]) .header:not(:has(.tabs)) {

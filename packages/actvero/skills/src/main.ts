@@ -2,6 +2,7 @@ import type { InstalledSkillDefinition } from './contracts.ts'
 import type { SkillDefinition } from '@deepseek-ai/dsh-skill'
 import { applicationDependency, applicationDetail, applications, installApplication } from './applications.ts'
 import { ApplicationCli } from './application-cli.ts'
+import { BUNDLED_SKILL_CREATOR_ID, BundledSkills } from './bundled.ts'
 import { LocalSkills } from './local.ts'
 import { mkdir, readFile, writeFile, rename, rm, lstat, readdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -26,6 +27,7 @@ interface RecordEntry extends Installed {
 }
 interface Options {
   root: string
+  bundled?: boolean
   identity(): Identity | undefined
   issue(resource: string): Promise<ResourceToken>
   changed(reason?: 'identity'): void
@@ -50,9 +52,11 @@ export class Skills {
   private active = new Set<AbortController>()
   /** Local import manager independent of platform account availability. */
   readonly local: LocalSkills
+  private readonly bundled?: BundledSkills
   private readonly cli: ApplicationCli
   constructor(private options: Options) {
     this.cli = new ApplicationCli(options.cliPath)
+    if (options.bundled) this.bundled = new BundledSkills(options.root)
     this.local = new LocalSkills({
       root: join(options.root, 'local'),
       changed: options.changed,
@@ -273,9 +277,10 @@ export class Skills {
    * @returns Installation view including busy operations and update-check status.
    */
   async state(): Promise<LocalState> {
-    const local = await this.local.state()
+    const [bundled, local] = await Promise.all([this.bundled?.state() ?? [], this.local.state()])
+    const base = [...bundled, ...local]
     if (!this.options.identity()?.available || this.blocked)
-      return { available: false, items: local, busy: [], checkFailed: false }
+      return { available: false, items: base, busy: [], checkFailed: false }
     const scope = this.scope(),
       records = await this.entries(scope)
     this.guard(scope)
@@ -283,7 +288,7 @@ export class Skills {
       scope: digest(scope.identity.key),
       available: true,
       items: [
-        ...local,
+        ...base,
         ...records.map(({ skill, version, enabled, status }) => ({ skill, version, enabled, status })),
       ],
       busy: [...this.busy],
@@ -322,6 +327,7 @@ export class Skills {
     versionId?: string,
     expert?: { expert_id: string; expert_release_id: string },
   ): Promise<SkillDetail> {
+    if (id === BUNDLED_SKILL_CREATOR_ID && this.bundled) return this.bundled.detail()
     if (id.startsWith('local-')) return this.local.detail(id)
     if (!uuid(id)) return fail('invalid_input')
     return this.json<SkillDetail>(
@@ -677,9 +683,10 @@ export class Skills {
       invocation: SkillDefinition['invocation']
     }[]
   > {
-    const local = await this.local.hostList(ids)
-    if (ids?.every(id => id.startsWith('local-'))) return local
-    if (!this.options.identity()?.available || this.blocked) return local
+    const [bundled, local] = await Promise.all([this.bundled?.hostList(ids) ?? [], this.local.hostList(ids)])
+    const base = [...bundled, ...local]
+    if (ids?.every(id => id.startsWith('local-') || id.startsWith('bundled-'))) return base
+    if (!this.options.identity()?.available || this.blocked) return base
     const scope = this.scope(),
       records = await this.entries(scope),
       rows = []
@@ -695,7 +702,7 @@ export class Skills {
         })
     }
     this.guard(scope)
-    return [...local, ...rows]
+    return [...base, ...rows]
   }
   private adoptionId(
     owner: string,
@@ -713,6 +720,7 @@ export class Skills {
    * @returns Native skill definition, or undefined for an absent or disabled version.
    */
   async hostGet(id: string, versionId: string): Promise<InstalledSkillDefinition | undefined> {
+    if (id === BUNDLED_SKILL_CREATOR_ID && this.bundled) return this.bundled.hostGet(id, versionId)
     if (id.startsWith('local-')) return this.local.hostGet(id, versionId)
     const scope = this.scope(),
       records = await this.entries(scope)
@@ -756,6 +764,33 @@ export class Skills {
       provider: 'actvero-skills',
       path,
       resourceBase: { kind: 'directory', path: dirname(path) },
+    }
+  }
+  /**
+   * Validate and install a skill folder, SKILL.md, or ZIP from disk into local My skills.
+   * @param path - Absolute path to the skill directory, entrypoint file, or ZIP archive.
+   * @param replace - When true, update an existing local skill with the same invocation name.
+   * @returns Installed skill summary.
+   */
+  async installLocalPath(path: string, replace = false): Promise<{ id: string; name: string; description: string; updated: boolean }> {
+    if (!path || path.length > 4096 || path.includes('\0')) return fail('invalid_input')
+    const preview = await this.local.preview(path)
+    try {
+      const existing = replace
+        ? (await this.local.state()).find(row => row.skill.name === preview.skill.name)
+        : undefined
+      await this.local.install(
+        preview.token,
+        existing ? { id: existing.skill.id, versionId: existing.version.id } : undefined,
+      )
+      return {
+        id: existing?.skill.id ?? preview.skill.id,
+        name: preview.skill.name,
+        description: preview.skill.description,
+        updated: !!existing,
+      }
+    } finally {
+      this.local.discard(preview.token)
     }
   }
   /**
@@ -850,6 +885,13 @@ export class Skills {
         this.local.discard(text('token'))
         return
       case 'enable':
+        if (text('id') === BUNDLED_SKILL_CREATOR_ID && this.bundled) {
+          if (typeof input.enabled !== 'boolean') return fail('invalid_input')
+          await this.bundled.setEnabled(input.enabled)
+          await this.options.syncHost()
+          this.options.changed()
+          return this.state()
+        }
         if (text('id').startsWith('local-')) {
           if (typeof input.enabled !== 'boolean') return fail('invalid_input')
           await this.local.enable(text('id'), input.enabled)
@@ -858,6 +900,7 @@ export class Skills {
         if (typeof input.enabled !== 'boolean' || !uuid(input.id)) return fail('invalid_input')
         return this.enable(input.id, input.enabled)
       case 'uninstall':
+        if (text('id') === BUNDLED_SKILL_CREATOR_ID) return fail('invalid_action')
         if (text('id').startsWith('local-')) {
           await this.local.uninstall(text('id'))
           return this.state()

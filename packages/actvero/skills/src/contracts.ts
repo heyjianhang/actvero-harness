@@ -15,6 +15,15 @@ export interface SkillVersion {
   published_at: string
   release_notes: string
 }
+/** Sprite-sheet slice coordinates used to display remote AMS brand icons. */
+export interface IconSprite {
+  src: string
+  side: number
+  x: number
+  y: number
+  dark?: boolean
+  invert?: boolean
+}
 /** Local or platform catalog metadata with the currently advertised release. */
 export interface Skill {
   source?: 'platform' | 'local'
@@ -24,7 +33,7 @@ export interface Skill {
   display_name: string
   description: string
   category: { id: string; name: string }
-  icon: { source: string; image: string; sha256: string; color?: string }
+  icon: { source: string; image: string; sha256: string; color?: string; glyph?: string; sprite?: IconSprite }
   revision: number
   current_version: SkillVersion
 }

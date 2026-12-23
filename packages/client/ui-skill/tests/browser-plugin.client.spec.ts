@@ -617,10 +617,21 @@ describe('atomic skill presentation',()=>{
     const disabled=await bench(listOk(CATALOG),undefined,{}, { referenceChips:false })
     expect(disabled.source.codec).toBeUndefined()
   })
-  it('refreshes effective skills and serializes badges to user gestures',async()=>{
+  it('caches skills across queries, refreshes on skill-change notifications, and serializes badges to user gestures',async()=>{
+    let notify: (() => void) | undefined
+    Object.defineProperty(globalThis, 'actveroSkills', {
+      configurable: true,
+      value: { subscribe(fn: () => void) { notify = fn; return () => { notify = undefined } } },
+    })
+    onTestFinished(() => { Reflect.deleteProperty(globalThis, 'actveroSkills') })
     const list=vi.fn<ListFn>().mockImplementationOnce(listOk(CATALOG)).mockImplementation(listOk([{ name:'directory-skill',description:'New local skill',modelInvocable:true }]))
     const { source }=await bench(list,undefined,{}, { referenceChips:true })
-    await source.candidates(proj('s1'),req(''));expect((await source.candidates(proj('s1'),req(''))).map(row=>row.name)).toEqual(['directory-skill'])
+    expect((await source.candidates(proj('s1'),req(''))).map(row=>row.name)).toEqual(['commit-helper','code-review','deploy'])
+    // Repeated query reuses the warm catalog without forcing a refetch jump.
+    expect((await source.candidates(proj('s1'),req(''))).map(row=>row.name)).toEqual(['commit-helper','code-review','deploy'])
+    expect(list).toHaveBeenCalledTimes(1)
+    notify?.()
+    expect((await source.candidates(proj('s1'),req(''))).map(row=>row.name)).toEqual(['directory-skill'])
     expect(source.onPick({ candidate:{ name:'directory-skill' },session:proj('s1'),position:'leading',via:'menu',action:'pick',span:{ start:0,end:1,draftRev:1 } })).toEqual({ insert:{ source:'skill',ref:'/directory-skill',label:'directory-skill',appearance:'skill',clipboardText:'/directory-skill' } })
     expect(await source.codec!.serialize('/directory-skill',new AbortController().signal)).toBe('/directory-skill');await expect(source.codec!.serialize('bad reference',new AbortController().signal)).rejects.toThrow()
   })

@@ -301,7 +301,16 @@ export function ModelSelect(
   const settleSelection = useCallback((result: Awaited<ReturnType<ModelSelectInjected['select']>>): void => {
     if (result === undefined) return
     if (result.ok) {
-      if (rootRef.current !== null) closeAfterSelection()
+      if (rootRef.current !== null) {
+        if (desktop) {
+          setSelectionFocus(false)
+          if (!menuRef.current?.querySelector('input[type="range"]')) {
+            searchRef.current?.focus({ preventScroll: true })
+          }
+        } else {
+          closeAfterSelection()
+        }
+      }
       return
     }
     const { error } = result
@@ -312,20 +321,22 @@ export function ModelSelect(
         ? t('error.sessionInUse')
         : t('error.action', { message: `${error.code}: ${error.message}` }),
     })
-  }, [closeAfterSelection, t])
+  }, [closeAfterSelection, desktop, t])
 
   const submit = useCallback((selection: ModelSelection): void => {
     lastActionRef.current = 'select'
     // Disabled option rows cannot retain focus while a selection is pending.
-    setSelectionFocus(true)
-    triggerRef.current?.focus()
+    if (!desktop) {
+      setSelectionFocus(true)
+      triggerRef.current?.focus()
+    }
     void select(selection).then(settleSelection)
-  }, [select, settleSelection])
+  }, [desktop, select, settleSelection])
 
   const chooseEffort = useCallback((effort: string | undefined): void => {
     if (state.current === null) return
     if (effectiveEffort === effort) {
-      closeAfterSelection()
+      if (!desktop) closeAfterSelection()
       return
     }
     const selection: ModelSelection = {
@@ -334,7 +345,7 @@ export function ModelSelect(
       ...effort === undefined ? {} : { reasoningEffort: effort },
     }
     submit(selection)
-  }, [state.current, effectiveEffort, closeAfterSelection, submit])
+  }, [desktop, state.current, effectiveEffort, closeAfterSelection, submit])
 
   const dismissEffort = useCallback(() => setEffortTop(null), [])
   const openSearch = useCallback(() => {
@@ -439,6 +450,10 @@ export function ModelSelect(
     }
     if (event.key === 'Escape' && open) {
       event.preventDefault()
+      if (desktop && effortTop !== null) {
+        returnToEffort()
+        return
+      }
       // Escape backs out of a drilled pane first, then closes.
       if (pane.kind === 'detail' || (pane.kind !== 'root' && currentChoice !== undefined)) back(pane)
       else close(true)
@@ -523,8 +538,9 @@ export function ModelSelect(
   }
 
   const choose = (selection: ModelSelection): void => {
+    if (desktop) setEffortTop(null)
     if (state.current?.provider === selection.provider && state.current.model === selection.model) {
-      closeAfterSelection()
+      if (!desktop) closeAfterSelection()
       return
     }
     submit(selection)

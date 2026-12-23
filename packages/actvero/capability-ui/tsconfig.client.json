@@ -52,6 +52,9 @@
       "path": "../../client/ui-slots/tsconfig.json"
     },
     {
+      "path": "../../client/ui-skill/tsconfig.client.json"
+    },
+    {
       "path": "../../client/ui-commands/tsconfig.json"
     },
     {

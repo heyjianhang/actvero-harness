@@ -102,6 +102,8 @@ export type CommandUiSpec = PopupSelectSpec | ActionSpec
 export interface CommandContribution {
   /** Placement for client extensions, defaulting to Commands. */
   readonly section?: 'add' | 'commands'
+  /** Show only when opened via the composer + launcher, keeping typed / focused on commands and flat skills. */
+  readonly launcherOnly?: boolean
 
   /** Command name without the leading slash (unique across contributions). */
   readonly name: string

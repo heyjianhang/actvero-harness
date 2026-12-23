@@ -8,11 +8,11 @@
     "defaultLocale": "zh-CN"
   },
   "platform": {
-    "defaultUrl": "http://127.0.0.1:18601",
+    "defaultUrl": "http://127.0.0.1:8080",
     "ams": {
-      "issuer": "http://127.0.0.1:18644",
+      "issuer": "http://127.0.0.1:8080",
       "clientId": "harness-desktop",
-      "portal": "http://127.0.0.1:18600/account"
+      "portal": "http://127.0.0.1:8080/account"
     }
   },
   "updates": {

@@ -1,7 +1,9 @@
 import type {} from '@deepseek-ai/dsh-client-ui-connector-account'
 import type { Context } from '@deepseek-ai/cordis'
 import type { SkillDefinition, SkillProviderControl } from '@deepseek-ai/dsh-skill'
+import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import { randomUUID } from 'node:crypto'
+import { isAbsolute, resolve } from 'node:path'
 async function connectorStatus(ctx: Context, name: string) {
   const registry = ctx.get('connectorAccounts')
   if (registry) {
@@ -74,5 +76,48 @@ export function apply(ctx:Context){
       })().catch(e=>respond(e.message==='skill_name_conflict'?'skill_name_conflict':'skill_registration_failed'))
     }
   }
+  ctx.inject(['tools'], (child) => {
+    const installTool: ToolDefinition = {
+      name: 'install_local_skill',
+      description: 'Validate and install a local skill directory, SKILL.md, or .zip archive into Actvero Harness My skills so it immediately appears in the Skills market and / menu.',
+      parameters: {
+        type: 'object',
+        properties: {
+          path: {
+            type: 'string',
+            description: 'Workspace-relative or absolute path to the skill directory, SKILL.md file, or .zip package.',
+          },
+          replace: {
+            type: 'boolean',
+            description: 'Set true to update an existing local skill with the same name.',
+          },
+        },
+        required: ['path'],
+        additionalProperties: false,
+      },
+      timeoutMs: 30000,
+      output: {
+        schema: {},
+        render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
+      },
+      async execute(args, exec) {
+        const input = (args ?? {}) as { path?: unknown; replace?: unknown }
+        if (typeof input.path !== 'string' || !input.path.trim()) throw new Error('invalid_input')
+        const base = exec.agent?.session.header.cwd || process.cwd()
+        const resolved = isAbsolute(input.path) ? input.path : resolve(base, input.path)
+        const installed = await request<{ id: string; name: string; description: string; updated: boolean }>(
+          'install-path',
+          { path: resolved, replace: input.replace === true },
+        )
+        control?.invalidate()
+        return {
+          installed: true,
+          ...installed,
+          invocation: '/' + installed.name,
+        }
+      },
+    }
+    child.effect(() => child.tools.register(installTool), 'actvero-skills: install_local_skill tool')
+  })
   ctx.effect(()=>{process.on('message',receive);return()=>{disposed=true;off();process.off('message',receive);for(const item of pending.values()){clearTimeout(item.timer);item.reject(new Error('provider_disposed'))}pending.clear()}})
 }

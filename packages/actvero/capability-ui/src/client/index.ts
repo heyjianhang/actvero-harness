@@ -9,7 +9,7 @@ export const inject = [
   'resources', 'uiWorkspace', 'inputTriggers', 'uiConversation',
 ]
 
-/** Mount Actvero’s capability center and local workbench management.
+/** Mount Actvero’s market, library, and local workbench management.
  * @param ctx Client plugin scope.
  */
 export async function apply(ctx: Context): Promise<() => Promise<void>> {

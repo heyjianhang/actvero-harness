@@ -5,7 +5,6 @@ import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { AttachmentStore } from '@deepseek-ai/dsh-attachment'
 import {
-  attributionHeaders,
   fileHandleText,
   LlmAdapter,
   LlmError,
@@ -39,16 +38,6 @@ const PROVIDER = 'actvero-platform'
 const CATALOG_RESOURCE = 'llm:catalog'
 const IMAGE_MAX_BYTES = 8 * 1024 * 1024
 const REQUEST_TIMEOUT_MS = 15_000
-const MODEL_RESOURCE = /^llm:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/
-
-interface ResourceToken {
-  access_token: string
-  token_type: 'Bearer'
-  resource: string
-  endpoint: string
-  scope: string
-  expires_in: number
-}
 
 interface CatalogOperation {
   kind?: unknown
@@ -110,40 +99,6 @@ function text(value: unknown): string | undefined {
 
 function positiveInteger(value: unknown): number | undefined {
   return Number.isSafeInteger(value) && (value as number) > 0 ? value as number : undefined
-}
-
-function endpointUrl(endpoint: string, path: string): string {
-  const base = endpoint.endsWith('/') ? endpoint : `${endpoint}/`
-  const url = new URL(path.replace(/^\//, ''), base)
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash) {
-    throw new LlmError('平台模型返回了无效的服务地址', 'INVALID_RESPONSE')
-  }
-  return url.toString()
-}
-
-function parseToken(raw: unknown, resource: string): ResourceToken {
-  const value = record(raw)
-  const access = text(value?.access_token)
-  const endpoint = text(value?.endpoint)
-  if (!access || !endpoint || value?.resource !== resource || value.token_type !== 'Bearer') {
-    throw new LlmError('平台模型令牌响应无效', 'INVALID_RESPONSE')
-  }
-  try { endpointUrl(endpoint, '') } catch (error) {
-    if (error instanceof LlmError) throw error
-    throw new LlmError('平台模型返回了无效的服务地址', 'INVALID_RESPONSE', { cause: error })
-  }
-  const expires = value.expires_in
-  if (!Number.isFinite(expires) || (expires as number) <= 0 || (expires as number) > 600) {
-    throw new LlmError('平台模型令牌有效期无效', 'INVALID_RESPONSE')
-  }
-  return {
-    access_token: access,
-    token_type: 'Bearer',
-    resource,
-    endpoint,
-    scope: text(value.scope) ?? resource,
-    expires_in: expires as number,
-  }
 }
 
 class MainBridge {
@@ -377,32 +332,7 @@ class PlatformAdapter extends LlmAdapter {
 
   private async loadCatalog(): Promise<CatalogModel[]> {
     const generation = this.catalogGeneration
-    const rawCatalog = await this.bridge.request(CATALOG_RESOURCE)
-    const ams = amsCatalog(rawCatalog)
-    const rows: CatalogModel[] = ams ?? []
-    const token = ams ? undefined : parseToken(rawCatalog,CATALOG_RESOURCE)
-    for (let page = 1; token && page <= 100; page++) {
-      const response = await fetch(endpointUrl(token.endpoint, `models?page=${page}`), {
-        headers: { ...attributionHeaders(), authorization: `Bearer ${token.access_token}`, accept: 'application/json' },
-      })
-      if (!response.ok) throw await responseFailure(response, '模型目录读取失败')
-      const raw = record(await response.json())
-      if (!Array.isArray(raw?.data)) throw new LlmError('平台模型目录响应无效', 'INVALID_RESPONSE')
-      for (const value of raw.data) {
-        const row = record(value)
-        const id = text(row?.id)
-        const resource = text(row?.resource)
-        const operations = Array.isArray(row?.operations) ? row.operations.filter((op): op is CatalogOperation => !!record(op)) : []
-        const name = text(row?.name)
-        const description = text(row?.description)
-        if (id && resource && MODEL_RESOURCE.test(resource)) rows.push({
-          id, resource, operations,
-          ...name === undefined ? {} : { name },
-          ...description === undefined ? {} : { description },
-        })
-      }
-      if (raw.has_more !== true) break
-    }
+    const rows: CatalogModel[] = amsCatalog(await this.bridge.request(CATALOG_RESOURCE))
     if (generation !== this.catalogGeneration) throw new LlmError('平台账号已变更，请重试', 'AUTH')
     this.resources.clear()
     for (const row of rows) {
@@ -423,19 +353,12 @@ class PlatformAdapter extends LlmAdapter {
       route = this.resources.get(options.model)
     }
     if (!route) throw new LlmError(`平台模型 ${options.model} 不存在或无权访问`, 'MODEL_UNAVAILABLE')
-    const messages = await this.messages(options, signal, route.resource === 'ams')
-    // The platform catalog can explicitly mark a model as non-streaming. DSH's
-    // conversation surface is stream-shaped, so use the ordinary JSON response
-    // and adapt it into one complete DSH stream instead of rejecting the turn.
-    // Stream only when the platform explicitly declares support. Unknown or
-    // omitted capability metadata must use the JSON path, otherwise the
-    // platform correctly rejects the request as unsupported streaming.
-    const stream = route.streaming === true
+    const messages = await this.messages(options, signal)
     const body: Record<string, unknown> = {
       model: options.model,
       messages,
-      stream,
-      ...stream ? { stream_options: { include_usage: true } } : {},
+      stream: true,
+      stream_options: { include_usage: true },
       ...options.maxTokens === undefined ? {} : { max_completion_tokens: options.maxTokens },
       ...options.temperature === undefined ? {} : { temperature: options.temperature },
       ...options.stop === undefined ? {} : { stop: options.stop },
@@ -448,51 +371,30 @@ class PlatformAdapter extends LlmAdapter {
         },
       },
     }
-    if (route.resource === 'ams') {
-      const stream = this.bridge.streams.open(JSON.stringify(body),signal)
-      yield* parseStream(stream,signal,true)
-      return
-    }
-    const token = parseToken(await this.bridge.request(route.resource),route.resource)
-    let response: Response
-    try {
-      response = await fetch(endpointUrl(token.endpoint, 'chat/completions'), {
-        method: 'POST',
-        signal,
-        redirect: 'error',
-        headers: { ...attributionHeaders(), authorization: `Bearer ${token.access_token}`, accept: stream ? 'text/event-stream' : 'application/json', 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-    } catch (error) {
-      if (signal?.aborted) throw new LlmError('平台模型请求已取消', 'ABORTED', { cause: error })
-      throw new LlmError('平台模型网络请求失败', 'TRANSPORT', { cause: error })
-    }
-    if (!response.ok) throw await responseFailure(response, '平台模型调用失败')
-    if (response.body === null) throw new LlmError('平台模型没有返回响应', 'EMPTY_RESPONSE')
-    if (stream) yield* parseStream(response.body, signal)
-    else yield* parseBuffered(response, signal)
+    const stream = this.bridge.streams.open(JSON.stringify(body), signal)
+    yield* parseStream(stream, signal)
   }
 
-  private async messages(options: GenerateOptions, signal: AbortSignal | undefined, ams: boolean): Promise<OpenAiMessage[]> {
+  private async messages(options: GenerateOptions, signal: AbortSignal | undefined): Promise<OpenAiMessage[]> {
     const output: OpenAiMessage[] = []
     if (options.system) output.push({ role: 'system', content: options.system })
-    for (const message of options.messages) output.push(await this.message(message, signal, ams))
+    for (const message of options.messages) output.push(await this.message(message, signal))
     return output
   }
 
-  private async message(message: RequestMessage, signal: AbortSignal | undefined, ams: boolean): Promise<OpenAiMessage> {
+  private async message(message: RequestMessage, signal: AbortSignal | undefined): Promise<OpenAiMessage> {
     if (message.role === 'assistant') {
       const textParts = message.content.filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text').map(block => ({ type: 'text' as const, text: block.text }))
       const calls = message.content.filter((block): block is Extract<ContentBlock, { type: 'tool-call' }> => block.type === 'tool-call').map(block => ({ id: String(block.id), type: 'function' as const, function: { name: block.name, arguments: block.arguments } }))
-      const thought = ams && calls.length > 0
+      const thought = calls.length > 0
         ? message.content.flatMap(block => block.type === 'reasoning' ? [block.text] : []).join('') : ''
-      return { role: 'assistant', content: contentText(textParts) ?? (ams && !calls.length ? '' : null),
-        ...(thought ? { reasoning_content:thought } : {}), ...calls.length === 0 ? {} : { tool_calls: calls } }
+      return { role: 'assistant', content: contentText(textParts) ?? (calls.length === 0 ? '' : null),
+        ...(thought ? { reasoning_content: thought } : {}), ...calls.length === 0 ? {} : { tool_calls: calls } }
     }
     const parts = await this.parts(message.content, message.role, signal)
-    if (ams && message.role === 'tool' && parts.some(part => part.type !== 'text'))
-      throw new LlmError('企业模型暂不支持工具返回的图片。','UNSUPPORTED_CONTENT')
-    if (message.role === 'tool') return { role: 'tool', content: contentText(parts) ?? (ams ? '' : null), tool_call_id: String(message.toolCallId) }
+    if (message.role === 'tool' && parts.some(part => part.type !== 'text'))
+      throw new LlmError('企业模型暂不支持工具返回的图片。', 'UNSUPPORTED_CONTENT')
+    if (message.role === 'tool') return { role: 'tool', content: contentText(parts) ?? '', tool_call_id: String(message.toolCallId) }
     return { role: message.role, content: contentText(parts) }
   }
 
@@ -524,75 +426,7 @@ function tool(tool: ToolSchema) {
   return { type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.parameters } }
 }
 
-async function responseFailure(response: Response, prefix: string): Promise<LlmError> {
-  const rawText = await response.text().catch(() => '')
-  let message = prefix
-  try {
-    const raw = record(JSON.parse(rawText))
-    const error = record(raw?.error)
-    if (typeof error?.message === 'string' && error.message.length > 0) message = error.message
-  } catch { /* HTTP status remains the authoritative diagnostic. */ }
-  const code = response.status === 401 || response.status === 403 ? 'AUTH'
-    : response.status === 429 ? 'RATE_LIMIT'
-      : response.status === 404 ? 'MODEL_UNAVAILABLE' : 'PROVIDER_ERROR'
-  const retryAfter = Number(response.headers.get('retry-after'))
-  return new LlmError(message, code, {
-    status: response.status,
-    ...Number.isFinite(retryAfter) && retryAfter > 0 ? { providerRetryAfterMs: retryAfter * 1000 } : {},
-  })
-}
-
-async function* parseBuffered(response: Response, signal?: AbortSignal): AsyncGenerator<StreamChunk> {
-  signal?.throwIfAborted()
-  let raw: unknown
-  try { raw = await response.json() } catch (error) { throw new LlmError('平台模型 JSON 响应无效', 'MALFORMED_RESPONSE', { cause: error }) }
-  const value = record(raw)
-  const choices = Array.isArray(value?.choices) ? value.choices : []
-  const choice = record(choices[0])
-  const message = record(choice?.message)
-  if (!choice || !message) throw new LlmError('平台模型响应缺少消息', 'MALFORMED_RESPONSE')
-  let nextIndex = 0
-  const content = typeof message.content === 'string'
-    ? message.content
-    : Array.isArray(message.content)
-      ? message.content.flatMap((part) => { const row = record(part); return text(row?.text) ?? [] }).join('')
-      : ''
-  if (content) {
-    const index = nextIndex++
-    yield { type: 'block-start', index, blockType: 'text' }
-    yield { type: 'text-delta', index, text: content }
-    yield { type: 'block-end', index, block: { type: 'text', text: content } }
-  }
-  const thought = text(message.reasoning_content) ?? text(message.reasoning)
-  if (thought) {
-    const index = nextIndex++
-    yield { type: 'block-start', index, blockType: 'reasoning' }
-    yield { type: 'reasoning-delta', index, text: thought }
-    yield { type: 'block-end', index, block: { type: 'reasoning', text: thought } }
-  }
-  const rawCalls = Array.isArray(message.tool_calls) ? message.tool_calls : []
-  for (const [callIndex, rawCall] of rawCalls.entries()) {
-    const call = record(rawCall)
-    if (!call) continue
-    const fn = record(call.function)
-    const id = ToolCallId(text(call.id) ?? `call_${callIndex}`)
-    const name = text(fn?.name) ?? ''
-    const args = text(fn?.arguments) ?? '{}'
-    const index = nextIndex++
-    yield { type: 'block-start', index, blockType: 'tool-call' }
-    yield { type: 'tool-call-delta', index, id, ...(name ? { name } : {}), argumentsDelta: args }
-    yield { type: 'block-end', index, block: { type: 'tool-call', id, name, arguments: args } }
-  }
-  const rawUsage = record(value?.usage)
-  if (rawUsage) yield { type: 'usage', usage: normalizeUsage(rawUsage) }
-  const finishReason = text(choice.finish_reason)
-  const finish: 'stop' | 'tool-calls' | 'max-tokens' = finishReason === 'tool_calls' || rawCalls.length > 0
-    ? 'tool-calls'
-    : finishReason === 'length' ? 'max-tokens' : 'stop'
-  yield { type: 'finish', reason: { kind: finish } }
-}
-
-async function* parseStream(body: ReadableStream<BufferSource>, signal?: AbortSignal, ams = false): AsyncGenerator<StreamChunk> {
+async function* parseStream(body: ReadableStream<BufferSource>, signal?: AbortSignal): AsyncGenerator<StreamChunk> {
   const events = body.pipeThrough(new TextDecoderStream()).pipeThrough(new EventSourceParserStream())
   let textValue = ''
   let reasoningValue = ''
@@ -609,8 +443,7 @@ async function* parseStream(body: ReadableStream<BufferSource>, signal?: AbortSi
     let raw: unknown
     try { raw = JSON.parse(frame.data) } catch (error) { throw new LlmError('平台模型 SSE 数据无效', 'MALFORMED_RESPONSE', { cause: error }) }
     const value = record(raw)
-    if (ams && (!value || value.error)) throw new LlmError('企业网关中断了对话，请确认用量后再试。','INVALID_RESPONSE')
-    if (!value) continue
+    if (!value || value.error) throw new LlmError('企业网关中断了对话，请确认用量后再试。', 'INVALID_RESPONSE')
     const rawUsage = record(value.usage)
     if (rawUsage) usage = normalizeUsage(rawUsage)
     const choices = Array.isArray(value.choices) ? value.choices : []
@@ -654,7 +487,7 @@ async function* parseStream(body: ReadableStream<BufferSource>, signal?: AbortSi
     else if (finishReason === 'length') finish = 'max-tokens'
     else if (finishReason === 'stop') finish = 'stop'
   }
-  if (ams && !done) throw new LlmError('企业模型响应不完整，请确认用量后再试。','INVALID_RESPONSE')
+  if (!done) throw new LlmError('企业模型响应不完整，请确认用量后再试。', 'INVALID_RESPONSE')
   if (textIndex !== undefined) yield { type: 'block-end', index: textIndex, block: { type: 'text', text: textValue } }
   if (reasoningIndex !== undefined) yield { type: 'block-end', index: reasoningIndex, block: { type: 'reasoning', text: reasoningValue } }
   for (const state of calls.values()) yield { type: 'block-end', index: state.index, block: { type: 'tool-call', id: state.id, name: state.name, arguments: state.arguments || '{}' } }

@@ -387,7 +387,7 @@ describe('translation scope discovery', () => {
     '.agents/notes/proposed/feature.md',
     'docs/guide.md',
     'python/guide.md',
-    'actvero/account-recovery.md',
+    'actvero/README.md',
     'actvero/capabilities.zh.md',
     'actvero/expert-package.i18n.yaml',
     'actvero/future-guide.md',

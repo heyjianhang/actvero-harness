@@ -97,9 +97,12 @@ function MarketPanel({
  * Mount the market, its history, and the shared application selectors.
  * @param ctx - Owning client plugin scope.
  * @param notify - Capability operation feedback.
- * @returns The connector manager action shared with the market.
+ * @returns Shared market navigation and connector insertion actions.
  */
-export function registerMarket(ctx: Context, notify: CapabilityHub['notify']): CapabilityHub['insertService'] {
+export function registerMarket(ctx: Context, notify: CapabilityHub['notify']): {
+  insertService: CapabilityHub['insertService']
+  open(page: Page): void
+} {
   const page = createSnapshotStore<Page>({ section: 'applications' })
   const directory = createDirectory(ctx, notify)
   const { prepare, insertService } = registerApplicationInput(ctx, directory, notify)
@@ -135,5 +138,5 @@ export function registerMarket(ctx: Context, notify: CapabilityHub['notify']): C
     getTitle: (target: Page) => target.section === 'custom' ? t(target.id ? 'appEdit' : 'appCreateServer')
       : target.section === 'applications' && target.title ? target.title : t(target.section), open,
   })))
-  return insertService
+  return { insertService, open }
 }

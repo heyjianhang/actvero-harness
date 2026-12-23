@@ -157,10 +157,8 @@ export interface AccountBridge {
   refresh(): Promise<void>
   quota(): Promise<void>
   logout(): Promise<void>
-  configure(baseUrl: string): Promise<void>
   /** Validate and save the signed-out welcome screen's server. Returns an error code on failure. */
   configureAms?(server: AmsServer): Promise<string | null>
-  selectOrganization(tenantId: string): Promise<void>
   personalCenter(): Promise<void>
   local(): Promise<void>
   show(): Promise<void>

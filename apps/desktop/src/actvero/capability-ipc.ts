@@ -5,7 +5,7 @@ export type CapabilityHostMessage =
  | { type:'actvero:workbench:request';id:string;action:'models';input:Record<string,never> }
  | { type:'actvero:workbench:request';id:string;action:'manage-local';input:LocalCapabilityCommand }
  | { type:'actvero:workbench:cancel';id:string }
- | { type:'actvero:skills:request';id:string;action:'list'|'get';input:Record<string,unknown> }
+ | { type:'actvero:skills:request';id:string;action:'list'|'get'|'install-path';input:Record<string,unknown> }
  | { type:'actvero:skills:synced';id:string;value?:unknown;error?:string }
  | { type:'actvero:experts:controlled';id:string;value?:unknown;error?:string }
  | { type:'actvero:experts:request';id:string;action:typeof expertActions[number];input:Record<string,unknown> }
@@ -51,11 +51,10 @@ export function isCapabilityHostMessage(value:unknown):value is CapabilityHostMe
     if (value.action === 'manage-local') return localCapabilityCommand.safeParse(value.input).success
     return value.action === 'models' && record(value.input) && Object.keys(value.input).length === 0
   }
-  const actions:Record<string,readonly string[]>={ 'actvero:skills:request':['list','get'],'actvero:experts:request':expertActions,'actvero:mcp:request':['snapshot','call'],'actvero:llm:request':['resource-token'] }
+  const actions:Record<string,readonly string[]>={ 'actvero:skills:request':['list','get','install-path'],'actvero:experts:request':expertActions,'actvero:mcp:request':['snapshot','call'],'actvero:llm:request':['resource-token'] }
   if(type==='actvero:llm:request'){
     const requestInput=value.input
-    return value.action==='resource-token'&&record(requestInput)&&Object.keys(requestInput).length===1&&typeof requestInput.resource==='string'
-      && /^(?:llm:catalog|llm:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/.test(requestInput.resource)
+    return value.action==='resource-token'&&record(requestInput)&&Object.keys(requestInput).length===1&&requestInput.resource==='llm:catalog'
   }
   return typeof type==='string'&&!!actions[type]?.includes(String(value.action))&&record(value.input)
 }

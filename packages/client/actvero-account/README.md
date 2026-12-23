@@ -25,7 +25,7 @@ Use the sidebar avatar to sign in, switch enterprise accounts or sign out. In AM
 <a id="use-this-package"></a>
 ## Use this package
 
-Signed-out users can change the AMS server with the gear in the upper right of the sign-in screen. Changes take effect after verification. Main checks client registration and the system browser handles password sign-in. AMS settings show billed usage and budget in USD, RPM and TPM limits, and a refresh control. The original platform retains organization selection, quota windows and address settings.
+Signed-out users can change the AMS server with the gear in the upper right of the sign-in screen. Changes take effect after verification. Main checks client registration and the system browser handles password sign-in. AMS settings show billed usage and budget in USD, RPM and TPM limits, and a refresh control.
 
 On first entry, office users can choose a compact conversation view. Selecting development also enables coding tools and detailed usage, and offers a choice of work detail. Reopen the guide from Settings → General → Workspace use. Cancelling a review preserves the current preferences. Skipping first-run setup preserves explicit settings. Choices belong to this desktop profile and do not install plugins.
 
@@ -43,9 +43,7 @@ The expanded sidebar can use the build's [sidebar artwork](../../../actvero/buil
 
 Desktop Main reads the signed-in user's avatar from the platform and sends the image to the welcome screen and sidebar. Both display the account initial when no image is available.
 
-Cordis registrations own the account settings section, sidebar launcher and platform brand slots. The renderer binds a single native observable; components contain no Cordis context. Initial snapshots cannot replace newer pushed state, and disposal releases the bridge subscription. Click the avatar at the foot of the icon rail to open the account menu on its right. The menu shows the user’s name above Settings, Personal center and Sign out. Accounts with organization selection also show the current organization. A signed-out user can open Settings or sign in. Settings keeps the identity card compact, combines the platform address and selected organization in one card, and owns point-window bars. Organization changes query the new scope automatically; remaining values already include platform reservations. Login and sign-out actions stay in the sidebar menu. ACTVERO supplies the blank-session welcome heading and running-status copy through native slots. Native components own typography, theme, timing and animation; unloading this package restores native copy. The shared `actvero.brand.mark` Factory uses the sidebar state source and selects the platform logo, build-configured logo or shipped mark in that order for workbench AI launchers.
-
-Visible quota balances and limits round to whole points. Progress percentages and accessible labels use the original values; platform accounting retains its decimal precision.
+Cordis registrations own the account settings section, sidebar launcher and platform brand slots. The renderer binds a single native observable; components contain no Cordis context. Initial snapshots cannot replace newer pushed state, and disposal releases the bridge subscription. Click the avatar at the foot of the icon rail to open the account menu on its right. The menu shows the user’s name above Settings, Personal center, Switch account and Sign out. A signed-out user can open Settings or sign in. Settings keeps the identity card compact, shows the AMS server address and enterprise name in one card, and renders USD budget usage with a manual refresh action. Login and sign-out actions stay in the sidebar menu. ACTVERO supplies the blank-session welcome heading and running-status copy through native slots. Native components own typography, theme, timing and animation; unloading this package restores native copy. The shared `actvero.brand.mark` Factory uses the sidebar state source and selects the platform logo, build-configured logo or shipped mark in that order for workbench AI launchers.
 
 </details>
 
@@ -54,7 +52,7 @@ Visible quota balances and limits round to whole points. Progress percentages an
 <a id="further-exploration"></a>
 ## Further Exploration
 
-- [Account recovery](../../../actvero/account-recovery.md)
+- [ACTVERO desktop development](../../../actvero/README.md)
 - [Official client slots](../../../docs/subsystems/slots.md)
 - [Desktop shell](../../../apps/desktop/README.md)
 
