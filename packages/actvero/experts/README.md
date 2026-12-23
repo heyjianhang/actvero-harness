@@ -48,7 +48,7 @@ The Host adapter `ctx.actveroExpertPolicy` resolves the permitted connector IDs 
 
 Platform catalog cards compare the locally retained release with the latest release and show version changes. DSH Toast announces available updates when the catalog is opened or refreshed. Detail previews retain this status until preparation succeeds; preparation shows both versions. Existing conversation selections retain their snapshot name, version and avatar. Every portrait accepted by the manifest is also accepted by the session projection.
 
-`WorkbenchExpertBundle` from `@actvero/dsh-experts/workbench` loads local workbench instructions, native Skills, MCP and CLI descriptions. Authors supply `bundle.activate` as their provider’s `activate`; resources cache by workbench version while capabilities register per associated conversation and release with its scope. Native Skills and MCP use the Host's peer instances. This entry does not depend on Main expert records or change ordinary expert selection; both environments may coexist in one conversation. See [local workbench development](../../../actvero/workbench-development.md#expert-bundle) for directories, pinned digests, cancellation and failure rules.
+`WorkbenchExpertBundle` from `@actvero/dsh-experts/workbench` loads local workbench instructions, native Skills, MCP and CLI descriptions. Authors supply `bundle.activate` as their provider’s `activate`; resources cache by workbench version while capabilities register per associated conversation and release with its scope. Native Skills and MCP use the Host's peer instances. This entry does not depend on Main expert records or change ordinary expert selection; both environments may coexist in one conversation. See [local workbench development](../../../actvero/docs/development/workbench-development.md#expert-bundle) for directories, pinned digests, cancellation and failure rules.
 
 <a id="model-experience"></a>
 
@@ -72,7 +72,7 @@ A different expert selection creates a new conversation after the original has s
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- Exact expert snapshots and dependency references are recorded as actvero/expert session events and read through the native projection registry. Resume and forks preserve the snapshot; new releases do not replace existing conversation dependencies. Resource access is checked again before execution. Release v3 requires verified MCP semantic references for all supported capability kinds. A local expert can be exported and imported using the [single-expert package format](../../../actvero/expert-package.md). New MCP templates are saved disabled. Platform dependencies retain exact references and require current authorization; importing does not upload to the platform.
+- Exact expert snapshots and dependency references are recorded as actvero/expert session events and read through the native projection registry. Resume and forks preserve the snapshot; new releases do not replace existing conversation dependencies. Resource access is checked again before execution. Release v3 requires verified MCP semantic references for all supported capability kinds. A local expert can be exported and imported using the [single-expert package format](../../../actvero/docs/development/expert-package.md). New MCP templates are saved disabled. Platform dependencies retain exact references and require current authorization; importing does not upload to the platform.
 
 <a id="dev-note"></a>
 

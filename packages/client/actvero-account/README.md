@@ -39,7 +39,7 @@ The official Web bundle activates this private workspace plugin only when `ACTVE
 <details>
 <summary>Implementation details</summary>
 
-The expanded sidebar can use the build's [sidebar artwork](../../../actvero/building/README.md#configuration). The account plugin supplies it through the sidebar mark slot.
+The expanded sidebar can use the build's [sidebar artwork](../../../actvero/docs/building/README.md#configuration). The account plugin supplies it through the sidebar mark slot.
 
 Desktop Main reads the signed-in user's avatar from the platform and sends the image to the welcome screen and sidebar. Both display the account initial when no image is available.
 

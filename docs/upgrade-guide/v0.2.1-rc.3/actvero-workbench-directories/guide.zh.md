@@ -20,6 +20,6 @@ description: "ACTVERO 新建工作台对话使用独立工作目录，业务文�
 
 ## 迁移
 
-1. 在 Host 服务中用 `runtime.open(id)` 获取实例，再用 `runtime.environment(instance)` 获取 `dataDirectory`。业务文件路径从该目录拼接，避免依赖进程目录或会话目录。参考[本地开发指南](../../../../actvero/workbench-development.zh.md#storage)。
+1. 在 Host 服务中用 `runtime.open(id)` 获取实例，再用 `runtime.environment(instance)` 获取 `dataDirectory`。业务文件路径从该目录拼接，避免依赖进程目录或会话目录。参考[本地开发指南](../../../../actvero/docs/development/workbench-development.zh.md#storage)。
 2. 核对随包专家、MCP 和 CLI 的文件参数，传入明确的业务目录；路径本身不替代原生访问权限。
 3. 保持工作台标识不变，重新打包并安装。先打开原有关联对话，再创建新对话，确认两者均能访问原有业务内容。现有用户无需搬移文件。

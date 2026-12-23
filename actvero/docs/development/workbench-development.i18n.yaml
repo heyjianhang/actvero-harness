@@ -1,0 +1,82 @@
+# Bilingual-pair consistency record for workbench-development.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write actvero/docs/development/workbench-development.md
+/workbench-development:
+  en: fb8f23e632da963c
+  zh: db68369fa489388c
+/workbench-development/summary:
+  en: ef6e0246897cfaab
+  zh: 70686732d85502a4
+/workbench-development/table-of-contents:
+  en: db35f203b38c0cc7
+  zh: 8e176ffa64a96722
+/workbench-development/development-environment-and-task-entry:
+  en: f7e709b585679890
+  zh: 131c8f208d526327
+/workbench-development/development-environment-and-task-entry/develop-inside-harness:
+  en: db029db11ba89c54
+  zh: c0de757e6196ef31
+/workbench-development/create-and-package:
+  en: ae88370d2afecedc
+  zh: 7ee34061676a8c50
+/workbench-development/import-and-verify:
+  en: a8406246619e4155
+  zh: 8c0e0bd30c8a1b08
+/workbench-development/package-format:
+  en: bcd9588ed0f5b024
+  zh: 0bd5c4f5b5e860c7
+/workbench-development/edit-the-business-view:
+  en: 1818b979a465a70d
+  zh: c917ad61ee49aff9
+/workbench-development/edit-the-business-view/custom-header-and-shared-view-state:
+  en: 46bba12cea67864d
+  zh: ced2c448c2ad2118
+/workbench-development/edit-the-business-view/secondary-pane-and-window-navigation:
+  en: 9d89e3f377913e2f
+  zh: 128b34b4f1016b07
+/workbench-development/edit-the-business-view/native-settings-pages-and-associated-conversation-commands:
+  en: bc7b6b75d015ee13
+  zh: b960a923353acc52
+/workbench-development/edit-the-business-view/insert-business-selections-into-the-native-composer:
+  en: 6d698386aa34a655
+  zh: 487b9bb3a9536c20
+/workbench-development/edit-the-business-view/automatic-selection-and-submission:
+  en: 62b1b3face9c849c
+  zh: 8e411eae25dde2c5
+/workbench-development/edit-the-business-view/business-results-and-historical-objects:
+  en: 374f572dd4b755ad
+  zh: 9466b5ff54a23e07
+/workbench-development/runtime-directories-and-custom-storage:
+  en: 70dc05e944237cd3
+  zh: 3dea6f7da11b6bf7
+/workbench-development/initialization-migration-and-removal-cleanup:
+  en: 860a56362de963c8
+  zh: caa2fcfcac169b14
+/workbench-development/native-ai-and-shared-data:
+  en: 6310e4adc777b524
+  zh: 12e467adbaf67ac7
+/workbench-development/native-ai-and-shared-data/associate-conversations-with-business-objects:
+  en: 9b8f45800ef26309
+  zh: e9b4232b6a3fddf5
+/workbench-development/bundled-experts-skill-mcp-and-cli:
+  en: 574c8c9e20d1535c
+  zh: c2f28a2d39bdfe39
+/workbench-development/display-control-and-agent-entry-points:
+  en: 82ac6d259200dc23
+  zh: c9022938ec293604
+/workbench-development/identity-and-platform-model-directory:
+  en: 3fd8ff17dc9e0b84
+  zh: 64704a74acc8574f
+/workbench-development/local-verification-and-troubleshooting:
+  en: e358c70ab4eeeaac
+  zh: 4ab12e86ef6076f1
+/workbench-development/organization-runtime-configuration:
+  en: d57f5870083531e3
+  zh: 81664c73e66455dd
+/workbench-development/extract-fields-directly-from-images:
+  en: afd418e1e477caa0
+  zh: 570c1fa058418631
+/workbench-development/limitations:
+  en: 26e88223e07f76ce
+  zh: 44ba208390c5b327

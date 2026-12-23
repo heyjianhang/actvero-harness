@@ -13,5 +13,5 @@ description: "ACTVERO 桌面构建默认使用本机开发地址，各部署需�
 ## 迁移
 
 1. 开发时，在运行 `pnpm run actvero:dev` 前，将 `ACTVERO_PLATFORM_URL` 设为自己的平台地址。
-2. 打包部署时，在 `.actvero-builder/` 下的私有构建预设中设置 `platform.defaultUrl`，通过 `--profile` 传给[打包命令](../../../../actvero/building/README.zh.md#installer-output)。私有预设和素材不要加入 Git。
+2. 打包部署时，在 `.actvero-builder/` 下的私有构建预设中设置 `platform.defaultUrl`，通过 `--profile` 传给[打包命令](../../../../actvero/docs/building/README.zh.md#installer-output)。私有预设和素材不要加入 Git。
 3. 首次启动时，先检查「账号与额度」设置中显示的平台地址，再登录。已安装的应用可在同一设置页面修改保存的地址。

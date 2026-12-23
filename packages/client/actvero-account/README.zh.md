@@ -39,7 +39,7 @@ kind: "package-reference"
 <details>
 <summary>实现细节</summary>
 
-展开的侧栏可以显示构建配置中的[侧栏图片](../../../actvero/building/README.zh.md#configuration)。账户插件通过侧栏标记插槽提供该图片。
+展开的侧栏可以显示构建配置中的[侧栏图片](../../../actvero/docs/building/README.zh.md#configuration)。账户插件通过侧栏标记插槽提供该图片。
 
 桌面主进程读取平台账号头像，交给登录确认页和侧栏显示。头像不可用时，两处都显示姓名首字。
 

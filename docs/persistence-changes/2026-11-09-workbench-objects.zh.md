@@ -40,7 +40,7 @@ Session 头版本保持不变。新读取器兼容已有 schemaVersion 1 的实�
 <a id="verification"></a>
 ## 验证
 
-pnpm exec vitest run packages/actvero/capability-ui/tests/workbench-runtime.spec.ts packages/actvero/capability-ui/tests/workbench-projection.spec.ts packages/actvero/capability-ui/tests/workbench-conversation.client.spec.ts packages/actvero/capability-ui/tests/workbench-commands.client.spec.ts packages/actvero/capability-ui/tests/workbench-reference.client.spec.ts packages/actvero/experts/tests/workbench.spec.ts scripts/actvero-workbench-skill.spec.ts：52 项测试通过。pnpm run build：9 项全部通过。回放测试覆盖旧关联、对象关联、分支保留、解绑、未知版本和不完整记录；运行时测试覆盖目标隔离、条件复用、对象删除及取消。
+pnpm exec vitest run packages/actvero/capability-ui/tests/workbench-runtime.spec.ts packages/actvero/capability-ui/tests/workbench-projection.spec.ts packages/actvero/capability-ui/tests/workbench-conversation.client.spec.ts packages/actvero/capability-ui/tests/workbench-commands.client.spec.ts packages/actvero/capability-ui/tests/workbench-reference.client.spec.ts packages/actvero/experts/tests/workbench.spec.ts scripts/actvero/workbench/skill.spec.ts：52 项测试通过。pnpm run build：9 项全部通过。回放测试覆盖旧关联、对象关联、分支保留、解绑、未知版本和不完整记录；运行时测试覆盖目标隔离、条件复用、对象删除及取消。
 
 <a id="dev-note"></a>
 ## 开发备注

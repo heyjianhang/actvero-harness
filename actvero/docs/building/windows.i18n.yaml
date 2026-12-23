@@ -1,0 +1,31 @@
+# Bilingual-pair consistency record for windows.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write actvero/docs/building/windows.md
+/build-a-windows-installer:
+  en: 5e2a87fd2ad4e3d2
+  zh: d27b7b299cb7ffee
+/build-a-windows-installer/summary:
+  en: aa9775bce703003f
+  zh: 52da8d95f3221241
+/build-a-windows-installer/table-of-contents:
+  en: fedfa58607fb68fd
+  zh: fb2c2f67d5bc8e03
+/build-a-windows-installer/1-prepare-the-build-host:
+  en: 21afbb3a4bd71910
+  zh: a07c42bcfb605eff
+/build-a-windows-installer/2-install-and-check:
+  en: ae1897ad77faf12a
+  zh: 8f93510560607fc0
+/build-a-windows-installer/3-package-and-verify:
+  en: 7ed736592b0702cc
+  zh: 2016d445a4c0e9be
+/build-a-windows-installer/4-test-the-installed-application:
+  en: eaa2a49de756cc4b
+  zh: 1435faf82d36253a
+/build-a-windows-installer/troubleshooting:
+  en: 0a630205b7f8659d
+  zh: 633ac4ef9df9fd0c
+/build-a-windows-installer/dev-note:
+  en: f23b25db739d15f7
+  zh: 5a121c2a234eecd4

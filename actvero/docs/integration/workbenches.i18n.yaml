@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for workbenches.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write actvero/docs/integration/workbenches.md
+/actvero-client-workbenches:
+  en: 7c2350e055b5f470
+  zh: 796c34d121e6aaf0
+/actvero-client-workbenches/launch-and-navigation:
+  en: 42ae6d29a0f6abc1
+  zh: 259bff2d7c0140dd
+/actvero-client-workbenches/optional-compatibility-host:
+  en: dd8351b6c30a5874
+  zh: b48119e03061ca0d
+/actvero-client-workbenches/installation-and-compatibility:
+  en: 88b93e3bb0c1fec4
+  zh: d5d67b8e050c49a0
+/actvero-client-workbenches/verification:
+  en: 88c47ed8a7edef6d
+  zh: 3b40df597ffdb009

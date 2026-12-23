@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { clientBundle } from '../../client/tsdown.client.ts'
-import { generateWorkbenchSkillReference } from '../../../scripts/actvero-workbench-skill.ts'
+import { generateWorkbenchSkillReference } from '../../../scripts/actvero/workbench/skill.ts'
 const reference = fileURLToPath(new URL('./assets/develop-workbench/reference/', import.meta.url))
 generateWorkbenchSkillReference(reference)
 const assets = join(import.meta.dirname, 'assets')

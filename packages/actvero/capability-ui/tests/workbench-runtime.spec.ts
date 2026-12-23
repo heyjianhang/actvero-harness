@@ -1,7 +1,7 @@
 import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import { Loader } from '@deepseek-ai/cordis-plugin-loader'
 import { ClientModuleRegistry } from '@deepseek-ai/dsh-client-modules'
-import { developmentRequest } from '../../../../scripts/actvero-workbench-connection.ts'
+import { developmentRequest } from '../../../../scripts/actvero/workbench/connection.ts'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 /** Native scopes, durable business state and concurrent workbench actions. */
 import { Context } from '@deepseek-ai/cordis'

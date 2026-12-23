@@ -12,7 +12,7 @@ English | [中文](README.md)
 
 </div>
 
-Actvero Harness (`actvero-harness`) is a desktop Agent built on [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness). It connects the Actvero platform's models, experts, Skills and MCP tools to local workspaces, helping people work with files, execute tasks and inspect the results.
+Actvero Harness (`actvero-harness`) is a desktop Agent built on [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness). It connects AMS models, applications, Skills and MCP tools to local workspaces. Users can combine these resources with local experts to work with files, execute tasks and inspect the results.
 
 ![Actvero Harness workspace with a conversation, task results and a drawing preview](actvero/assets/readme/workspace.png)
 
@@ -27,7 +27,7 @@ Bring the capabilities your organization provides into the place where you do th
 | Capability | What you can do |
 | --- | --- |
 | Workspaces and conversations | Organize tasks around working directories, conversation history and relevant files. |
-| Experts | Choose platform or personal experts that combine task instructions with the Skills and tools they need. |
+| Experts | Create or import local experts that combine task instructions, Skills and tools. |
 | Skills and MCP connectors | Reuse working methods and connect the conversation to authorized local tools and business systems. |
 | Task execution | Let the Agent work through model requests and tool calls, with progress and results visible in the conversation. |
 | Files and previews | Inspect generated documents, drawings and other deliverables alongside the conversation. |
@@ -52,12 +52,12 @@ View your account, current organization, platform connection and remaining quota
 
 ## Part of the Actvero solution
 
-The Actvero platform manages, authorizes and distributes enterprise AI capabilities. Actvero Harness uses those capabilities to carry out tasks on the desktop.
+The Actvero platform (AMS) manages, authorizes and distributes enterprise AI capabilities. Actvero Harness uses those capabilities to carry out tasks on the desktop.
 
 | | Actvero platform | Actvero Harness |
 | --- | --- | --- |
 | Runs on | Your server | The user's computer |
-| Manages | Organizations, members, models, experts, Skills, MCP resources and quotas | Workspaces, conversations, task context, tool execution and output files |
+| Manages | Organizations, members, models, applications, Skills, MCP resources and quotas | Workspaces, conversations, task context, tool execution and output files |
 | Provides | Authorized capabilities and records of platform usage | Work results that users can inspect and use |
 
 Platform resources require a reachable Actvero service and the appropriate account permissions. Local mode also supports separately configured capabilities; only requests that pass through the platform are covered by its corresponding access controls and metering.
@@ -66,10 +66,10 @@ Platform resources require a reachable Actvero service and the appropriate accou
 
 ## Getting started
 
-For an organization deployment, obtain the desktop application and platform address from your Actvero administrator. For source development or your own distribution, use the [desktop development guide](actvero/README.md) and [build and packaging guide](actvero/building/README.md).
+For an organization deployment, obtain the desktop application and platform address from your Actvero administrator. For source development or your own distribution, use the [desktop development guide](actvero/README.md) and [build and packaging guide](actvero/docs/building/README.md).
 
 1. Connect to your Actvero platform and sign in with your account.
-2. Confirm the organization when prompted, then choose an available model or expert.
+2. Confirm the signed-in account, then choose an available model.
 3. Select a workspace, describe the task and provide the relevant files.
 4. Follow the execution, respond to requests for information or approval, and inspect the results.
 
@@ -86,10 +86,11 @@ This repository contains the desktop application, its DSH runtime and Actvero in
 | Guide | Purpose |
 | --- | --- |
 | [Desktop development](actvero/README.md) | Prepare the development environment and start the Actvero account flow. |
-| [Build and packaging](actvero/building/README.md) | Configure application branding and produce a desktop package. |
-| [Windows installer](actvero/building/windows.md) | Prepare the Windows toolchain, package and test an EXE. |
-| [Expert packages](actvero/expert-package.md) | Package an expert with its Skills and connector dependencies. |
-| [Capability integration](actvero/capabilities.md) | Understand desktop integration with experts, Skills and MCP. |
+| [Desktop branding](branding/README.md) | Choose a separate name, icon, wordmark and AMS addresses. |
+| [Build and packaging](actvero/docs/building/README.md) | Configure application branding and produce a desktop package. |
+| [Windows installer](actvero/docs/building/windows.md) | Prepare the Windows toolchain, package and test an EXE. |
+| [Expert packages](actvero/docs/development/expert-package.md) | Package an expert with its Skills and connector dependencies. |
+| [Capability integration](actvero/docs/integration/capabilities.md) | Understand desktop integration with experts, Skills and MCP. |
 | [Development guide](docs/development.md) | Set up the repository and follow its build and testing workflow. |
 | [Architecture](docs/architecture.md) | Understand DSH's plugin architecture and extension points. |
 

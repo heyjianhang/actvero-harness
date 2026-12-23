@@ -17,5 +17,5 @@ description: "工作台通过随包专家进入对话，专家切换保留空闲
 
 1. 从“添加 → 专家”召唤工作台提供的专家，或在“能力中心 → 专家 → 我的专家”查看来源。旧会话继续读取原关联；版本不可用时重新选择已加载专家。
 2. 作者使用 `expertEntry` 提供专家名称、版本、简介和头像，设为 false 隐藏入口。使用这些字段的新包声明 `hostApi: ^1.9.0`；原有 AI 包可沿用现有注册方式。
-3. 开发者从目标 Harness 导出开发连接，运行 `actvero-workbench attach /项目目录 --connection /连接文件` 后再启动 dev；用 status、logs 核对加载，detach 结束覆盖。参见[开发指南](../../../../actvero/workbench-development.zh.md#create)。
+3. 开发者从目标 Harness 导出开发连接，运行 `actvero-workbench attach /项目目录 --connection /连接文件` 后再启动 dev；用 status、logs 核对加载，detach 结束覆盖。参见[开发指南](../../../../actvero/docs/development/workbench-development.zh.md#create)。
 4. 升级开发套件后运行 `actvero-workbench skills update --global` 更新未被修改的共享 Skill，并用实际任务验证专家、业务对象和预览指向同一份数据。

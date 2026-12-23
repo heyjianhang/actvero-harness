@@ -7,7 +7,7 @@ description: 生成、校验、导入、导出和使用 Actvero Harness 桌面�
 
 ## 开始前
 
-1. 找到 Actvero Harness 仓库根目录，确认存在 `actvero/product.json`、`scripts/actvero-build-kit.ts`、`pnpm-lock.yaml`。在同级平台仓库或任意目录开始时，先定位正确仓库。旧快照缺少入口时，报告所缺的源码版本。
+1. 找到 Actvero Harness 仓库根目录，确认存在 `actvero/product.json`、`scripts/actvero/build/build-kit.ts`、`pnpm-lock.yaml`。在同级平台仓库或任意目录开始时，先定位正确仓库。旧快照缺少入口时，报告所缺的源码版本。
 2. 查 `git status --short --branch` 和 `git rev-parse HEAD`，读取 `actvero/upstream.lock.json` 与 `actvero/plugins.lock.json`。用户说「最新版」时核对所指分支或提交。用户明确指远程分支时先获取该分支的引用，再比对当前 HEAD，发现不同就用匹配的独立源码目录。已有改动留在原目录。使用仓库锁定的 Node 和 pnpm，在需要安装依赖时执行 `pnpm install --frozen-lockfile`。
 3. 加载 [命令与错误处理](references/commands.md)。平台、工具链或预设有歧义时，按 [构建与验收](references/build-and-verify.md) 查清再操作。
 4. 能用当前 Agent 的结构化提问工具时优先用它，每次问一组相关问题。没有该工具时用简短对话询问。保留用户已给出的答案。

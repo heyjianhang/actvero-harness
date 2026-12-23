@@ -2,6 +2,17 @@
 
 [English](README.md) | 中文
 
+## 开发导航
+
+| 任务 | 入口 |
+| --- | --- |
+| 更换名称、图标和 AMS 地址 | [品牌定制](../branding/README.zh.md) · [默认配置](product.json) |
+| 构建桌面应用和安装包 | [构建指南](docs/building/README.zh.md) · [可视化构建器](docs/building/BUILDER.zh.md) · [工程脚本](../scripts/actvero/) |
+| 排查登录、会话和额度 | [桌面主进程](../apps/desktop/src/actvero/) · [账户插件](../packages/client/actvero-account/README.zh.md) |
+| 开发模型、应用、技能和 MCP | [产品插件](../packages/actvero/README.zh.md) · [集成与验收](docs/integration/capabilities.zh.md) |
+| 制作专家包和工作台 | [专家包](docs/development/expert-package.zh.md) · [工作台教程](docs/development/workbench-implementation.zh.md) · [开发参考](docs/development/workbench-development.zh.md) |
+| 维护 DSH 运行时 | [架构说明](../docs/architecture.zh.md) · [版本锁定](upstream.lock.json) |
+
 ## 账户开发
 
 按锁文件安装依赖，然后启动接入平台服务的 ACTVERO 原生账户流程：
@@ -30,7 +41,7 @@ pnpm run actvero:dev:baseline
 pnpm run actvero:start:baseline
 ```
 
-这些命令保留官方账户界面，使用独立的 `actvero-baseline` 目录和端口 19329、19322、19330。官方基线行为不能作为 ACTVERO 平台登录的验收。
+这些命令保留官方账户界面，使用独立的 `actvero-baseline` 目录和端口 19329、19322、19330。两种启动方式都加载 MCP 应用插件。验证 AMS 登录时请使用 `pnpm run actvero:dev`。
 
 <a id="build-configuration"></a>
 
@@ -45,14 +56,14 @@ pnpm run actvero:prepare
 
 本机联调默认使用统一 AMS 入口 `http://127.0.0.1:8080`（API、签发方 `http://127.0.0.1:8080` 和个人中心 `http://127.0.0.1:8080/account`）。为 Harness 登记公共客户端，回调可填 `http://127.0.0.1:8765/actvero/callback`，运行时端口由系统分配。在 AMS 中把客户端所属应用绑定到 Harness，并设置允许登录的成员。登录资格、模型权限和预算分别配置。Web 和 API 使用相同的 `AMS_SSO_ORIGIN`，API 的 `AMS_SSO_LOGIN_ORIGIN` 指向 Web。将实际客户端 ID 写入 `platform.ams.clientId`，同步配置 `platform.defaultUrl`、`platform.ams.issuer` 和 `platform.ams.portal`。远程部署使用 HTTPS。省略 `platform.ams` 时会按 `platform.defaultUrl` 推导默认 AMS 端点。
 
-[可配置构建](building/README.zh.md)说明品牌资源、构建/打包命令和主机要求。
+[可配置构建](docs/building/README.zh.md)说明品牌资源、构建/打包命令和主机要求。
 
 ## 交付范围
 
-企业模型按当前成员的授权目录展示。成员需要有效预算方案和可用网关才能对话。[市场](../packages/actvero/capability-ui/README.zh.md)可接入已授权的 AMS 应用、技能和企业 MCP。本机专家及[工作台](workbenches.zh.md)继续使用本机来源。打包流程见[桌面端参考](../apps/desktop/README.zh.md)。
+企业模型按当前成员的授权目录展示。成员需要有效预算方案和可用网关才能对话。[市场](../packages/actvero/capability-ui/README.zh.md)可接入已授权的 AMS 应用、技能和企业 MCP。本机专家及[工作台](docs/integration/workbenches.zh.md)继续使用本机来源。打包流程见[桌面端参考](../apps/desktop/README.zh.md)。
 
 遇到需要本机工具或账号连接的应用，在应用详情选择「开始设置」。[应用设置](../packages/actvero/capability-ui/README.zh.md)按管理员发布的方式引导检测、安装和授权。
 
-[能力集成与验收](capabilities.zh.md)。
+[能力集成与验收](docs/integration/capabilities.zh.md)。
 
-已有工作台本地运行能力见[工作台运行生态实施规划](workbench-runtime-plan.zh.md)；下一阶段的插件包、宿主扩展和会话作用范围见[工作台宿主扩展架构规划](workbench-architecture-plan.zh.md)。
+已有工作台本地运行能力见[工作台运行生态实施规划](docs/design/workbench-runtime-plan.zh.md)；下一阶段的插件包、宿主扩展和会话作用范围见[工作台宿主扩展架构规划](docs/design/workbench-architecture-plan.zh.md)。

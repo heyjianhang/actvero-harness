@@ -2,6 +2,17 @@
 
 English | [中文](README.zh.md)
 
+## Development guide
+
+| Task | Starting points |
+| --- | --- |
+| Change the name, artwork and AMS addresses | [Branding](../branding/README.md) · [Default configuration](product.json) |
+| Build the desktop application and installer | [Build guide](docs/building/README.md) · [Visual builder](docs/building/BUILDER.md) · [Scripts](../scripts/actvero/) |
+| Diagnose sign-in, sessions and quotas | [Desktop main process](../apps/desktop/src/actvero/) · [Account plugin](../packages/client/actvero-account/README.md) |
+| Develop models, applications, Skills and MCP integrations | [Product plugins](../packages/actvero/README.md) · [Integration and acceptance](docs/integration/capabilities.md) |
+| Package experts and build workbenches | [Expert packages](docs/development/expert-package.md) · [Workbench tutorial](docs/development/workbench-implementation.md) · [Developer reference](docs/development/workbench-development.md) |
+| Maintain the DSH runtime | [Architecture](../docs/architecture.md) · [Pinned version](upstream.lock.json) |
+
 ## Account development
 
 Install dependencies from the lockfile, then run the native ACTVERO account flow against the platform service:
@@ -30,7 +41,7 @@ pnpm run actvero:dev:baseline
 pnpm run actvero:start:baseline
 ```
 
-These commands retain the official account UI and use separate `actvero-baseline` directories and ports 19329, 19322 and 19330. Baseline behavior does not verify ACTVERO platform login.
+These commands retain the official account UI and use separate `actvero-baseline` directories and ports 19329, 19322 and 19330. Both modes load the MCP Apps plugin. Use `pnpm run actvero:dev` to verify AMS sign-in.
 
 <a id="build-configuration"></a>
 
@@ -45,14 +56,14 @@ pnpm run actvero:prepare
 
 Local development uses unified AMS origin `http://127.0.0.1:8080` (API, issuer `http://127.0.0.1:8080`, and portal `http://127.0.0.1:8080/account`). Register a public client with a loopback redirect such as `http://127.0.0.1:8765/actvero/callback`. The OS assigns the runtime port. Bind the registered application to Harness in AMS and select the members who can sign in. Model grants and budgets are separate. Set the same `AMS_SSO_ORIGIN` on Web and API and point `AMS_SSO_LOGIN_ORIGIN` on API to Web. Set the assigned ID in `platform.ams.clientId` and configure `platform.defaultUrl`, `platform.ams.issuer` and `platform.ams.portal` together. Remote deployments require HTTPS. Omitting `platform.ams` derives default AMS endpoints from `platform.defaultUrl`.
 
-[Configurable builds](building/README.md) define brand assets, build/package commands and host requirements.
+[Configurable builds](docs/building/README.md) define brand assets, build/package commands and host requirements.
 
 ## Delivery scope
 
-Enterprise models follow the current member’s catalog. Chat requires a budget plan and an available gateway. The [market](../packages/actvero/capability-ui/README.md) offers authorized AMS apps, skills and enterprise MCP servers. Local experts and [workbenches](workbenches.md) retain their local sources. See the [desktop reference](../apps/desktop/README.md) for packaging.
+Enterprise models follow the current member’s catalog. Chat requires a budget plan and an available gateway. The [market](../packages/actvero/capability-ui/README.md) offers authorized AMS apps, skills and enterprise MCP servers. Local experts and [workbenches](docs/integration/workbenches.md) retain their local sources. See the [desktop reference](../apps/desktop/README.md) for packaging.
 
 For apps that need device tools or a connected account, select Start setup in the app details. [App setup](../packages/actvero/capability-ui/README.md) follows the installation and authorization steps published by your administrator.
 
-[Capability integration and acceptance](capabilities.md).
+[Capability integration and acceptance](docs/integration/capabilities.md).
 
-See the [workbench runtime implementation plan](workbench-runtime-plan.md) for existing local capabilities, and the [workbench host extension architecture plan](workbench-architecture-plan.md) for the next stage's plugin bundles, host extensions, and session scopes.
+See the [workbench runtime implementation plan](docs/design/workbench-runtime-plan.md) for existing local capabilities, and the [workbench host extension architecture plan](docs/design/workbench-architecture-plan.md) for the next stage's plugin bundles, host extensions, and session scopes.

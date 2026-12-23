@@ -1,0 +1,3 @@
+# Explicitly selected, machine-local build inputs.
+/product.json
+/assets/local/

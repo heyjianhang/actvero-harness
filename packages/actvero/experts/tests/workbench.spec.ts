@@ -61,7 +61,7 @@ it('caches packaged skills by version, preserves native invocation policy and wi
 
 it('activates the guide manifest and bindings and refuses a missing declared Skill', async () => {
   const f = await fixture()
-  const guide = await readFile(new URL('../../../../actvero/workbench-development.zh.md', import.meta.url), 'utf8')
+  const guide = await readFile(new URL('../../../../actvero/docs/development/workbench-development.zh.md', import.meta.url), 'utf8')
   const section = guide.split('<a id="expert-bundle"></a>')[1]!.split('<a id="display"></a>')[0]!
   const examples = [...section.matchAll(/```json\n([\s\S]*?)\n```/gu)].map(match => match[1]!)
   expect(examples).toHaveLength(2)

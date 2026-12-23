@@ -10,7 +10,7 @@ Status: proposed
 
 工作台作者需要在正常的应用开发中使用宿主的原生对话、本地专家、用户身份和服务授权。业务界面、数据保存、模型来源和工具接法各有需求，统一业务流程或要求先发布云端专家会限制本地工作台。
 
-现有宿主行为见[客户端工作台](../../../../actvero/workbenches.zh.md)，现有专家与平台模型能力分别见[专家参考](../../../../packages/actvero/experts/README.zh.md)和[模型适配参考](../../../../packages/actvero/model-gateway/README.zh.md)。这些已有服务是接口实现的复用基础。
+现有宿主行为见[客户端工作台](../../../../actvero/docs/integration/workbenches.zh.md)，现有专家与平台模型能力分别见[专家参考](../../../../packages/actvero/experts/README.zh.md)和[模型适配参考](../../../../packages/actvero/model-gateway/README.zh.md)。这些已有服务是接口实现的复用基础。
 
 ## 提案
 

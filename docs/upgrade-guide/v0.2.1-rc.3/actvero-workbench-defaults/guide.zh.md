@@ -16,4 +16,4 @@ Actvero 安装包 0.1.19 不再默认显示「DSH 工作台」侧栏入口，也
 1. 使用空目录默认行为无需修改配置。打开「工作台 → 我的工作台」，导入业务包或选择「开发工作台」。
 2. 开发 Profile 如需清单，在该 Profile 的 `cordis.patch.yml` 中，为 `actvero-capability-ui` 条目的 `config` 添加 `exampleWorkbench: true`，保留已有 `dataDirectory` 和其他配置。通过 patch 设置 `config` 时，需一并包含这些已有字段。恢复旧内容时不要改用新数据目录。
 3. Profile 如需旧兼容宿主，将 `actvero-workbenches` 条目的 `disabled` 设为 `false`，保留已有 `root` 配置。这会恢复独立的「DSH 工作台」入口。
-4. 重启 Profile，确认列表只显示预期工作台，并在对应工作台中检查保留的数据。参见[工作台配置](../../../../packages/actvero/capability-ui/README.zh.md)和[客户端工作台](../../../../actvero/workbenches.zh.md)。
+4. 重启 Profile，确认列表只显示预期工作台，并在对应工作台中检查保留的数据。参见[工作台配置](../../../../packages/actvero/capability-ui/README.zh.md)和[客户端工作台](../../../../actvero/docs/integration/workbenches.zh.md)。

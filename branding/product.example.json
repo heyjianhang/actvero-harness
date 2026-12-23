@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "product": {
+    "id": "example-team",
+    "applicationId": "com.example.team.desktop",
+    "displayName": "Example AI",
+    "version": "1.0.0",
+    "defaultLocale": "zh-CN"
+  },
+  "platform": {
+    "defaultUrl": "https://ams.example.com",
+    "ams": {
+      "issuer": "https://ams.example.com",
+      "clientId": "harness-desktop",
+      "portal": "https://ams.example.com/account"
+    }
+  },
+  "assistant": {
+    "identityPrompt": "你是 Example AI，帮助团队整理资料和处理工作任务。"
+  },
+  "updates": {
+    "enabled": false,
+    "feedUrl": null
+  },
+  "plugins": [
+    "native-office-preview",
+    "better-sidebar",
+    "plugin-market"
+  ],
+  "branding": {
+    "icon": "assets/app-icon.svg",
+    "logo": "assets/logo.svg",
+    "wordmark": "assets/wordmark.svg",
+    "sidebarLogo": "assets/wordmark.svg",
+    "trayIcon": "assets/app-icon.svg"
+  }
+}

@@ -40,7 +40,7 @@ Session header version remains unchanged. New readers accept existing schemaVers
 <a id="verification"></a>
 ## Verification
 
-pnpm exec vitest run packages/actvero/capability-ui/tests/workbench-runtime.spec.ts packages/actvero/capability-ui/tests/workbench-projection.spec.ts packages/actvero/capability-ui/tests/workbench-conversation.client.spec.ts packages/actvero/capability-ui/tests/workbench-commands.client.spec.ts packages/actvero/capability-ui/tests/workbench-reference.client.spec.ts packages/actvero/experts/tests/workbench.spec.ts scripts/actvero-workbench-skill.spec.ts: 52 tests passed. pnpm run build: all 9 gates passed. Replay tests cover legacy selection, object selection, fork retention, detach, unsupported schema versions and incomplete records; runtime tests cover target isolation, conditional reuse, deleted targets and cancellation.
+pnpm exec vitest run packages/actvero/capability-ui/tests/workbench-runtime.spec.ts packages/actvero/capability-ui/tests/workbench-projection.spec.ts packages/actvero/capability-ui/tests/workbench-conversation.client.spec.ts packages/actvero/capability-ui/tests/workbench-commands.client.spec.ts packages/actvero/capability-ui/tests/workbench-reference.client.spec.ts packages/actvero/experts/tests/workbench.spec.ts scripts/actvero/workbench/skill.spec.ts: 52 tests passed. pnpm run build: all 9 gates passed. Replay tests cover legacy selection, object selection, fork retention, detach, unsupported schema versions and incomplete records; runtime tests cover target isolation, conditional reuse, deleted targets and cancellation.
 
 <a id="dev-note"></a>
 ## Dev Note

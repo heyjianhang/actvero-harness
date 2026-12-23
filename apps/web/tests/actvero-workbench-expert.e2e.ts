@@ -91,7 +91,7 @@ async function exercise(ctx) {
   await writeFile(${JSON.stringify(report)}, JSON.stringify({ file, requests: requests.length,
    developerSkill: developerSkill?.content.includes('reference/guide.zh.md') && developerSkill.source === 'bundled',
    developerGuide: developerSkill?.resourceBase?.kind === 'directory'
-     && await readFile(join(developerSkill.resourceBase.path, 'reference/guide.zh.md'), 'utf8') === ${JSON.stringify(readFileSync(join(repository, 'actvero/workbench-development.zh.md'), 'utf8'))},
+     && await readFile(join(developerSkill.resourceBase.path, 'reference/guide.zh.md'), 'utf8') === ${JSON.stringify(readFileSync(join(repository, 'actvero/docs/development/workbench-development.zh.md'), 'utf8'))},
    skillInPrompt: modelText.includes('Use the bundled delivery CLI'), cliInPrompt: modelText.includes('Command argv:'),
    directVisible: names.includes('delivery_direct'), mcpVisible: names.some(name => name.startsWith('mcp__wb_')),
    leaked: !!ctx.tools.get('delivery_direct') || !!await ctx.skills.get('delivery'),

@@ -12,7 +12,7 @@
 
 </div>
 
-Actvero Harness（`actvero-harness`）是基于 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 开发的桌面 Agent。它将 Actvero 智能中台提供的模型、专家、Skills 和 MCP 工具接入本地工作区，帮助用户处理文件、执行任务，并检查交付成果。
+Actvero Harness（`actvero-harness`）是基于 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 开发的桌面 Agent。它将 AMS 提供的模型、应用、技能和 MCP 工具接入本地工作区。用户可以搭配本机专家处理文件、执行任务并检查成果。
 
 ![Actvero Harness 工作区中的对话、任务成果与图纸预览](actvero/assets/readme/workspace.png)
 
@@ -27,7 +27,7 @@ Actvero Harness（`actvero-harness`）是基于 [DeepSeek Harness（DSH）](http
 | 能力 | 可以做什么 |
 | --- | --- |
 | 工作区与会话 | 围绕工作目录组织任务，管理对话历史与相关文件。 |
-| 专家 | 选择平台专家或个人专家，将任务指令与所需的 Skills、工具组合起来。 |
+| 专家 | 创建或导入本机专家，组合任务指令、技能和工具。 |
 | Skills 与 MCP 连接器 | 复用工作方法，让会话连接获准的本地工具和业务系统。 |
 | 任务执行 | 由 Agent 在模型请求和工具调用之间推进任务，在对话中展示进度与结果。 |
 | 文件与预览 | 在对话旁查看生成的文档、图纸和其他交付文件。 |
@@ -52,12 +52,12 @@ Actvero Harness（`actvero-harness`）是基于 [DeepSeek Harness（DSH）](http
 
 ## Actvero 解决方案的一部分
 
-Actvero 智能中台负责管理、授权和分发企业 AI 能力，Actvero Harness 负责使用这些能力，在桌面端执行具体任务。
+Actvero 智能中台（AMS）负责管理、授权和分发企业 AI 能力，Actvero Harness 负责使用这些能力，在桌面端执行具体任务。
 
 | | Actvero 智能中台 | Actvero Harness |
 | --- | --- | --- |
 | 运行位置 | 企业服务器 | 用户电脑 |
-| 管理对象 | 组织、成员、模型、专家、Skills、MCP 资源与额度 | 工作区、会话、任务上下文、工具执行与输出文件 |
+| 管理对象 | 组织、成员、模型、应用、技能、MCP 资源与额度 | 工作区、会话、任务上下文、工具执行与输出文件 |
 | 提供结果 | 获得授权的能力及经过平台的使用记录 | 用户可以检查和使用的工作成果 |
 
 使用平台资源需要可访问的 Actvero 服务与相应账号权限。本地模式也支持单独配置能力；只有经过中台的请求，才纳入对应的平台访问控制和计量。
@@ -66,10 +66,10 @@ Actvero 智能中台负责管理、授权和分发企业 AI 能力，Actvero Har
 
 ## 开始使用
 
-组织部署请向 Actvero 管理员获取桌面应用与平台地址。从源码开发或构建自己的发行包，请参阅[桌面开发指南](actvero/README.zh.md)与[构建和打包指南](actvero/building/README.zh.md)。
+组织部署请向 Actvero 管理员获取桌面应用与平台地址。从源码开发或构建自己的发行包，请参阅[桌面开发指南](actvero/README.zh.md)与[构建和打包指南](actvero/docs/building/README.zh.md)。
 
 1. 连接所在组织的 Actvero 中台，登录账号。
-2. 根据提示确认组织，选择可用的模型或专家。
+2. 确认登录账号，选择可用的模型。
 3. 选择工作区，描述任务并提供相关文件。
 4. 查看执行过程，按需补充信息或确认操作，检查最终成果。
 
@@ -86,10 +86,11 @@ Actvero 智能中台负责管理、授权和分发企业 AI 能力，Actvero Har
 | 文档 | 用途 |
 | --- | --- |
 | [桌面开发](actvero/README.zh.md) | 准备开发环境，启动 Actvero 账号流程。 |
-| [构建和打包](actvero/building/README.zh.md) | 配置应用品牌，生成桌面安装包。 |
-| [Windows 安装包](actvero/building/windows.zh.md) | 在 Windows 上准备工具链、打包并验收 EXE。 |
-| [专家包](actvero/expert-package.zh.md) | 将专家及其 Skills、连接器依赖打包。 |
-| [能力集成](actvero/capabilities.zh.md) | 了解桌面端如何接入专家、Skills 与 MCP。 |
+| [定制品牌](branding/README.zh.md) | 使用独立的名称、图标、字标和 AMS 地址。 |
+| [构建和打包](actvero/docs/building/README.zh.md) | 配置应用品牌，生成桌面安装包。 |
+| [Windows 安装包](actvero/docs/building/windows.zh.md) | 在 Windows 上准备工具链、打包并验收 EXE。 |
+| [专家包](actvero/docs/development/expert-package.zh.md) | 将专家及其 Skills、连接器依赖打包。 |
+| [能力集成](actvero/docs/integration/capabilities.zh.md) | 了解桌面端如何接入专家、Skills 与 MCP。 |
 | [开发规范](docs/development.zh.md) | 配置仓库环境，了解构建与测试流程。 |
 | [架构说明](docs/architecture.zh.md) | 了解 DSH 的插件架构与扩展方式。 |
 

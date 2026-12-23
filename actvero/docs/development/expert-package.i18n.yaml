@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for expert-package.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write actvero/docs/development/expert-package.md
+/single-expert-zip-format:
+  en: 9629e6186d2d32f0
+  zh: 0ee07900de6a52b1
+/single-expert-zip-format/package-files:
+  en: 9908d953c097e107
+  zh: 1adbc5cc407922d3
+/single-expert-zip-format/import-and-reuse:
+  en: 49002a22b660eab2
+  zh: a1475358595391e1
+/single-expert-zip-format/portable-mcp-templates:
+  en: 13aeb9d31f840d39
+  zh: 84c4226c627d8f4d
+/single-expert-zip-format/limits-and-ownership:
+  en: 8ef5cf267a9071c0
+  zh: e5e7a6e39495ed50

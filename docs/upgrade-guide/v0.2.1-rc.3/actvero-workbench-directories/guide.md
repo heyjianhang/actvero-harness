@@ -20,6 +20,6 @@ Host integrations calling the capability package’s `apply()` directly must sup
 
 ## Migration
 
-1. Obtain the instance with `runtime.open(id)`, then its `dataDirectory` with `runtime.environment(instance)` in the Host service. Resolve business file paths from that directory instead of the process or session directory. See the [local development guide](../../../../actvero/workbench-development.md#storage).
+1. Obtain the instance with `runtime.open(id)`, then its `dataDirectory` with `runtime.environment(instance)` in the Host service. Resolve business file paths from that directory instead of the process or session directory. See the [local development guide](../../../../actvero/docs/development/workbench-development.md#storage).
 2. Check file arguments in bundled experts, MCP and CLI integrations and pass an explicit business directory; a path does not replace native access authorization.
 3. Retain the workbench identifier, rebuild and install. Open an existing associated conversation, then create a new one and confirm both access the original business content. Existing users need not move files.

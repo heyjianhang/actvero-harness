@@ -3,7 +3,7 @@ name: actvero-workbench-development
 description: 为 Actvero 桌面端开发、打包、更新或验收工作台，包括为组织发布的工作台声明运行配置字段。
 ---
 
-面向在本地源码项目中创建或修改 Actvero 工作台的开发 Agent。先读取项目的开发约定，再查阅与目标桌面端版本匹配的[工作台开发手册](../../workbench-development.zh.md)。独立安装此 Skill 时，可从 [Actvero Harness 仓库](https://github.com/actvero/actvero-harness/blob/main/actvero/workbench-development.zh.md) 查阅手册。
+面向在本地源码项目中创建或修改 Actvero 工作台的开发 Agent。先读取项目的开发约定，再查阅与目标桌面端版本匹配的[工作台开发手册](../../docs/development/workbench-development.zh.md)。独立安装此 Skill 时，可从 [Actvero Harness 仓库](https://github.com/actvero/actvero-harness/blob/main/actvero/docs/development/workbench-development.zh.md) 查阅手册。
 
 - 新项目使用手册中的模板和 `actvero:workbench` 开发命令。已有工作台沿用它的构建入口，保持 `package.json.name` 和注册标识一致。交付新包时提高版本号，用项目的打包入口生成并校验 `.tgz`，再在桌面端导入验收。
 - 开发和自测完成后用 `actvero-workbench update <项目目录> --connection <连接文件> --json` 一次应用到目标 Harness。保持包名，更新已安装工作台时提高版本。用 `status <包名> --connection <连接文件> --json` 回查，再打开界面验证。

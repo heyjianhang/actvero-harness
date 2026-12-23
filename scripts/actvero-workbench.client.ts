@@ -1,6 +1,6 @@
 /** Create and package local Actvero workbenches through the existing client compiler. */
-import { localCapabilityCli } from './actvero-local-capability-cli.ts'
-import { developmentRequest } from './actvero-workbench-connection.ts'
+import { localCapabilityCli } from './actvero/workbench/local-capability-cli.ts'
+import { developmentRequest } from './actvero/workbench/connection.ts'
 import { cp, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -15,9 +15,9 @@ import { clientBundle } from '../packages/client/tsdown.client.ts'
 import { PACKAGE_ASSET_EXPORT, PACKAGE_ASSET_EXPORT_TARGET, PACKAGE_ASSET_FILES_ENTRY } from '../packages/client/modules/src/assets.ts'
 import { readWorkbenchPackage } from '../packages/actvero/capability-ui/src/workbench-archive.ts'
 import { resolveWorkbenchProtocol } from '../packages/actvero/capability-ui/src/workbench-protocol.ts'
-import { cliCommandName, parseWorkbenchInvocation, workbenchGuide, workbenchCommands, workbenchStatusSchema } from './actvero-workbench-command-guide.ts'
-import { printCliFailure, printCliResult, validateCliResult, WorkbenchCliError } from './actvero-workbench-cli-result.ts'
-import { bindWorkbenchProject, initializeWorkbenchProject, typecheckWorkbench } from './actvero-workbench-project.ts'
+import { cliCommandName, parseWorkbenchInvocation, workbenchGuide, workbenchCommands, workbenchStatusSchema } from './actvero/workbench/command-guide.ts'
+import { printCliFailure, printCliResult, validateCliResult, WorkbenchCliError } from './actvero/workbench/cli-result.ts'
+import { bindWorkbenchProject, initializeWorkbenchProject, typecheckWorkbench } from './actvero/workbench/project.ts'
 
 const repository = fileURLToPath(new URL('../', import.meta.url))
 const templates = { blank: 'blank-workbench', plain: 'project-checklist', ai: 'ai-checklist' } as const

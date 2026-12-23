@@ -10,7 +10,7 @@ This note is for developers implementing the Actvero workbench framework and bus
 
 Workbench authors need native Conversation, local experts, user identity and service authorization during ordinary application development. Interfaces, persistence, model sources and tool integrations vary; a prescribed business workflow or mandatory cloud expert publication would constrain local workbenches.
 
-Existing host behavior is documented in [client workbenches](../../../../actvero/workbenches.md); existing expert and platform-model capabilities are documented in the [expert reference](../../../../packages/actvero/experts/README.md) and [model adapter reference](../../../../packages/actvero/model-gateway/README.md). These services supply the implementation foundations.
+Existing host behavior is documented in [client workbenches](../../../../actvero/docs/integration/workbenches.md); existing expert and platform-model capabilities are documented in the [expert reference](../../../../packages/actvero/experts/README.md) and [model adapter reference](../../../../packages/actvero/model-gateway/README.md). These services supply the implementation foundations.
 
 ## Proposal
 

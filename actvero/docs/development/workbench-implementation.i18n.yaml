@@ -1,0 +1,25 @@
+# Bilingual-pair consistency record for workbench-implementation.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write actvero/docs/development/workbench-implementation.md
+/workbench-implementation-tutorial:
+  en: 17fda7ee82541b36
+  zh: 9c858893f76ff1f2
+/workbench-implementation-tutorial/1-choose-the-smallest-implementation:
+  en: e2080100a7c71275
+  zh: 59a9f953eafad3fd
+/workbench-implementation-tutorial/1-choose-the-smallest-implementation/file-responsibilities:
+  en: 05416a7e2e38107c
+  zh: 312b2974ce62653f
+/workbench-implementation-tutorial/2-complete-one-persistent-operation:
+  en: 2da0afa4b602aea2
+  zh: 4f9c0186c3d70405
+/workbench-implementation-tutorial/3-find-real-interfaces-before-extending:
+  en: d6b68fbe8423d4c3
+  zh: b003b125d7c4d5a2
+/workbench-implementation-tutorial/4-debug-the-failing-layer:
+  en: 99a3175ba7aa3bf6
+  zh: 135a3d7b4c8daabd
+/workbench-implementation-tutorial/5-accept-and-hand-off-actual-capabilities:
+  en: a4dcd90c76f11111
+  zh: e2b9a49307f45d5c

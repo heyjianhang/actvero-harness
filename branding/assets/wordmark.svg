@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 48" width="448" height="96">
+  <path fill="#4180e0" d="M4 7h35l-7 8H4zm0 26h35l-7 8H4z"/>
+  <path fill="#18b69c" d="M4 20h26l-7 8H4z"/>
+  <text x="49" y="34" fill="#4180e0" font-family="Arial, sans-serif" font-size="29" font-weight="bold">Example AI</text>
+</svg>

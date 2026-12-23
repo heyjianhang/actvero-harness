@@ -15,4 +15,4 @@ description: ACTVERO 工作台直接打开当前业务对象时可不携带历�
 
 1. 业务组件使用 `workbench.location.objectId` 打开当前对象。仅在 `workbench.location.revision` 有值时显示历史版本，不使用实例版本替代。
 2. Agent 工具需要打开对象时，声明 `hostApi: "^1.7.0"`、注册 `objectNavigation: true`，并提供宿主提供器的 `resolveObject`。以 `mode: "business"` 传入 `objectId`，或通过 `workbench_open` 传入 `object_id`。
-3. 重新构建工作台，验证直接导航、历史引用导航及对象不存在时的失败提示。确认查看其他对象不会改变调用对话的关联。参见[工作台开发](../../../../actvero/workbench-development.zh.md)。
+3. 重新构建工作台，验证直接导航、历史引用导航及对象不存在时的失败提示。确认查看其他对象不会改变调用对话的关联。参见[工作台开发](../../../../actvero/docs/development/workbench-development.zh.md)。

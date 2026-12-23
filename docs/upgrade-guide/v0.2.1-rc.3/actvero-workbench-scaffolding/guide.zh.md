@@ -14,4 +14,4 @@ description: "ACTVERO 工作台默认创建空白项目，打包前必须通过�
 
 需要清单示例时显式使用 `--template plain`，AI 示例使用 `--template ai`。已有包名和业务数据无需迁移。检查或打包工作台前，先在源码仓库执行 `pnpm run build:artifacts`。修复报告的作者类型错误，不把转译成功当作校验通过。
 
-新项目在自身目录运行 `npm run doctor`、`npm run typecheck`、`npm run build` 和 `npm run check`。源码仓库移动或换机器后，执行 `node scripts/workbench.mjs bind <源码根目录>` 刷新本机配置与指导资料。已有项目可继续使用仓库命令。业务设计、安装和实际验收见[开发指南](../../../../actvero/workbench-development.zh.md#create)。
+新项目在自身目录运行 `npm run doctor`、`npm run typecheck`、`npm run build` 和 `npm run check`。源码仓库移动或换机器后，执行 `node scripts/workbench.mjs bind <源码根目录>` 刷新本机配置与指导资料。已有项目可继续使用仓库命令。业务设计、安装和实际验收见[开发指南](../../../../actvero/docs/development/workbench-development.zh.md#create)。

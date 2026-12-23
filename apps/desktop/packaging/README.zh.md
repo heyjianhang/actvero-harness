@@ -78,7 +78,7 @@ production 发布使用产品版本本身，不传 `--build-version`。其上传
 
 Windows ARM64 本地构建使用运行 ARM64 Node 的 ARM64 Windows 主机。载荷使用锁定的 ARM64 Node、Python 和 Python wheels；NSIS 保留 x86 安装器界面插件。Windows x64 与 ARM64 的更新目录、产物目录和构建文件分别维护。实际升级、启动和卸载检查需要匹配架构的 Windows 环境；已注册的 x64 Actions runner 不构建 ARM64。
 
-在 Actvero 中，`pnpm client:build <target>` 委托[产品打包器](../../../actvero/building/README.zh.md)，支持它的 `--config`、`--profile`、`--out` 和 `--check` 选项。默认产品关闭更新，只生成普通未签名安装包和 `release.json`，无需更新地址、存储凭据、发布 dotenv 文件或强制更新服务。快捷命令不生成自动更新上传清单。签名更新包使用独立发布流程及下述校验导出。
+在 Actvero 中，`pnpm client:build <target>` 委托[产品打包器](../../../actvero/docs/building/README.zh.md)，支持它的 `--config`、`--profile`、`--out` 和 `--check` 选项。默认产品关闭更新，只生成普通未签名安装包和 `release.json`，无需更新地址、存储凭据、发布 dotenv 文件或强制更新服务。快捷命令不生成自动更新上传清单。签名更新包使用独立发布流程及下述校验导出。
 
 
 由平台管理更新的构建通过所选打包配置文件中的 `DSH_DESKTOP_UPDATE_BASE_URL` 内置更新根地址。该地址必须使用 HTTPS，不能包含账号密码、查询参数或片段。打包会追加目标目录，并保留选择的 `latest` 或 `nightly` 通道；命令环境显式提供的 `DSH_DESKTOP_UPDATE_CHANNEL` 优先于文件。已安装客户端保留这个地址；迁移现有安装需要安装使用新更新源构建的版本。

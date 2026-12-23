@@ -13,5 +13,5 @@ The default platform address in `actvero/product.json` and the desktop startup f
 ## Migration
 
 1. For development, set `ACTVERO_PLATFORM_URL` to your platform address before running `pnpm run actvero:dev`.
-2. For a packaged deployment, set `platform.defaultUrl` in a private build profile under `.actvero-builder/` and pass it with `--profile` to the [packaging command](../../../../actvero/building/README.md#installer-output). Keep private presets and artwork out of Git.
+2. For a packaged deployment, set `platform.defaultUrl` in a private build profile under `.actvero-builder/` and pass it with `--profile` to the [packaging command](../../../../actvero/docs/building/README.md#installer-output). Keep private presets and artwork out of Git.
 3. On first launch, verify that Account and Quota settings show the intended platform address before signing in. Existing installations can change the saved address in the same settings page.

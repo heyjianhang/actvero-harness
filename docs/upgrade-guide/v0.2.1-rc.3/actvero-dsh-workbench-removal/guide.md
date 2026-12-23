@@ -14,5 +14,5 @@ Actvero Desktop removes the DSH Workbenches sidebar entry, public market and `ct
 ## Migration
 
 1. Before upgrading, disable installed workbench packages that require `ctx.desktopWorkbenches` from Plugins. If you explicitly configured the `actvero-workbenches` row in the Desktop Profile's `cordis.patch.yml`, remove those entries.
-2. To continue using a legacy workbench, port it to `ctx.actveroWorkbenches.register(descriptor, Component)` and build an Actvero package using the [development guide](../../../../actvero/workbench-development.md).
+2. To continue using a legacy workbench, port it to `ctx.actveroWorkbenches.register(descriptor, Component)` and build an Actvero package using the [development guide](../../../../actvero/docs/development/workbench-development.md).
 3. In the upgraded app, open Workbenches → My workbenches and import the rebuilt package. Verify that the card opens its business view.

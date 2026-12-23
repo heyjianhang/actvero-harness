@@ -7,7 +7,7 @@ import { createUserMessage, LlmAdapter, ToolCallId, type StreamChunk } from '@de
 import type {} from '@actvero/dsh-capability-ui'
 import type {} from '@deepseek-ai/dsh-agent-default-model'
 import { expect, it, vi } from 'vitest'
-import { localCapabilityCli } from '../../../scripts/actvero-local-capability-cli.ts'
+import { localCapabilityCli } from '../../../scripts/actvero/workbench/local-capability-cli.ts'
 import { fixtureUserPrompts, launchWebScaffold, recordFixture, webSnapshotMode } from './scaffold.ts'
 
 const directory = fileURLToPath(new URL('../../../snapshots/web/actvero-local-capabilities', import.meta.url))

@@ -68,6 +68,7 @@
     "packages/client/tsdown.client.ts",
     "scripts/actvero-workbench.client.ts",
     "scripts/*.client.spec.ts",
+    "scripts/actvero/workbench/*.client.spec.ts",
     "scripts/client-bundle-css.spec.ts",
     "packages/typert/generator/tests/fixtures/**",
     // External consumer fixtures compile against built package declarations, never the repository paths.
