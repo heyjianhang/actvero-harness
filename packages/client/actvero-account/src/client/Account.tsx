@@ -233,7 +233,7 @@ export function AccountMenu({ useAccount, bridge, wide, openSettings, settingsSh
         {portrait}
         <div className={css.identityCopy}>
           <span className={css.name}>{account.user?.name ?? t('signedOut')}</span>
-          {account.user && account.organization && <span className={css.organization}>{account.organization.name}</span>}
+          {!account.ams && account.user && account.organization && <span className={css.organization}>{account.organization.name}</span>}
         </div>
       </div>}
       {account.phase === 'offline' && !account.error && <p className={css.detail}>{t('offline')}</p>}

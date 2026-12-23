@@ -1,4 +1,4 @@
-/** Bundled application releases served by Main until the platform catalog is available. */
+/** Bundled application releases for desktop profiles without AMS distribution. */
 import type { LocalSkills } from './local.ts'
 import { ApplicationCli } from './application-cli.ts'
 import { digest, fail } from './package.ts'

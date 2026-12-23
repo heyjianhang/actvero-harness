@@ -32,6 +32,7 @@
 .info { flex: 1; min-height: 66px; border-radius: 9px; }
 .info:focus-visible, .examples button:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; }
 .mark {
+  --ink: #6954c7;
   display: inline-grid; width: 40px; height: 40px; place-items: center; flex: none; overflow: hidden;
   border-radius: 11px; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-interactive-bg-active);
 }
@@ -49,6 +50,19 @@
 .mark[data-app="sales"] { --ink: #be4380; }
 .mark[data-app="table"] { --ink: #038285; }
 .mark[data-app="video"] { --ink: #e35246; }
+.mark[data-color="blue"] { --ink: #3276d6; }
+.mark[data-color="sky"] { --ink: #338ac6; }
+.mark[data-color="violet"] { --ink: #7452da; }
+.mark[data-color="teal"] { --ink: #108687; }
+.mark[data-color="green"] { --ink: #228456; }
+.mark[data-color="orange"] { --ink: #df7231; }
+.mark[data-color="rose"] { --ink: #c14a78; }
+.mark[data-color="gray"] { --ink: #697380; }
+@media (prefers-reduced-motion: no-preference) {
+  .mark { transition: transform 160ms ease; }
+  .info:is(:hover, :focus-visible) .mark, .detail > .mark:hover,
+  .examples button:is(:hover, :focus-visible) .mark { transform: translateY(-2px); }
+}
 .mark:not([data-app="service"]) {
   background: linear-gradient(145deg, color-mix(in srgb, var(--ink) 74%, white), var(--ink) 76%);
   box-shadow: inset 0 0 0 1px #ffffff18; color: white;
@@ -167,3 +181,11 @@ details[open] > .line > svg:last-child { transform: rotate(90deg); }
 }
 .none { color: var(--dsw-alias-label-secondary); font-size: 13px; }
 .capability .none { padding: 0 18px 14px; }
+
+.release, .setupHint {
+  margin: 0 0 20px; padding: 14px 18px; border-radius: 12px; font-size: 14px;
+  line-height: 1.55; background: var(--dsw-alias-interactive-bg-hover); overflow-wrap: anywhere;
+}
+.release strong { font-weight: 500; }
+.release p { margin: 6px 0 0; white-space: pre-wrap; color: var(--dsw-alias-label-secondary); }
+.actions { flex-wrap: wrap; }

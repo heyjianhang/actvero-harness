@@ -1,4 +1,5 @@
 /** Searchable app catalog and editable conversation starters for one installation. */
+import { TextSearchIndex } from '@deepseek-ai/dsh-util-text-search'
 import { useState } from 'react'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button, ConfirmDialog, Input, Modal, RailIcon } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -22,13 +23,17 @@ type Props = Locale & Pick<AppDirectory, 'change' | 'reload' | 'inspect' | 'link
   allServices(): void
 }
 
-const categories = ['office', 'documents', 'data', 'media', 'services'] as const
+function categoryName(app: Application, t: Locale['t']) {
+  return app.kind === 'package' && app.categoryName ? app.categoryName : t(app.category)
+}
 
 function summary(app: Application, t: Locale['t']) {
   return app.description || t(app.id.startsWith('local-') ? 'appLocalService' : 'appPlatform')
 }
 
 function appStatus(app: Application) {
+  if (app.kind === 'package' && app.installation?.update) return 'appUpdateAvailable'
+  if (app.kind === 'package' && app.requiresSetup) return 'appSetupNeeded'
   if (!cliAvailable(app)) return 'cliPending'
   if (app.kind === 'package' && app.installation && !app.installation.enabled) return 'appDisabled'
   return installed(app) ? 'installedApp' : 'notInstalled'
@@ -45,9 +50,10 @@ export function Applications({
   const [remove, setRemove] = useState<Application>()
   const [enable, setEnable] = useState<{ app: Application; prompt?: string }>()
   const current = directory.apps.find(item => applicationKey(item) === selected)
-  const keyword = query.trim().toLocaleLowerCase()
-  const matches = directory.apps.filter(app => [app.name, summary(app, t), t(app.category)]
-    .some(text => text.toLocaleLowerCase().includes(keyword)))
+  const matches = new TextSearchIndex(directory.apps, app => ({
+    fuzzy: [app.name, categoryName(app, t)], substring: [app.id, summary(app, t), ...app.examples],
+  })).search(query)
+  const groups = Map.groupBy(matches, app => app.kind === 'service' ? undefined : categoryName(app, t))
   const perform = async (app: Application, task: () => Promise<void>) => {
     if (busy) return
     setBusy(applicationKey(app))
@@ -63,6 +69,9 @@ export function Applications({
     if (!cliAvailable(app)) return <Button className={styles.connect} onClick={() => detail(app)}>
       <RailIcon name="cli" size={16} />{t('cliConfigure')}
     </Button>
+    if (app.kind === 'package' && app.requiresSetup && !app.installation) {
+      return compact ? <Button className={styles.connect} onClick={() => detail(app)}>{t('appSetupNeeded')}</Button> : null
+    }
     const connected = installed(app)
     const disabled = app.kind === 'package' && app.installation && !app.installation.enabled
     const pending = busy === applicationKey(app)
@@ -76,14 +85,13 @@ export function Applications({
         else void perform(app, () => change(app, disabled ? 'toggle' : 'install'))
       }}>
       {!pending && !connected && <RailIcon name="add" size={16} />}
-      {!pending && compact && connected && !disabled && <RailIcon name="check" size={15} />}
+      {!pending && compact && connected && !disabled && !(app.kind === 'package' && app.installation?.update) && <RailIcon name="check" size={15} />}
       {pending ? t('appBusy') : label}
     </Button>
   }
   const list = <>
     <header className={styles.heading}>
       <h1>{t('applications')}</h1>
-      <p>{t('appsSubtitle')}</p>
     </header>
     <div className={styles.bar}>
       <Input className={`ki-trigger ${styles.search}`} type="search" icon={<RailIcon name="search" size={16} />}
@@ -93,13 +101,11 @@ export function Applications({
         <RailIcon name="add" size={17} />{t('customApp')}
       </Button>
     </div>
-    {categories.map((category) => {
-      const rows = matches.filter(app => app.category === category)
-      if (!rows.length) return null
+    {Array.from(groups, ([category, rows]) => {
       return <section className={styles.group} key={category}>
         <div className={styles.title}>
-          <h2>{t(category)}<span>{rows.length}</span></h2>
-          {category === 'services' && <Button onClick={allServices}>{t('viewAll')}<RailIcon name="next" size={15} /></Button>}
+          <h2>{category ?? t('services')}<span>{rows.length}</span></h2>
+          {category === undefined && <Button onClick={allServices}>{t('viewAll')}<RailIcon name="next" size={15} /></Button>}
         </div>
         <div className={styles.grid}>
           {rows.map(app => <article key={applicationKey(app)} className={styles.row} aria-label={app.name}>
@@ -128,9 +134,18 @@ export function Applications({
         </div>
         {cliAvailable(app) && <div className={styles.actions}>
           {app.kind === 'service' && app.added && <Button variant="outline" onClick={() => manage(app)}>{t(app.id.startsWith('local-') ? 'appEdit' : 'appSettings')}</Button>}
+          {app.kind === 'package' && app.installation?.update && !app.requiresSetup &&
+            <Button variant="outline" disabled={!!busy} onClick={() => void perform(app, () => change(app, 'install'))}>
+              {t('appUpdate')} {app.version}
+            </Button>}
           {action(app)}
         </div>}
       </div>
+      {app.kind === 'package' && app.requiresSetup && <p className={styles.setupHint}>{t('appSetupHint')}</p>}
+      {app.kind === 'package' && app.installation?.update && <div className={styles.release}>
+        <strong>{t('appInstalledVersion')} {app.installation.version || '—'} → {app.version}</strong>
+        {app.notes && <p>{app.notes}</p>}
+      </div>}
       {app.kind === 'package' && app.conflict && <p role="alert">{t('appConflict')}</p>}
       {app.kind === 'package' && app.cli && <CommandSetup cli={app.cli} t={t} busy={!!busy}
         run={action => perform(app, () => change(app, action))} />}
@@ -146,13 +161,16 @@ export function Applications({
         <AppCapabilities app={app} inspect={inspect} t={t} busy={!!busy}
           services={directory.apps.filter(item => item.kind === 'service' && item.added)}
           link={(id) => { void perform(app, () => link(app, id)) }} />
-        <h2>{t('appAccess')}</h2>
-        <p>{t(app.kind === 'package' ? 'appLocal' : 'appService')}</p>
+        {app.kind === 'package' && app.guide && <><h2>{t('appAccess')}</h2><p>{app.guide}</p></>}
         <h2>{t('appDetails')}</h2>
+        {app.kind === 'package' && app.details && <p>{app.details}</p>}
         <dl>
-          <dt>{t('appCategory')}</dt><dd>{t(app.category)}</dd>
+          <dt>{t('appCategory')}</dt><dd>{categoryName(app, t)}</dd>
           {app.kind === 'package'
-            ? <><dt>{t('appProvider')}</dt><dd>{t('appAuthor')}</dd><dt>{t('appVersion')}</dt><dd>{app.version}</dd></>
+            ? <>
+              {app.version && <><dt>{t('appVersion')}</dt><dd>{app.version}</dd></>}
+              {app.notes && !app.installation?.update && <><dt>{t('appReleaseNotes')}</dt><dd>{app.notes}</dd></>}
+            </>
             : <><dt>{t('appSource')}</dt><dd>{t(app.id.startsWith('local-') ? 'appLocalService' : 'appPlatform')}</dd></>}
         </dl>
         {app.kind === 'package' && app.installation && <div className={styles.manage}>

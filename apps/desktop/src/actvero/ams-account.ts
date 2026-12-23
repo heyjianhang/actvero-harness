@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import type { AccountSnapshot, AmsServer } from '@actvero/dsh-client-account/protocol'
 import { AmsClient, savedSession, type AmsSession } from './ams-client.ts'
+import type { DistributionAction, MarketScope, Selection } from './ams-distribution.ts'
 import { AccountError } from './policy.ts'
 
 interface Options {
@@ -457,6 +458,45 @@ export class AmsAccount {
         .digest('hex')
     )
   }
+  /** Main-only catalog. A restored session must refresh its grants before it can expose packages. */
+  market(): MarketScope | undefined {
+    if (this.state.phase !== 'ready' || !this.session?.catalog.market) return
+    const { service, member, catalog } = this.session
+    const owner = createHash('sha256').update(JSON.stringify([service, member.user_id])).digest('hex')
+    return { owner, epoch: this.epoch, revision: catalog.revision, items: this.session.catalog.market }
+  }
+
+  async distribution(scope: MarketScope, action: DistributionAction, input: Selection) {
+    const signal = this.lifetime.signal
+    const read = async (renew = false) => {
+      const current = this.market()
+      if (scope.owner !== current?.owner || scope.epoch !== current.epoch || scope.items !== current.items)
+        throw new AccountError('account_changed')
+      const access = await this.access(signal, renew)
+      signal.throwIfAborted()
+      if (this.market()?.items !== scope.items) throw new AccountError('account_changed')
+      return this.api.distribution(access, signal, scope.revision, action, input)
+    }
+    try {
+      const value = await read().catch((error) => {
+        if (!(error instanceof AccountError) || error.status !== 401) throw error
+        return read(true)
+      })
+      signal.throwIfAborted()
+      return value
+    } catch (error) {
+      if (signal.aborted) throw new AccountError('account_changed')
+      const problem = failure(error)
+      if (problem.status === 401 || problem.code === 'harness_access' || problem.code === 'invalid_grant')
+        await this.fail(problem, signal)
+      else if (problem.status === 409 || problem.status === 403) {
+        await this.refresh()
+        throw new AccountError(problem.status === 409 ? 'skill_version_changed' : 'skill_unavailable')
+      }
+      throw problem
+    }
+  }
+
   catalog() {
     const models = this.state.phase === 'ready' ? (this.session?.catalog.resources ?? []) : []
     return {

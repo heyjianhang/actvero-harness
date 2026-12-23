@@ -55,6 +55,9 @@
       "path": "../../client/ui-sidebar-right/tsconfig.json"
     },
     {
+      "path": "../../util/text-search/tsconfig.json"
+    },
+    {
       "path": "../../util/workspace-path/tsconfig.json"
     }
   ]

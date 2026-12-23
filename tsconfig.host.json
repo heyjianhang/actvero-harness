@@ -11,6 +11,7 @@
     "apps/web/tests/actvero-expert-creation.e2e.ts",
     "apps/web/tests/actvero-workbench-manager.e2e.ts",
     "apps/web/tests/actvero-local-capabilities.snapshot.ts",
+    "apps/web/tests/actvero-market.snapshot.ts",
     "apps/web/tests/actvero-workbench-header.e2e.ts",
     "apps/web/tests/actvero-workbench-lifecycle.snapshot.ts",
     "apps/web/tests/actvero-workbench-object.snapshot.ts",

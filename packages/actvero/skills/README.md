@@ -24,11 +24,15 @@ Browse platform skills and import device-local skill packages. Install exact ver
 
 Manages platform catalog access, exact-version installation, update checks, enablement and local ZIP/folder/Markdown import. Download digest and package paths are verified before adoption. Active installations and immutable version records are scoped to platform, account and organization; existing expert locks load their recorded version.
 
-Main serves the bundled app catalog while the remote directory is under development. The detail view previews the same SKILL.md that the installer receives. Connecting an app imports its packaged skill through the local installer. Only the matching package is recognized as installed. An unrelated same-name skill blocks installation. These apps require an explicit user invocation and work across accounts on this device.
+AMS apps and standalone skills install separately. An app keeps its own skill copies until the user accepts a new release published by the administrator. A standalone skill signals an update when its source stamp changes, even if its displayed version stays the same. Main checks the manifest and every package digest before switching the installation index. A failed download leaves the old version active and an update preserves the enable switch.
 
-Video tools requires FFmpeg. Only an explicit check runs the fixed command `ffmpeg -version`. Main checks the executable on the system search path and in standard Homebrew directories on macOS. Connecting requires the same executable that passed the version check. Removing the app leaves FFmpeg installed.
+In Market → Skills, choose New skill and enter a lowercase identifier, description and instructions. Creation validates and enables a local `SKILL.md` without uploading it. You can also import a file or folder. Local skills stay on this device across account switches.
 
-Each installation stores a linked service ID per account and organization. Linking neither enables a service nor stores its credentials. Uninstalling the app removes its links.
+Profiles using the bundled catalog install device-local skills shared by all accounts. Other skills with the same name block installation. Apps require explicit selection.
+
+The bundled Video tools app requires FFmpeg. Only an explicit check runs the fixed command `ffmpeg -version`. Main checks the executable on the system search path and in standard Homebrew directories on macOS. Connecting requires the same executable that passed the version check. Removing the app leaves FFmpeg installed.
+
+Each bundled app installation stores a linked service ID per account and organization. Linking neither enables a service nor stores its credentials. Uninstalling the app removes its links.
 
 New platform installations use an opaque `p/<32-hex-id>` directory under the existing account-scoped root. Exact version IDs and file hashes remain in the installation records. Legacy `packages/<skill-id>/<installation-id>` directories remain readable and are not moved, preserving recorded paths. Bound-only discovery avoids reading unrelated local packages. See the [upgrade guidance](../../../docs/upgrade-guide/v0.2.1-rc.2/actvero-skill-paths/guide.md) before downgrading.
 

@@ -7,6 +7,7 @@ import { zh, en } from './locales.ts'
 import { CatalogSkeleton, DetailLoading } from '@actvero/dsh-capability-ui/client/loading'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
+import { SkillMarket } from './SkillMarket.tsx'
 import { ImportSkill } from './import.tsx'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
@@ -153,6 +154,15 @@ function Panel({
               setRevision(v => v + 1)
             }
             setLocal(state)
+            if (market) {
+              setLoading(false)
+              setError('')
+              setSelected((item) => {
+                if (!item || !state.market || item.source === 'local') return item
+                const latest = state.market.find(row => row.id === item.id)
+                return latest?.current_version.id === item.current_version.id ? item : undefined
+              })
+            }
             if (!state.available) {
               setCatalog(undefined)
               setCategories([])
@@ -160,7 +170,10 @@ function Panel({
           }
         })
         .catch((e) => {
-          if (!disposed && stamp === seq) setError(errorText(e, t))
+          if (!disposed && stamp === seq) {
+            setError(errorText(e, t))
+            if (market) setLoading(false)
+          }
         })
     }
     load()
@@ -173,6 +186,7 @@ function Panel({
     }
   }, [])
   useEffect(() => {
+    if (market) return
     const timer = setTimeout(() => {
       setQuery(q.trim())
       setPage(1)
@@ -180,6 +194,7 @@ function Panel({
     return () =>{  clearTimeout(timer) }
   }, [q])
   useEffect(() => {
+    if (market) return
     if (mode === 'installed') {
       setLoading(false)
       setError('')
@@ -209,10 +224,10 @@ function Panel({
     }
   }, [query, category, page, revision, mode])
   useEffect(() => {
-    void request('check').catch(() => {})
+    if (!market) void request('check').catch(() => {})
   }, [mode, revision])
   useEffect(() => {
-    if (mode !== 'installed') {
+    if (market || mode !== 'installed') {
       setDirectoryLoading(false)
       return
     }
@@ -281,7 +296,7 @@ function Panel({
       if (epoch === detailEpoch.current) setSelected(detail)
     } catch (e) {
       if (epoch === detailEpoch.current) {
-        if (local.items.some(r => r.skill.id === item.id))
+        if (market || local.items.some(r => r.skill.id === item.id))
           setSelected({ ...item, entrypoint: '', skill_md: '', files: [] })
         setDetailError(errorText(e, t))
       }
@@ -357,6 +372,39 @@ function Panel({
       setRemoveTarget(item)
     }
   }
+  const dialogs = <>
+    {importOpen && <ImportSkill t={t} onClose={() => setImportOpen(false)}
+      onDone={() => {
+        setImportOpen(false)
+        notify(t('importSuccess'), 'success')
+        if (!market) setMode('installed')
+        clear()
+      }} />}
+    <ConfirmDialog closeLabel={t('close')} open={!!removeTarget} title={t('confirmRemove')} description={t('removeHelp')}
+      resourceName={removeTarget?.display_name ?? ''} cancelLabel={t('cancel')}
+      confirmLabel={t(working ? 'busy' : 'remove')} pending={working}
+      onCancel={() => setRemoveTarget(undefined)} onConfirm={() => void remove()} />
+  </>
+  if (market) return <>
+    <SkillMarket t={t} local={local} query={q} search={setQ} loading={loading} working={working} error={error}
+      inspect={choose} selected={selected} reading={detailLoading} detailError={detailError} close={close}
+      install={install} toggle={toggle} remove={setRemoveTarget} use={use} importSkill={() => setImportOpen(true)}
+      refresh={() => {
+        void request<LocalState>('marketRefresh').then((state) => { setLocal(state); setError('') },
+          error => setError(errorText(error, t)))
+      }}
+      create={async (input) => {
+        try {
+          await request('localCreate', input)
+          clear()
+          notify(t('createSuccess'), 'success')
+          return undefined
+        } catch (error) {
+          return error instanceof Error && error.message === 'invalid_skill' ? t('createError') : errorText(error, t)
+        }
+      }} />
+    {dialogs}
+  </>
   return (
     <section className={styles.page}>
       <header ref={toolbar} className={`${catalogStyles.toolbar} ${styles.header}`}>
@@ -374,12 +422,12 @@ function Panel({
             {t('refresh')}
           </Button>
         )}
-        {!market && <Button variant="primary" onClick={() => { setImportOpen(true) }}>
+        <Button variant="primary" onClick={() => { setImportOpen(true) }}>
           {t('addLocal')}
-        </Button>}
+        </Button>
       </header>
       <div className={styles.content}>
-        {!market && <SourceTabs
+        <SourceTabs
           value={mode === 'catalog' ? 'platform' : 'local'}
           platformLabel={t('platformTab')}
           localLabel={t('localTab')}
@@ -388,7 +436,7 @@ function Panel({
             setMode(source === 'platform' ? 'catalog' : 'installed')
             clear()
           }}
-        />}
+        />
         {mode === 'installed' && <p className={styles.hint}>{t('directoryHelp')}</p>}
         {directoryError && mode === 'installed' && (
           <div className={styles.notice} role="alert">
@@ -579,18 +627,7 @@ function Panel({
           </div>
         )}
       </div>
-      {importOpen && (
-        <ImportSkill
-          t={t}
-          onClose={() =>{  setImportOpen(false) }}
-          onDone={() => {
-            setImportOpen(false)
-            notify(t('importSuccess'), 'success')
-            setMode('installed')
-            clear()
-          }}
-        />
-      )}
+      {dialogs}
       <Modal
         open={!!selected || !!selectedDirectory || detailLoading || !!detailError}
         onClose={close}
@@ -723,10 +760,6 @@ function Panel({
           )}
         </div>
       </Modal>
-      <ConfirmDialog closeLabel={t('close')} open={!!removeTarget} title={t('confirmRemove')} description={t('removeHelp')}
-        resourceName={removeTarget?.display_name ?? ''} cancelLabel={t('cancel')}
-        confirmLabel={t(working ? 'busy' : 'remove')} pending={working}
-        onCancel={() =>{  setRemoveTarget(undefined) }} onConfirm={() => void remove()} />
     </section>
   )
 }

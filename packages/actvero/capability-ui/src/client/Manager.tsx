@@ -72,7 +72,7 @@ function Catalog({ renderSlot, t, selected, open, notify, connectionDialog }: Fa
   const content = renderSlot('actvero.capability.content', { setBackNavigation, notify, market: !open, connectionDialog }, {
     entryKey: selected, fallback: <div className={styles.empty}>{t('upcoming')}</div>,
   })
-  if (selected === 'workbenches' || connectionDialog) return content
+  if (selected === 'workbenches' || connectionDialog || (!open && selected === 'skills')) return content
   return <section className={styles.page}>
     <div className={styles.navigation}>{back?<Button autoFocus id="capability-back" className={styles.back} variant="ghost" onClick={back.onBack}><IconChevronLeftOutlineMedium/>{back.label}</Button>:!open ? <h1 className={styles.heading} id="market-heading">{t(selected)}</h1> : <div className={styles.tabs} role="tablist" aria-label={t('hub')}>
       {tabIds.map((tab,i)=>{const Icon=tab==='experts'?IconAgentPresetOutlineMedium:tab==='skills'?IconSkillOutlineMedium:IconLinkOutlineMedium

@@ -27,6 +27,7 @@ The kernel packages boot and serve the page; the UI feature packages present it.
 | Package | Role | ctx key |
 |---|---|---|
 | [`web/`](web/README.md) | Boots the browser shell | — |
+| [`actvero-account/`](actvero-account/README.md) | Desktop sign-in, account switching and usage | — |
 | [`modules/`](modules/README.md) | Loads browser-side client modules | `ctx.clientModules` / `ctx.modules` |
 | [`config/`](config/README.md) | Types for reading live Host-synced plugin configuration in the browser | `ctx.config` |
 | [`connection/`](connection/README.md) | Maintains browser-host RPC communication and event delivery | `ctx.connection` |

@@ -1,0 +1,8 @@
+version: 1
+scenario: actvero-market
+profile: web
+composition: web-actvero-market
+recording: authored
+header:
+  class: web-actvero-market
+  pin: true

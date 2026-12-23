@@ -27,6 +27,7 @@ kind: "package-group"
 | 包 | 职责 | ctx 键 |
 |---|---|---|
 | [`web/`](web/README.zh.md) | 启动浏览器外壳 | — |
+| [`actvero-account/`](actvero-account/README.zh.md) | 桌面端登录、账号切换与用量查询 | — |
 | [`modules/`](modules/README.zh.md) | 加载浏览器侧客户端模块 | `ctx.clientModules` / `ctx.modules` |
 | [`config/`](config/README.zh.md) | 浏览器插件读取实时同步的宿主配置所用类型 | `ctx.config` |
 | [`connection/`](connection/README.zh.md) | 维护浏览器与宿主之间的 RPC 通信与事件投递 | `ctx.connection` |

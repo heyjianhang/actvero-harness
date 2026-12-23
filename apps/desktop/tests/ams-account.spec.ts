@@ -3,10 +3,12 @@ import { createHash } from 'node:crypto'
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { it, expect, vi, onTestFinished } from 'vitest'
 import type { AmsServer } from '@actvero/dsh-client-account/protocol'
+import type { LocalState } from '@actvero/dsh-skills/contracts'
 import { AmsClient, type AmsSession } from '../src/actvero/ams-client.ts'
 import { AmsAccount } from '../src/actvero/ams-account.ts'
+import { distributionFixture } from './ams-market-fixture.ts'
 
-async function fixture() {
+async function fixture(release?: Awaited<ReturnType<typeof distributionFixture>>['first']) {
   const pair = await generateKeyPair('RS256')
   const key = await exportJWK(pair.publicKey)
   let origin = '',
@@ -27,6 +29,7 @@ async function fixture() {
     renewals: 0,
     loggedOut: 0,
     requests: [] as Record<string, unknown>[],
+    distribution: [] as Record<string, unknown>[],
     badState: 0,
     badIssuer: 0,
     invalidGrant: false,
@@ -133,12 +136,28 @@ async function fixture() {
           ? { name: '研发团队', max_budget: 25, budget_duration: '30d', rpm_limit: 20, tpm_limit: 40000 }
           : null,
         resources: [
-          { kind: 'skill', source: 'private-skill' },
+          release?.skill ?? { kind: 'skill', source: 'private-skill', name: '演示', description: '', dependencies: [], secret: 'private-field' },
           { kind: 'model', name: 'DeepSeek', source: 'gateway/route', description: '企业模型', default: true,
             capabilities: { max_input_tokens: 1000000, max_output_tokens: 393216, vision: null,
               structured_output: true, reasoning_effort_levels: ['low', 'high', 'max'], internal: 'private' } },
         ],
       })
+    if (url.pathname.startsWith('/api/v1/harness/distribution/') &&
+        req.method === 'POST' && req.headers['x-ams-request'] === '1') {
+      config.distribution.push(JSON.parse(input))
+      if (url.pathname.endsWith('/manifest')) return json(release
+        ? { revision: 8, entry: release.skill, components: [{ ...release.part, digest: undefined }] }
+        : { revision: 8 })
+      if (release && url.pathname.endsWith('/skill/preview'))
+        return json({ content: release.content, digest: release.checksum })
+      if (release && url.pathname.endsWith('/skill')) {
+        if (!config.renewals) return json({}, 401)
+        res.writeHead(200, { 'content-type': 'application/zip' })
+        res.end(release.bytes)
+        return
+      }
+      return json({}, 404)
+    }
     if (url.pathname === '/api/v1/harness/usage')
       return config.spent === 0
         ? json({ code: 'harness_usage' }, 404)
@@ -405,4 +424,37 @@ it('rejects unsafe connection values, extra fields and reconfiguration during si
   await pending
   expect(await account.configure(api.server)).toBe('already_signed_in')
   expect(settings()).toBeNull()
+})
+
+it('keeps distribution in Main and refuses a request captured before sign-out', async () => {
+  const { account, login, config } = await fixture()
+  await login()
+  const scope = account.market()!
+  expect(scope.items).toEqual([{ kind: 'skill', source: 'private-skill', name: '演示', description: '', dependencies: [] }])
+  const data = { resource: 'skill:private-skill' }
+  await expect(account.distribution(scope, 'manifest', data)).resolves.toEqual({ revision: 8 })
+  await account.logout(async () => true)
+  expect(account.market()).toBeUndefined()
+  await expect(account.distribution(scope, 'manifest', data)).rejects.toThrow()
+  expect(config.distribution).toEqual([{ ...data, revision: 8 }])
+})
+
+it('renews the member credential mid-download without losing the selected version or exposing credentials', async () => {
+  const { first, create, name } = await distributionFixture()
+  const { account, login, config } = await fixture(first)
+  await login()
+  const market = create(account)
+  const state = await market.dispatch('state') as LocalState
+  const item = state.market![0]!
+  expect(JSON.stringify(state)).not.toMatch(/access-proof|refresh-proof/)
+  await market.dispatch('install', { id: item.id, version_id: item.current_version.id })
+  expect(config.renewals).toBe(1)
+  const selection = { resource: 'skill:' + name, revision: 8 }
+  const preview = { ...selection, skill: name, stamp: first.part.edition.stamp }
+  const download = { ...preview, digest: first.checksum }
+  expect(config.distribution).toEqual([selection, preview, download, download])
+  const [row] = await market.hostList()
+  expect((await market.hostGet(row!.id, row!.versionId))?.content).toBe('first')
+  await account.logout(async () => true)
+  expect(await market.hostList()).toEqual([])
 })

@@ -27,7 +27,7 @@ function Service({ server, t, service }: Locale & { server: Server; service: App
     <div className={styles.line}>
       <ServiceAvatar name={server.name} icon={service?.kind === 'service' ? service.icon : undefined} small />
       <strong>{server.name}</strong>
-      <span>{protocol[server.transport]}</span>
+      {server.transport && <span>{protocol[server.transport]}</span>}
       <span className={styles.connection} data-ready={server.status === 'connected'}>{status(server.status, t)}</span>
     </div>
   </div>
@@ -60,12 +60,15 @@ export function AppCapabilities({ app, inspect, t, services, link, busy }: Local
       {detail.skills.length === 0 && <div className={styles.none}>{t('noSkills')}</div>}
       {detail.skills.map(skill => <details className={styles.capability} key={skill.name}>
         <summary className={styles.line}>
-          <RailIcon name="skills" size={18} /><strong>{skill.name}</strong><span>{skill.entrypoint}</span>
+          <RailIcon name="skills" size={18} /><strong>{skill.name}{skill.version && <span>{skill.version}</span>}</strong><span>{skill.entrypoint}</span>
           <RailIcon name="next" size={16} />
         </summary>
         <pre className={styles.instructions}>{skill.content}</pre>
       </details>)}
     </section>
+    {detail.commands?.map(command => <div className={styles.capability} key={command.name}>
+      <div className={styles.line}><RailIcon name="cli" size={18} /><strong>{command.name}</strong><span>{command.version}</span></div>
+    </div>)}
     <section aria-label={t('serverSection')}>
       <div className={styles.serverTitle}>
         <h2>{t('serverSection')}<span>{detail.servers.length}</span></h2>
@@ -75,7 +78,7 @@ export function AppCapabilities({ app, inspect, t, services, link, busy }: Local
       {detail.serviceUnavailable ? <p role="alert">{t('appLinkUnavailable')}</p>
         : detail.servers.length === 0 && <div className={styles.none}>{t('noServers')}</div>}
       {detail.servers.map((server, index) => <Service key={index} server={server} service={service} t={t} />)}
-      {app.kind === 'package' && app.installation && !app.installation.serviceId && services.length > 0 &&
+      {app.kind === 'package' && !app.releaseKey && app.installation && !app.installation.serviceId && services.length > 0 &&
         <details className={styles.capability}>
           <summary className={styles.line}>
             <IconLinkOutlineMedium size={18} /><strong>{t('appLink')}</strong><RailIcon name="next" size={16} />

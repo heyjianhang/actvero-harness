@@ -20,6 +20,13 @@ const marks: Record<string, typeof ApplicationsGlyph> = {
   research: glyph('globe'), sales: glyph('chart'), table: glyph('table'), video: glyph('video'),
 }
 
+const symbols = new Map([
+  ['MicLine', 'minutes'], ['Mic2Line', 'minutes'], ['FileListLine', 'weekly'], ['TaskLine', 'weekly'],
+  ['FileTextLine', 'review'], ['FileEditLine', 'review'], ['GlobalLine', 'research'], ['SearchLine', 'research'],
+  ['BarChart2Line', 'sales'], ['LineChartLine', 'sales'], ['TableLine', 'table'], ['FileExcelLine', 'table'],
+  ['VideoLine', 'video'], ['MovieLine', 'video'],
+])
+
 const swatches = ['#356bc1', '#206d78', '#8d4bb4', '#ae5353', '#43754e', '#6954c7']
 
 /** Display only embedded artwork. Missing or unreadable images use a stable name badge.
@@ -37,9 +44,10 @@ export function ServiceAvatar({ name, icon, small }: { name: string; icon?: stri
   </span>
 }
 
-function PackageIcon({ id, small }: { id: string; small?: boolean | undefined }) {
-  const Icon = marks[id] ?? ApplicationsGlyph
-  return <span className={`ki-trigger ${styles.mark}`} data-app={id} data-small={small} aria-hidden="true">
+function PackageIcon({ app, small }: { app: Extract<Application, { kind: 'package' }>; small?: boolean | undefined }) {
+  const id = symbols.get(app.iconKey ?? '') ?? app.id
+  const Icon = (Object.hasOwn(marks, id) && marks[id]) || ApplicationsGlyph
+  return <span className={`ki-trigger ${styles.mark}`} data-app={id} data-color={app.iconColor} data-small={small} aria-hidden="true">
     <Icon size={small ? 13 : 23} />
   </span>
 }
@@ -49,8 +57,8 @@ function PackageIcon({ id, small }: { id: string; small?: boolean | undefined })
  * @returns A decorative mark named by the adjacent text.
  */
 export function AppIcon({ app, small }: { app: Application; small?: boolean }) {
-  return app.kind === 'service' ? <ServiceAvatar name={app.name} icon={app.icon} small={small} />
-    : <PackageIcon id={app.id} small={small} />
+  return app.kind === 'service' || app.icon ? <ServiceAvatar name={app.name} icon={app.icon} small={small} />
+    : <PackageIcon app={app} small={small} />
 }
 
 const menuIcons = new WeakMap<Application, typeof ApplicationsGlyph>()

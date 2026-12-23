@@ -18,12 +18,13 @@ export interface SkillVersion {
 /** Local or platform catalog metadata with the currently advertised release. */
 export interface Skill {
   source?: 'platform' | 'local'
+  author?: string
   id: string
   name: string
   display_name: string
   description: string
   category: { id: string; name: string }
-  icon: { source: string; image: string; sha256: string }
+  icon: { source: string; image: string; sha256: string; color?: string }
   revision: number
   current_version: SkillVersion
 }
@@ -62,6 +63,8 @@ export interface Installed {
 }
 /** Installation view combining device-local packages with the current account scope. */
 export interface LocalState {
+  /** Present for native AMS profiles, including an empty local-only session. */
+  market?: Skill[]
   scope?: string
   available: boolean
   items: Installed[]

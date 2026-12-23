@@ -26,3 +26,23 @@ test('reject symlinks, missing metadata, traversal and multiple skills; rollback
   const zip=join(s.root,'bad.zip');await writeFile(zip,zipSync({ 'a/SKILL.md':strToU8(content),'b/SKILL.md':strToU8(content) }));await assert.rejects(s.main.local.preview(zip),/multiple_skills/);await writeFile(zip,zipSync({ '../SKILL.md':strToU8(content) }));await assert.rejects(s.main.local.preview(zip),/unsafe_package/)
   const p=await s.main.local.preview(md);await s.main.local.install(p.token);const dest=join(s.root,'store/local/packages',p.skill.id,'SKILL.md');await writeFile(dest,content+'Local edit');await assert.rejects(s.main.local.uninstall(p.skill.id),/local_changes/);assert.ok((await readFile(dest,'utf8')).endsWith('Local edit'))
 }finally{await s.cleanup()}const r=await setup();try{await writeFile(join(r.root,'skill.md'),content);const p=await r.main.local.preview(join(r.root,'skill.md'));r.setFail();await assert.rejects(r.main.local.install(p.token),/skill_registration_failed/);assert.deepEqual((await r.main.state()).items,[])}finally{await r.cleanup()}})
+
+test('creates a local skill without a login and keeps user text out of frontmatter fields', async () => {
+  const s = await setup()
+  try {
+    const input = { name: 'project-review', description: 'Review: test\nuser-invocable: false', instructions: '## Steps\nReview changes.' }
+    const id = await s.main.dispatch('localCreate', input)
+    const row = (await s.main.hostList())[0]!
+    assert.equal(row.id, id)
+    assert.equal(row.invocation.userInvocable, true)
+    const skill = await s.main.hostGet(row.id, row.versionId)
+    assert.equal(skill?.description, input.description)
+    assert.equal(skill?.content.trim(), input.instructions)
+    assert.ok((await s.main.local.detail(row.id)).skill_md.includes(input.instructions))
+    await assert.rejects(s.main.dispatch('localCreate', input), /skill_name_conflict/)
+    await assert.rejects(s.main.dispatch('localCreate', { ...input, name: '../other' }), /invalid_skill/)
+    assert.equal((await s.main.hostList()).length, 1)
+  } finally {
+    await s.cleanup()
+  }
+})

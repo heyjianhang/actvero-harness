@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import { chromium, type Locator } from 'playwright'
+import { distributionFixture } from '../../desktop/tests/ams-market-fixture.ts'
 import { DesktopHostProcess } from '../../desktop/src/host-process.ts'
 import { DesktopProjectManager } from '../../desktop/src/project-manager.ts'
 import { resolveDesktopPaths } from '../../desktop/src/paths.ts'
@@ -18,7 +19,7 @@ import { prepareDevelopmentProject } from '../../desktop/scripts/development-pro
 declare function applicationRequest(action: string, input: Record<string, unknown>): Promise<unknown>
 
 /** Renderer-only display fixtures, isolated from Main, grants and upstream calls. */
-function installDisplayFixtures(serviceIcon: string): void {
+function installDisplayFixtures({ serviceIcon, native }: { serviceIcon: string; native: boolean }): void {
   const rejectRemoval = (kind: string): never => {
     document.documentElement.dataset[kind] = String(Number(document.documentElement.dataset[kind] ?? 0) + 1)
     throw new Error('fixture_removal_failed')
@@ -44,7 +45,7 @@ function installDisplayFixtures(serviceIcon: string): void {
   const connector = {
     id: '91c5b09d-b300-4102-9d18-8a65c4ed466b',
     name: 'fixture-connector',
-    display_name: 'Fixture connector',
+    display_name: native ? '项目知识库' : 'Fixture connector',
     description: 'Tools, prompts and resources',
     icon: serviceIcon,
     examples: ['列出项目的待办事项'],
@@ -120,7 +121,11 @@ function installDisplayFixtures(serviceIcon: string): void {
   Object.assign(window, {
     actveroAccount: {
       snapshot: async () => ({
-        phase: 'local',
+        phase: native ? 'ready' : 'local',
+        ...(native ? {
+          user: { id: 'member', name: '测试成员' }, organization: { name: '企业平台' },
+          ams: { gatewayReady: true, models: 1 },
+        } : {}),
         baseUrl: location.origin,
         brand: { name: 'ACTVERO' },
         organizations: [],
@@ -142,8 +147,17 @@ function installDisplayFixtures(serviceIcon: string): void {
       show: async () => {},
     },
     actveroSkills: {
-      subscribe: () => () => {},
+      subscribe: (listener: () => void) => {
+        window.addEventListener('market-changed', listener)
+        return () => window.removeEventListener('market-changed', listener)
+      },
       request: async (action: string, input?: Record<string, unknown>) => {
+        if (native) {
+          const value = await applicationRequest(action, input ?? {})
+          if (['localCreate', 'install', 'applicationInstall', 'uninstall', 'enable'].includes(action))
+            window.dispatchEvent(new Event('market-changed'))
+          return value
+        }
         if (action.startsWith('application') || String(input?.id).startsWith('local-')) {
           return applicationRequest(action, input ?? {})
         }
@@ -315,6 +329,7 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
   it.each([
     { name: 'filters enterprise models and selects an effort with the desktop slider', scenario: 'ams' },
     { name: 'animates the fixed rail and opens platform catalogs and settings directly', scenario: 'rail' },
+    { name: 'installs and upgrades member applications and skills independently and creates a local skill', scenario: 'distribution' },
     { name: 'installs applications, restores history and prepares editable app drafts', scenario: 'apps' },
     { name: 'offers expert creation choices before prefilling a request', scenario: 'create' },
     { name: 'loads managers, retains data on failed refresh and fits official selectors', scenario: 'catalog' },
@@ -353,6 +368,9 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
         issue: async () => { throw new Error('unexpected network login') },
         changed: () => { host?.sendCapabilityMessage({ type: 'actvero:skills:changed' }) }, syncHost: async () => {},
       })
+      const distribution = scenario === 'distribution' ? await distributionFixture() : undefined
+      distribution?.changed.mockImplementation(() => { host?.sendCapabilityMessage({ type: 'actvero:skills:changed' }) })
+      const provider = distribution?.market ?? apps
       const home = join(root, 'home')
       mkdirSync(home)
       for (const [name, base] of [
@@ -462,8 +480,8 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
                 })
                 return
               }
-              if (scenario === 'apps' && message.type === 'actvero:skills:request') {
-                const result = message.action === 'list' ? apps.hostList() : apps.hostGet(String(message.input.id), String(message.input.versionId))
+              if ((scenario === 'apps' || distribution) && message.type === 'actvero:skills:request') {
+                const result = message.action === 'list' ? provider.hostList() : provider.hostGet(String(message.input.id), String(message.input.versionId))
                 void result.then(value => host?.sendCapabilityMessage({ type: 'actvero:skills:result', id: message.id, value }))
                 return
               }
@@ -488,9 +506,9 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
         const separator = ready.authenticationCookie.indexOf('=')
         await context.addCookies([{ url: ready.url, name: ready.authenticationCookie.slice(0, separator),
           value: ready.authenticationCookie.slice(separator + 1), httpOnly: true }])
-        await context.exposeFunction('applicationRequest', (action: string, input: Record<string, unknown>) => apps.dispatch(action, input))
+        await context.exposeFunction('applicationRequest', (action: string, input: Record<string, unknown>) => provider.dispatch(action, input))
         const serviceIcon = 'data:image/png;base64,' + readFileSync(join(repository, 'apps/web/public/icon-192.png')).toString('base64')
-        await context.addInitScript(installDisplayFixtures, serviceIcon)
+        await context.addInitScript(installDisplayFixtures, { serviceIcon, native: !!distribution })
         const page = await context.newPage(),
           errors: string[] = [], messages: string[] = []
         page.setDefaultTimeout(10000)
@@ -595,6 +613,68 @@ describe.skipIf(!existsSync(join(repository, 'apps/desktop-host/lib/index.js')))
             expect(JSON.stringify(turn)).toContain('Hello AMS')
             expect(turn).not.toHaveProperty('max_completion_tokens')
             await expect.poll(() => submitted.some(body => !body.tools && body.max_completion_tokens === 256)).toBe(true)
+            expect(errors).toEqual([])
+            return
+          }
+          if (distribution) {
+            const { first, second, publish } = distribution
+            const accountMenu = page.getByRole('menu')
+            await page.locator('[data-navigation-column]').getByRole('button', { name: '账户菜单' }).click()
+            await accountMenu.getByText('测试成员').waitFor()
+            expect(await accountMenu.getByText('企业平台').count()).toBe(0)
+            await page.keyboard.press('Escape')
+            await accountMenu.waitFor({ state: 'hidden' })
+            const notify = () => page.evaluate(() => { window.dispatchEvent(new Event('market-changed')) })
+            const open = page.locator('[data-navigation-column]').getByRole('button', { name: '市场', exact: true })
+            await open.click()
+            const sections = page.getByRole('navigation', { name: '市场' })
+            const row = page.getByRole('article', { name: '会议纪要', exact: true })
+            await row.getByRole('button', { name: '接入', exact: true }).press('Enter')
+            const mine = sections.getByRole('button', { name: '会议纪要', exact: true })
+            await mine.waitFor()
+            await sections.getByRole('button', { name: '技能', exact: true }).click()
+            const skill = page.getByRole('article', { name: '会议摘要', exact: true })
+            await skill.getByRole('button', { name: '会议摘要' }).press('Enter')
+            await page.getByText('SKILL.md', { exact: true }).waitFor()
+            await page.getByText('first', { exact: true }).waitFor()
+            await page.getByRole('button', { name: '查看原文' }).press('Enter')
+            expect(await page.locator('pre').innerText()).toContain('name: meeting-minutes')
+            await page.getByRole('button', { name: '安装 1.0' }).click()
+            await page.getByText('已安装版本 1.0', { exact: true }).waitFor()
+            await page.getByRole('button', { name: '技能', exact: true }).last().click()
+            await page.getByRole('button', { name: '新建技能' }).press('Enter')
+            const form = page.getByRole('dialog', { name: '新建本地技能' })
+            await form.getByLabel('技能标识').fill('local-notes')
+            await form.getByLabel('用途说明').fill('汇总我的笔记')
+            await form.getByLabel('技能指令').fill('按日期排列笔记。')
+            await form.getByRole('button', { name: '创建并启用' }).click()
+            await page.getByRole('article', { name: 'local-notes' }).waitFor()
+            publish(first, second)
+            await notify()
+            await skill.getByRole('button', { name: '有更新' }).hover()
+            await page.getByText('已创建本地技能', { exact: true }).waitFor({ state: 'hidden' })
+            await page.screenshot({ path: join(repository, '.artifacts/market-member-skills.png') })
+            await skill.getByRole('button', { name: '有更新' }).press('Enter')
+            await page.getByRole('button', { name: '更新 2.0' }).click()
+            await page.getByText('已安装版本 2.0', { exact: true }).waitFor()
+            await mine.click()
+            await page.getByRole('button', { name: '在对话中使用' }).waitFor()
+            expect(await page.getByRole('button', { name: '更新 2.0' }).count()).toBe(0)
+            publish(second, second)
+            await notify()
+            await page.emulateMedia({ colorScheme: 'dark' })
+            const update = page.getByRole('button', { name: '更新 2.0' })
+            await update.hover()
+            await page.getByText('更新完成', { exact: true }).waitFor({ state: 'hidden' })
+            await page.screenshot({ path: join(repository, '.artifacts/market-member-update.png') })
+            await update.press('Enter')
+            await page.getByText('应用已更新', { exact: true }).waitFor()
+            await page.getByText('已接入', { exact: true }).waitFor()
+            expect((await distribution.app()).installation?.update).toBe(false)
+            await page.getByRole('region', { name: '试试这些用法' }).getByRole('button').first().press('Enter')
+            const composer = page.locator('[data-composer-input]')
+            await composer.locator('[data-composer-chip="actvero.application"]').waitFor()
+            expect(await composer.textContent()).toContain('整理会议')
             expect(errors).toEqual([])
             return
           }

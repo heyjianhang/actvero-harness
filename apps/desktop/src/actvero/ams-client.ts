@@ -3,6 +3,7 @@ import { createLocalJWKSet, jwtVerify } from 'jose'
 import { z } from 'zod'
 import type { AmsServer } from '@actvero/dsh-client-account/protocol'
 import type { BuildProduct } from './build-product.ts'
+import { marketItem, readDistribution, type DistributionAction, type Selection } from './ams-distribution.ts'
 import { listenCallback } from './callback.ts'
 import { AccountError, platformUrl, trustedUrl } from './policy.ts'
 
@@ -53,6 +54,7 @@ const catalog = z.object({
     })
     .nullable(),
   resources: z.array(model),
+  market: z.array(marketItem).optional(),
 })
 export const savedSession = z.object({
   service: z.string(),
@@ -368,7 +370,20 @@ export class AmsClient {
     if (!raw.admitted || me.user_id !== raw.user_id) throw new AccountError('harness_access')
     const resources = raw.resources.filter(row => row.kind === 'model').map(row => model.parse(row))
     resources.sort((a, b) => Number(b.default) - Number(a.default))
-    return { member: me, catalog: { ...raw, resources } }
+    const market = raw.resources.flatMap((row) => {
+      if (row.kind !== 'app' && row.kind !== 'skill') return []
+      const parsed = marketItem.safeParse(row)
+      return parsed.success ? [parsed.data] : []
+    })
+    return { member: me, catalog: { ...raw, resources, market } }
+  }
+
+  async distribution(access: string, signal: AbortSignal, revision: number, action: DistributionAction, input: Selection) {
+    const response = await request(this.baseUrl + '/api/v1/harness/distribution/' + action, signal, {
+      method: 'POST', headers: { ...bearer(access), 'Content-Type': 'application/json', 'X-AMS-Request': '1' },
+      body: JSON.stringify({ ...input, revision }),
+    })
+    return readDistribution(response, action)
   }
 
   async usage(access: string, signal: AbortSignal) {

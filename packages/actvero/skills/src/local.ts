@@ -113,7 +113,14 @@ export class LocalSkills {
    * @param scope Digest of the active account and organization key.
    * @returns Installation identities, checked file metadata and matching service identifiers.
    */
-  async applicationState(scope: string) {
+  async applicationState(scope: string): Promise<Array<{
+    name: string
+    id: string
+    versionId: string
+    enabled: boolean
+    files: SkillFile[]
+    serviceId: string | undefined
+  }>> {
     return (await this.entries()).map(({ skill, version, enabled, files, applicationLinks }) => ({
       name: skill.name, id: skill.id, versionId: version.id, enabled, files, serviceId: applicationLinks?.[scope],
     }))
@@ -377,27 +384,31 @@ export class LocalSkills {
     if (!row) return fail('skill_not_installed')
     await this.verify(row)
     const files = new Map<string, Uint8Array>()
-    for (const f of row.files) {
-      let path = this.options.root
-      for (const part of (row.directory + '/' + safePath(f.path)).split('/')) {
-        path = join(path, part)
-        if ((await lstat(path)).isSymbolicLink()) return fail('local_changes')
-      }
-      const bytes = await this.boundedFile(path)
-      if (bytes.length !== f.size || digest(bytes) !== f.sha256) return fail('local_changes')
-      files.set(f.path, bytes)
-    }
+    for (const file of row.files) files.set(file.path, await this.readMember(row, file))
     return files
   }
+  private async readMember(row: VersionEntry, file: SkillFile) {
+    let path = this.options.root
+    for (const part of (row.directory + '/' + safePath(file.path)).split('/')) {
+      path = join(path, part)
+      if ((await lstat(path)).isSymbolicLink()) return fail('local_changes')
+    }
+    const bytes = await this.boundedFile(path)
+    if (bytes.length !== file.size || digest(bytes) !== file.sha256) return fail('local_changes')
+    return bytes
+  }
   /**
-   * Read metadata for an installed local skill.
+   * Read an installed local skill and its verified entrypoint without loading attachments.
    * @param id - Managed local skill identifier.
-   * @returns Skill details and file inventory; absent installations reject.
+   * @returns Installed metadata and the original Markdown for the preview.
    */
   async detail(id: string): Promise<SkillDetail> {
     const r = (await this.entries()).find(r => r.skill.id === id)
     if (!r) return fail('skill_not_installed')
-    return { ...r.skill, entrypoint: r.entrypoint, files: r.files, skill_md: '' }
+    const file = r.files.find(file => file.path === r.entrypoint)
+    if (!file) return fail('invalid_skill')
+    const bytes = await this.readMember(r, file)
+    return { ...r.skill, entrypoint: r.entrypoint, files: r.files, skill_md: new TextDecoder().decode(bytes) }
   }
   /**
    * Persist local enablement and synchronize native skill discovery.
@@ -477,12 +488,14 @@ export class LocalSkills {
    * Read a matching enabled version without following symbolic links.
    * @param id - Managed local skill identifier.
    * @param versionId - Expected installed version identifier.
+   * @param verifyFiles - Check the complete installed inventory before executing a managed package.
    * @returns Native skill definition, or undefined when the version is absent or disabled.
    */
-  async hostGet(id: string, versionId: string): Promise<InstalledSkillDefinition | undefined> {
+  async hostGet(id: string, versionId: string, verifyFiles = false): Promise<InstalledSkillDefinition | undefined> {
     const current = (await this.entries()).find(row => row.skill.id === id && row.enabled)
     const r = current?.version.id === versionId ? current : current?.previous?.find(row => row.version.id === versionId)
     if (!r) return undefined
+    if (verifyFiles) await this.verify(r)
     let path = this.options.root
     for (const part of (r.directory + '/' + r.entrypoint).split('/')) {
       path = join(path, part)

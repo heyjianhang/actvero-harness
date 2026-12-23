@@ -828,6 +828,21 @@ export class Skills {
         return this.file(text('id'), text('version_id'), text('path', 500))
       case 'install':
         return this.install(text('id'), text('version_id'), text('sha256'))
+      case 'localCreate': {
+        const name = text('name', 64).trim()
+        const description = text('description', 1024).trim()
+        const instructions = text('instructions', 100_000).trim()
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) || !description || !instructions) return fail('invalid_skill')
+        const content = ['---', 'name: ' + JSON.stringify(name), 'description: ' + JSON.stringify(description),
+          '---', '', instructions, ''].join('\n')
+        const preview = await this.local.previewFiles(new Map([['SKILL.md', Buffer.from(content)]]), name)
+        try {
+          await this.local.install(preview.token)
+        } finally {
+          this.local.discard(preview.token)
+        }
+        return preview.skill.id
+      }
       case 'localImport':
         await this.local.install(text('token'))
         return this.state()

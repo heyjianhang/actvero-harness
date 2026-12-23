@@ -25,11 +25,20 @@ export interface CliSetup {
 }
 
 interface Package extends Listing {
-  category: 'office' | 'documents' | 'data' | 'media'
+  category: 'office' | 'documents' | 'data' | 'media' | 'enterprise'
+  categoryName?: string
+  releaseKey?: string
+  icon?: string | null
+  iconKey?: string
+  iconColor?: string
+  requiresSetup?: boolean
+  guide?: string
+  details?: string
+  notes?: string
   cli?: CliSetup
   skill: string
   version: string
-  installation?: { id: string; versionId: string; enabled: boolean; scope: string; serviceId?: string }
+  installation?: { id: string; versionId: string; enabled: boolean; scope: string; serviceId?: string; version?: string; update?: boolean }
   conflict: boolean
 }
 
@@ -51,10 +60,11 @@ interface Connections {
 /** Public details of a release. No executable configuration or connection secrets. */
 export interface ApplicationDetail {
   serviceUnavailable?: boolean
-  skills: { name: string; entrypoint: string; content: string }[]
+  skills: { name: string; entrypoint: string; content: string; version?: string }[]
+  commands?: { name: string; version?: string }[]
   servers: {
     name: string
-    transport: 'stdio' | 'http' | 'sse'
+    transport?: 'stdio' | 'http' | 'sse'
     status: string
   }[]
 }
@@ -209,17 +219,25 @@ export function createDirectory(ctx: Context, notify: CapabilityHub['notify']) {
         return
       }
       if (action === 'install') {
-        await skills.request('applicationInstall', { id: app.id })
+        await skills.request('applicationInstall', { id: app.id, ...(app.releaseKey ? { version_id: app.releaseKey } : {}) })
       } else if (app.installation) {
         const id = app.installation.id
         if (action === 'toggle') await skills.request('enable', { id, enabled: !app.installation.enabled })
         else await skills.request('uninstall', { id })
       }
-      if (!disposed && action !== 'toggle') notify(t(action === 'install' ? 'appAdded' : 'appRemoved'), 'success')
+      if (!disposed && action !== 'toggle') {
+        const installed = app.installation ? 'appUpdated' : 'appAdded'
+        notify(t(action === 'install' ? installed : 'appRemoved'), 'success')
+      }
     } catch (error) {
-      if (!disposed) notify(t(action === 'guide' ? 'cliGuideError'
-        : error instanceof Error && error.message.includes('application_cli_required') ? 'cliRequired'
-          : error instanceof Error && error.message.includes('skill_name_conflict') ? 'appConflict' : 'appFailed'))
+      const message = error instanceof Error ? error.message : ''
+      if (disposed) return
+      if (action === 'guide') notify(t('cliGuideError'))
+      else if (message.includes('application_cli_required')) notify(t('cliRequired'))
+      else if (message.includes('skill_name_conflict')) notify(t('appConflict'))
+      else if (message.includes('skill_version_changed')) notify(t('appChanged'))
+      else if (action === 'install' && app.installation) notify(t('appUpdateFailed'))
+      else notify(t('appFailed'))
     } finally { if (action !== 'guide' && action !== 'check') reload() }
   }
   const connected = async (sessionId: SessionId): Promise<Application[]> => {
