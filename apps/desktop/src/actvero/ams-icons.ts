@@ -59,15 +59,6 @@ const CELLS = (() => {
   return map
 })()
 
-const BUILTIN_BRAND_SVG: Readonly<Record<string, string>> = {
-  dingtalk: 'data:image/svg+xml;base64,' + Buffer.from(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#ffffff"/><path fill="#007fff" d="M12 3.2c-4.86 0-8.8 3.94-8.8 8.8 0 4.86 3.94 8.8 8.8 8.8 4.86 0 8.8-3.94 8.8-8.8 0-4.86-3.94-8.8-8.8-8.8Zm4.26 6.86-2.42 4.46h1.68l-4.96 4.78 1.24-3.78h-1.8c-1.5-.36-2.8-1.46-3.38-2.92l4.74 1.12-4.64-2.18c-.2-.56-.3-1.14-.32-1.74l5.3 1.46-4.76-2.82c.46-.44 1.02-.78 1.66-.98l7.66 2.6Z"/></svg>',
-  ).toString('base64'),
-  wechat: 'data:image/svg+xml;base64,' + Buffer.from(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#ffffff"/><path fill="#07c160" d="M9.6 5.5c-3.54 0-6.4 2.38-6.4 5.32 0 1.66.92 3.14 2.36 4.12l-.6 1.82 2.1-.98c.8.24 1.66.36 2.54.36.22 0 .44-.01.66-.03-.16-.44-.26-.91-.26-1.41 0-2.62 2.52-4.74 5.64-4.74.24 0 .48.01.72.04-.48-2.56-3.32-4.5-6.76-4.5Zm5.84 5.46c-2.62 0-4.76 1.72-4.76 3.84 0 2.12 2.14 3.84 4.76 3.84.66 0 1.3-.11 1.88-.3l1.64.78-.46-1.44c1.04-.74 1.7-1.78 1.7-2.88 0-2.12-2.14-3.84-4.76-3.84Z"/></svg>',
-  ).toString('base64'),
-}
-
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
@@ -162,8 +153,6 @@ export class AmsIconResolver {
     }
     const key = icon.key?.trim()
     if (!key) return color ? { color } : undefined
-    const builtin = BUILTIN_BRAND_SVG[key]
-    if (builtin) return { image: builtin }
     const cell = CELLS.get(key)
     if (!cell) return color ? { color } : undefined
     const origin = this.portalOrigin()

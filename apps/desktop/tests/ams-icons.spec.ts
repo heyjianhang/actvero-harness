@@ -56,8 +56,8 @@ test('resolves remote RemixIcon SVG glyphs, WebP brand sprites, disk cache, and 
   assert.equal(brand.sprite.invert, true)
   assert.equal(brand.sprite.dark, true)
 
-  const dingtalk = await resolver.resolve({ key: 'dingtalk' })
-  assert(dingtalk?.image?.startsWith('data:image/svg+xml;base64,'))
+  // Keys absent from the AMS catalog carry no built-in brand art; the UI falls back to its default icon.
+  assert.equal(await resolver.resolve({ key: 'dingtalk' }), undefined)
 
   const offline = new AmsIconResolver(join(dir, 'cold'), () => undefined)
   assert.deepEqual(await offline.resolve({ key: 'FileTextLine', color: 'teal' }), { color: 'teal' })
