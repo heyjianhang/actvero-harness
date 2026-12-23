@@ -1,6 +1,9 @@
 /**
  * ModelSelect: the composer's named model seat (`conversation.input.model`).
- * Two-level selection per figma 496:26454's MenuDropdown: the root menu is
+ * ACTVERO desktop shows one searchable list with a brand filter. Each row
+ * retains its provider ID, including models with identical names and IDs.
+ * The trigger shows the name and the selected row offers the effort control.
+ * Other clients use two-level selection per figma 496:26454's MenuDropdown: the root menu is
  * the Model / Effort row pair (label + current value + a right chevron),
  * each drilling into its own list — the provider-grouped model list over
  * the shared directory, and the effort levels. The trigger (313:14108's
@@ -15,7 +18,7 @@
  * or the menu reopens. Mobile devices restore button focus when opening or
  * drilling; model search takes focus only after explicit user input.
  * Model names match a case-insensitive ordered subsequence
- * within each provider group, ranked by
+ * within each displayed list, ranked by
  * prefix, alignment score, then catalog order. Returning to the root pane
  * hands focus back to the cell that opened it. Data and submission ride the
  * same per-session ModelDirectory as the /model popup; exact-model reasoning
@@ -119,57 +122,46 @@ export function ModelSelect(
   }
 
   const accountProviderName = t('provider.account')
-  const groups = useMemo(() => {
-    const ordered = orderModelProviders(state.groups)
-    if (desktop) ordered.sort((a,b) => Number(b.id === 'actvero-platform') - Number(a.id === 'actvero-platform'))
-    return ordered.map(group => ({
-      ...group,
-      provider: {
-        id: group.id,
-        name: group.id === 'deepseek-account' ? accountProviderName : group.name,
-      },
-    }))
-  }, [state.groups, accountProviderName,desktop])
-  const choices = useMemo(() => groups.flatMap(group =>
-    group.models.map(model => ({
-      group,
+  const groups = useMemo(() => orderModelProviders(state.groups).map((group) => {
+    const provider = {
+      id: group.id,
+      name: group.id === 'deepseek-account' ? accountProviderName : group.name,
+    }
+    const rows = group.models.map(model => ({
+      provider,
       model,
-      selection: {
-        provider: group.id,
-        model: model.id,
-        ...model.reasoning?.defaultEffort === undefined
-          ? {}
-          : { reasoningEffort: model.reasoning.defaultEffort },
-      } satisfies ModelSelection,
-    }))), [groups])
+      mark: desktop ? modelBrand(model.name + ' ' + model.id, group.name, t) : undefined,
+      selection: { provider: group.id, model: model.id } satisfies ModelSelection,
+    }))
+    return { ...provider, rows }
+  }), [state.groups, accountProviderName, desktop, t])
+  const choices = useMemo(() => groups.flatMap(group => group.rows), [groups])
+  const menuStyle: CSSProperties & Record<'--dsh-model-count', number> = {
+    ...anchorStyle, '--dsh-model-count': choices.length,
+  }
   const marks = useMemo(() => {
-    if (!desktop) return []
     const unique = new Map<string, ReturnType<typeof modelBrand>>()
-    for (const { group,model } of choices) {
-      const item = modelBrand(model.name + ' ' + model.id, group.name, t)
-      unique.set(item.label,item)
+    for (const { mark } of choices) {
+      if (mark) unique.set(mark.label, mark)
     }
     return Array.from(unique.values())
-  }, [choices, desktop, t])
+  }, [choices])
   const searching = desktop && (searchOpen || query !== '')
   const filter = !searching && marks.some(mark => mark.label === brand) ? brand : ''
   const showSearch = desktop || choices.length > 4
-  const groupIndexes = useMemo(() => groups.map(group => ({
-    group, index: new TextSearchIndex(group.models, model => ({
-      fuzzy: [model.name, model.id],
-      substring: desktop
-        ? [model.description, modelBrand(model.name + ' ' + model.id, group.name, t).label,
-          t(group.id === 'actvero-platform' ? 'picker.enterprise' : 'picker.personal')]
-        : [model.description],
-    })),
-  })), [groups, desktop, t])
-  const filteredGroups = useMemo(() => groupIndexes.map(({ group, index }) => ({
-    ...group, models: index.search(showSearch ? query : '').filter(model =>
-      !filter || modelBrand(model.name + ' ' + model.id, group.name, t).label === filter),
-  })).filter(group => group.models.length > 0), [groupIndexes, query, showSearch, filter, t])
-  const visibleModels = useMemo(() => filteredGroups.flatMap(group => group.models.map(model => ({
-    provider: group.id, model: model.id,
-  }))), [filteredGroups])
+  const groupIndexes = useMemo(() => {
+    const sections = desktop ? [{ id: '', name: '', rows: choices }] : groups
+    return sections.map(({ id, name, rows }) => ({
+      id, name, index: new TextSearchIndex(rows, ({ model, mark }) => ({
+        fuzzy: [model.name, model.id],
+        substring: mark ? [model.description, mark.label] : [model.description],
+      })),
+    }))
+  }, [choices, desktop, groups])
+  const filteredGroups = useMemo(() => groupIndexes.map(({ id, name, index }) => ({
+    id, name, rows: index.search(showSearch ? query : '').filter(row => !filter || row.mark?.label === filter),
+  })).filter(group => group.rows.length > 0), [groupIndexes, query, showSearch, filter])
+  const visibleModels = useMemo(() => filteredGroups.flatMap(group => group.rows.map(row => row.selection)), [filteredGroups])
   const currentVisibleIndex = visibleModels.findIndex(model =>
     model.provider === state.current?.provider && model.model === state.current.model)
   const activeModelIndex = Math.min(highlightedIndex ?? Math.max(0, currentVisibleIndex), visibleModels.length - 1)
@@ -275,9 +267,9 @@ export function ModelSelect(
 
   useEffect(() => {
     const viewport = groupsRef.current
-    if (viewport === null) return
+    if (desktop || viewport === null) return
     return observeStickyMenuGroups(viewport)
-  }, [available, open, pane, filteredGroups])
+  }, [available, open, pane, filteredGroups, desktop])
 
   useLayoutEffect(() => {
     if (open && pane.kind === 'model' && activeModelIndex >= 0) {
@@ -621,13 +613,10 @@ export function ModelSelect(
         }}
       >
         <IconDataOutlineRegular className={css.triggerIcon} size={16} />
-        {desktop && currentChoice && <span className={css.triggerOwner}>
-          {t(currentChoice.group.id === 'actvero-platform' ? 'picker.orgShort' : 'picker.personalShort')}
-        </span>}
         <span className={css.triggerLabel}>
-          {currentChoice === undefined ? modelLabel : renderModelLabel(currentChoice.group.provider, currentChoice.model, 'trigger', true)}
+          {currentChoice === undefined ? modelLabel : renderModelLabel(currentChoice.provider, currentChoice.model, 'trigger', true)}
         </span>
-        {triggerEffort !== undefined && <span className={css.triggerEffort}>{triggerEffort}</span>}
+        {!desktop && triggerEffort !== undefined && <span className={css.triggerEffort}>{triggerEffort}</span>}
         {busy
           ? <StateDot state="ongoing" />
           : <IconChevronDownOutlineRegular className={clsx(css.chevron, open && css.chevronOpen)} />}
@@ -643,7 +632,7 @@ export function ModelSelect(
           tabIndex={pane.kind === 'detail' ? -1 : undefined}
           id={`${id}-menu`}
           className={clsx(css.menu, desktop && pane.kind === 'model' && css.desktop, (pane.kind === 'root' || pane.kind === 'detail') && css.settingsMenu)}
-          style={anchorStyle}
+          style={menuStyle}
           // A detail pane holds plugin controls and prose, not menu items.
           role={pane.kind === 'model' || pane.kind === 'detail' ? 'group' : 'menu'}
           aria-label={pane.kind === 'detail' ? pane.pane.title : t('menu.aria')}
@@ -654,7 +643,7 @@ export function ModelSelect(
               <button ref={itemRef()} type="button" role="menuitem" className={css.cell} onClick={() => { drill(MODEL_PANE) }}>
                 <span className={css.cellLabel}>{t('menu.model')}</span>
                 <span className={css.cellValue}>
-                  {currentChoice === undefined ? modelLabel : renderModelLabel(currentChoice.group.provider, currentChoice.model, 'menu', true)}
+                  {currentChoice === undefined ? modelLabel : renderModelLabel(currentChoice.provider, currentChoice.model, 'menu', true)}
                 </span>
                 <IconChevronRightOutlineRegular className={css.cellChevron} />
               </button>
@@ -746,71 +735,61 @@ export function ModelSelect(
                 aria-label={t('menu.model')}
                 hidden={filteredGroups.length === 0}
               >
-                {filteredGroups.map((group,groupIndex) => {
-                  const enterprise = group.id === 'actvero-platform'
-                  const groupLabel = desktop ? t(enterprise ? 'picker.enterprise' : 'picker.personal') : group.provider.name
-                  const heading = !desktop || groupIndex === 0 || enterprise || filteredGroups[groupIndex-1]?.id === 'actvero-platform'
-                  const Section = desktop ? 'div' : MenuGroup
-                  return (
-                    <Section key={group.id} label={groupLabel}>
-                      {desktop && heading && <div className={css.groupHeading}>{groupLabel}</div>}
-                      {group.models.map((model) => {
-                        const index = modelIndex++
-                        const selected = state.current?.provider === group.id && state.current.model === model.id
-                        const adjustable = desktop && selected && !!compactEffort
-                        const mark = desktop ? modelBrand(model.name + ' ' + model.id, group.name, t) : undefined
-                        return (
-                          <div key={model.id} className={desktop ? css.modelRow : css.rowContents}>
-                            <button
-                              ref={itemRef()}
-                              type="button"
-                              role="menuitemradio"
-                              aria-checked={selected}
-                              id={`${id}-model-${index}`}
-                              tabIndex={showSearch ? -1 : 0}
-                              onFocus={() => { setHighlightedIndex(index) }}
-                              data-highlighted={index === activeModelIndex ? '' : undefined}
-                              className={clsx(
-                                css.option, css.modelOption, selected && css.selected, index === activeModelIndex && css.optionActive,
-                              )}
-                              onMouseMove={busy || index === activeModelIndex ? undefined : () => {
-                                if (showSearch) setHighlightedIndex(index)
-                                else itemRefs.current[index]?.focus()
-                              }}
-                              key={model.id}
-                              title={desktop ? [model.name,group.provider.name,model.description].filter(Boolean).join(' · ') : model.name}
-                              data-adjustable={adjustable || undefined}
-                              disabled={busy}
-                              onClick={() => { choose({ provider: group.id, model: model.id }) }}
-                            >
-                              {mark && <ModelMark mark={mark}/>}
-                              <span className={clsx(css.optionCopy, searching && css.resultCopy)}>
-                                <span className={css.modelName}>{renderModelLabel(group.provider, model, 'option', selected)}</span>
-                                {searching && mark && <span className={css.resultBrand} aria-hidden="true">{mark.label}</span>}
-                              </span>
-                              <span className={css.check}>
-                                {pending?.provider === group.id && pending.model === model.id
-                                  ? <StateDot state="ongoing" />
-                                  : desktop ? <span className={css.radio} /> : selected ? <IconCheckOutlineRegular /> : null}
-                              </span>
-                            </button>
-                            {adjustable && <button ref={effortButton} className={css.effortButton} type="button"
-                              aria-label={t('picker.effort') + ' ' + compactEffort}
-                              aria-expanded={effortTop !== null} disabled={busy} onClick={(event) => {
-                                const menu = menuRef.current?.getBoundingClientRect()
-                                if (!menu) return
-                                const row = event.currentTarget.getBoundingClientRect()
-                                const position = row.bottom - menu.top + 7
-                                setEffortTop(effortTop !== null ? null : Math.max(4,position + 108 < menu.height
-                                  ? position : row.top - menu.top - 112))
-                              }}>
-                              {compactEffort}<IconChevronRightOutlineRegular size={12}/>
-                            </button>}
-                          </div>
-                        )
-                      })}
-                    </Section>
-                  )
+                {filteredGroups.map((group) => {
+                  const rows = group.rows.map(({ provider, model, mark, selection }) => {
+                    const index = modelIndex++
+                    const selected = state.current?.provider === provider.id && state.current.model === model.id
+                    const adjustable = desktop && selected && !!compactEffort
+                    return (
+                      <div key={JSON.stringify([provider.id, model.id])} className={desktop ? css.modelRow : css.rowContents}>
+                        <button
+                          ref={itemRef()}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={selected}
+                          id={`${id}-model-${index}`}
+                          tabIndex={showSearch ? -1 : 0}
+                          onFocus={() => { setHighlightedIndex(index) }}
+                          data-highlighted={index === activeModelIndex ? '' : undefined}
+                          className={clsx(
+                            css.option, css.modelOption, selected && css.selected, index === activeModelIndex && css.optionActive,
+                          )}
+                          onMouseMove={busy || index === activeModelIndex ? undefined : () => {
+                            if (showSearch) setHighlightedIndex(index)
+                            else itemRefs.current[index]?.focus()
+                          }}
+                          title={desktop ? [model.name,provider.name,model.description].filter(Boolean).join(' · ') : model.name}
+                          data-adjustable={adjustable || undefined}
+                          disabled={busy}
+                          onClick={() => { choose(selection) }}
+                        >
+                          {mark && <ModelMark mark={mark}/>}
+                          <span className={clsx(css.optionCopy, searching && css.resultCopy)}>
+                            <span className={css.modelName}>{renderModelLabel(provider, model, 'option', selected)}</span>
+                            {searching && mark && <span className={css.resultBrand} aria-hidden="true">{mark.label}</span>}
+                          </span>
+                          <span className={css.check}>
+                            {pending?.provider === provider.id && pending.model === model.id
+                              ? <StateDot state="ongoing" />
+                              : desktop ? <span className={css.radio} /> : selected ? <IconCheckOutlineRegular /> : null}
+                          </span>
+                        </button>
+                        {adjustable && <button ref={effortButton} className={css.effortButton} type="button"
+                          aria-label={t('picker.effort') + ' ' + compactEffort}
+                          aria-expanded={effortTop !== null} disabled={busy} onClick={(event) => {
+                            const menu = menuRef.current?.getBoundingClientRect()
+                            if (!menu) return
+                            const row = event.currentTarget.getBoundingClientRect()
+                            const position = row.bottom - menu.top + 7
+                            setEffortTop(effortTop !== null ? null : Math.max(4,position + 108 < menu.height
+                              ? position : row.top - menu.top - 112))
+                          }}>
+                          {compactEffort}<IconChevronRightOutlineRegular size={12}/>
+                        </button>}
+                      </div>
+                    )
+                  })
+                  return desktop ? rows : <MenuGroup key={group.id} label={group.name}>{rows}</MenuGroup>
                 })}
               </div>
               {desktop && effortTop !== null && compactEffort && <EffortSlider levels={effortChoices} t={t} top={effortTop}

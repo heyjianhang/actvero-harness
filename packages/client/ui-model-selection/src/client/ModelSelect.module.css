@@ -397,20 +397,6 @@
 .desktopTrigger {
   gap: 7px;
 }
-.triggerOwner,
-.desktopTrigger .triggerEffort {
-  display: var(--dsh-composer-model-text-display, block);
-  flex: none;
-  white-space: nowrap;
-  font-size: 12px;
-}
-.triggerOwner { color: var(--dsw-alias-label-caption); }
-.desktopTrigger .triggerEffort {
-  padding: 0 6px;
-  background: var(--dsw-alias-interactive-bg-hover);
-  border-radius: 5px;
-  color: inherit;
-}
 .menu.desktop {
   --surface: var(--dsw-alias-button-elevated-fill);
   --ink: var(--dsw-alias-label-primary);
@@ -419,7 +405,8 @@
   --fill: color-mix(in srgb, var(--ink) 9%, var(--surface));
   --line: color-mix(in srgb, var(--ink) 11%, var(--surface));
   width: min(376px, calc(100vw - 24px));
-  height: 334px;
+  /* Keep the search target stationary as the results narrow. */
+  height: clamp(210px, calc(86px + var(--dsh-model-count) * 38px), 334px);
   max-height: min(100%, calc(100dvh - 96px));
   border: 1px solid var(--line);
   border-radius: 21px;
@@ -505,9 +492,9 @@
 .desktop .searchWithQuery { padding-right: 30px; }
 .desktop .search:focus-within { background: transparent; box-shadow: none; }
 .desktop .searchExpanded .search { flex: 1; max-width: 100%; padding-left: 0; }
-.desktop .searchExpanded .search input { text-align: left; }
+.desktop .searchExpanded .search input { text-align: left; caret-color: auto; }
 .desktop .searchExpanded .searchIcon { color: var(--subtle); }
-.desktop .search input { text-align: right; font-size: 13px; height: 17px; }
+.desktop .search input { text-align: right; caret-color: transparent; font-size: 13px; height: 17px; }
 .searchIcon { position: absolute; right: 6px; display: flex; cursor: text; }
 .desktop .groups { flex: 1 1 auto; scrollbar-width: thin; overscroll-behavior: contain; padding-inline: 2px; }
 .desktopOptions:not(:empty) { flex: none; margin-top: auto; border-top: 1px solid var(--line); padding-top: 2px; }
@@ -521,16 +508,6 @@
   overflow: hidden;
 }
 .resultBrand { flex: none; color: var(--dsw-alias-label-caption); font-size: 13px; line-height: 20px; white-space: nowrap; }
-.groupHeading {
-  display: flex;
-  align-items: center;
-  height: 27px;
-  padding: 0 10px;
-  color: var(--subtle);
-  font-size: 11.5px;
-  font-weight: 450;
-}
-.desktop .groups > :not(:first-child) .groupHeading { margin-top: 3px; }
 .modelRow { position: relative; }
 .desktop .modelOption {
   align-items: center;
@@ -598,8 +575,14 @@
 .effortHeading button { font-size: 12px; padding: 0; }
 .effortHeading button:hover { color: var(--ink); }
 .effortEnds { margin: 5px 0 6px; font-size: 12.5px; line-height: 18px; }
-.track { position: relative; height: 28px; background: var(--shade); border-radius: 9px; corner-shape: round; }
-.trackFill { height: 100%; border-radius: 9px 0 0 9px; background: color-mix(in srgb, var(--ink) 17%, var(--surface)); }
+.track {
+  --progress: color-mix(in srgb, var(--ink) 17%, var(--surface));
+  position: relative;
+  height: 28px;
+  background: linear-gradient(var(--progress), var(--progress)) no-repeat var(--shade);
+  border-radius: 9px;
+  corner-shape: round;
+}
 .ticks { position: absolute; inset: 0 10px; pointer-events: none; }
 .ticks i { height: 13px; width: 3px; background: var(--ink); opacity: .12; border-radius: 4px; }
 .ticks .passed { opacity: .26; }

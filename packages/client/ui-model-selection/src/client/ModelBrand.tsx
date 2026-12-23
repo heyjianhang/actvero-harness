@@ -162,8 +162,7 @@ export function EffortSlider({
         <span>{t('picker.fast')}</span>
         <span>{t('picker.smart')}</span>
       </div>
-      <div className={css.track}>
-        <div className={css.trackFill} style={{ width: `${(100 * value) / Math.max(1, explicit.length - 1)}%` }} />
+      <div className={css.track} style={{ backgroundSize: `${(100 * value) / Math.max(1, explicit.length - 1)}% 100%` }}>
         <div className={css.ticks}>
           {explicit.map((level, at) => (
             <i key={level.key} className={at < index ? css.passed : undefined} />
